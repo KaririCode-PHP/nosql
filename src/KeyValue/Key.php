@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\NoSql\KeyValue;
+
+// ── KeyValue: Key ────────────────────────────────────────────────────
+// Marks a command argument as a key, so the client prefixes it.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Wraps an argument of a Command that names a key. The client puts its
+ * prefix in front of every Key and of nothing else, which is how a
+ * generic command and a transaction stay inside the client's keyspace:
+ * the position of keys differs from command to command, so the caller
+ * marks them.
+ *
+ * Preconditions: none; Redis keys may be any string, the empty one
+ * included.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     new Command('SET', [new Key('greeting'), 'hello']); // SET app:greeting hello
+ *
+ * References: ADR-015; ADR-016.
+ */
+final readonly class Key
+{
+    public function __construct(public string $name) {}
+}

@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\NoSql\Driver\KeyValue;
+
+use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\NoSqlException;
+use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\KeyValue\Replies;
+use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+use KaririCode\NoSql\ValueObject\SentinelConfig;
+use Predis\Client;
+use Predis\ClientInterface;
+use Predis\Command\RawCommand;
+use Predis\PredisException;
+use Predis\Response\ErrorInterface;
+use Predis\Response\ResponseInterface;
+use Predis\Response\ServerException;
+
+// ── Driver: PredisConnection ─────────────────────────────────────────
+// A RedisConnection over predis/predis, through raw commands.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Sends commands through Predis as raw commands, which Predis writes as
+ * given: its prefix option, which skips raw commands (so the 4.0.0
+ * tarball left streams unprefixed on Predis), is never set, and
+ * RedisKeyValueClient alone prefixes and encodes (ADR-012). Replies are
+ * brought to the RedisConnection shape: a status response becomes true,
+ * an error reply throws CommandFailedException, including one inside
+ * EXEC, which Predis returns as an object in the list. The connection
+ * opens on first use, authenticating and selecting the database as it
+ * does; with a SentinelConfig it asks each Sentinel for the master
+ * first. A persistent connection is shared per database and user.
+ *
+ * Preconditions: predis/predis 3.0 or later is installed.
+ *
+ * Thread-safety: one command at a time; a persistent worker keeps the
+ * connection across requests.
+ *
+ * Side effects: network I/O; keeps the open connection.
+ *
+ * Example:
+ *
+ *     $connection = new PredisConnection(new KeyValueConnectionParams(host: 'redis.internal', password: $secret));
+ *     $redis = new RedisKeyValueClient($connection, prefix: 'shop:');
+ *
+ * References: ADR-003; ADR-009; ADR-012; Predis Client::executeCommand(),
+ * RawCommand, connection parameters.
+ */
+final class PredisConnection implements RedisConnection
+{
+    private const string DRIVER = 'Predis';
+
+    private ?ClientInterface $client = null;
+
+    /**
+     * @param (\Closure(array<string, mixed>): ClientInterface)|null $factory creates each Predis client from its parameters; tests and instrumented setups pass their own
+     */
+    public function __construct(
+        private readonly KeyValueConnectionParams $params,
+        private readonly ?\Closure $factory = null,
+    ) {}
+
+    #[\Override]
+    public function connect(): void
+    {
+        $this->client();
+    }
+
+    #[\Override]
+    public function disconnect(): void
+    {
+        $client = $this->client;
+        $this->client = null;
+        $client?->disconnect();
+    }
+
+    #[\Override]
+    public function isConnected(): bool
+    {
+        return $this->client !== null && $this->client->getConnection()->isConnected();
+    }
+
+    #[\Override]
+    public function ping(): bool
+    {
+        try {
+            return $this->execute('PING', []) === true;
+        } catch (NoSqlException) {
+            return false;
+        }
+    }
+
+    #[\Override]
+    public function execute(string $command, array $arguments): bool|int|string|array|null
+    {
+        $client = $this->client();
+
+        try {
+            $reply = self::normalise($command, $client->executeCommand(new RawCommand($command, $arguments)));
+        } catch (ServerException $error) {
+            throw CommandFailedException::forReply($command, $error->getMessage());
+        } catch (PredisException $error) {
+            $this->client = null;
+
+            throw ConnectionException::connectionLost(driver: self::DRIVER, command: $command, previous: $error);
+        }
+
+        return $reply;
+    }
+
+    // ── Opening ──────────────────────────────────────────────────────────
+
+    private function client(): ClientInterface
+    {
+        $client = $this->client;
+
+        if ($client === null || !$client->getConnection()->isConnected()) {
+            $client = $this->client = $this->open();
+        }
+
+        return $client;
+    }
+
+    private function open(): ClientInterface
+    {
+        if (!class_exists(Client::class)) {
+            throw ConfigurationException::driverUnavailable(self::DRIVER, 'predis/predis 3.0 or later');
+        }
+
+        $params = $this->params->sentinel === null ? $this->params : $this->master($this->params->sentinel);
+        $client = $this->newClient(self::parameters($params));
+
+        try {
+            // Opening the socket also sends AUTH and SELECT.
+            $client->connect();
+        } catch (PredisException $error) {
+            throw ConnectionException::connectionFailed(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
+        }
+
+        return $client;
+    }
+
+    /** @return array<string, mixed> */
+    private static function parameters(KeyValueConnectionParams $params): array
+    {
+        return [
+            'scheme' => 'tcp',
+            'host' => $params->host,
+            'port' => $params->port,
+            'database' => $params->database,
+            'username' => $params->username,
+            'password' => $params->password === '' ? null : $params->password,
+            'timeout' => $params->timeout,
+            'read_write_timeout' => $params->readTimeout,
+            // A string makes Predis keep one persistent socket per id.
+            'persistent' => $params->persistent ? 'kariricode-nosql:' . $params->database . ':' . ($params->username ?? '') : false,
+        ];
+    }
+
+    /** @param array<string, mixed> $parameters */
+    private function newClient(array $parameters): ClientInterface
+    {
+        return $this->factory === null ? new Client($parameters) : ($this->factory)($parameters);
+    }
+
+    // ── Sentinel ─────────────────────────────────────────────────────────
+
+    private function master(SentinelConfig $sentinel): KeyValueConnectionParams
+    {
+        $failure = null;
+
+        foreach ($sentinel->addresses as [$host, $port]) {
+            try {
+                $address = $this->askSentinel(sentinel: $sentinel, host: $host, port: $port);
+            } catch (PredisException $error) {
+                $failure = $error;
+
+                continue;
+            }
+
+            if ($address !== null) {
+                return $this->params->atAddress($address[0], $address[1]);
+            }
+        }
+
+        throw ConnectionException::masterNotResolved(service: $sentinel->service, sentinels: count($sentinel->addresses), previous: $failure);
+    }
+
+    /** @return array{string, int}|null the master's address, or null when this Sentinel does not know it */
+    private function askSentinel(SentinelConfig $sentinel, string $host, int $port): ?array
+    {
+        $client = $this->newClient([
+            'scheme' => 'tcp',
+            'host' => $host,
+            'port' => $port,
+            'username' => $sentinel->username,
+            'password' => $sentinel->password === '' ? null : $sentinel->password,
+            'timeout' => $this->params->timeout,
+            'read_write_timeout' => $this->params->readTimeout,
+        ]);
+
+        try {
+            $reply = self::normalise('SENTINEL', $client->executeCommand(new RawCommand('SENTINEL', ['get-master-addr-by-name', $sentinel->service])));
+        } finally {
+            $client->disconnect();
+        }
+
+        if (!is_array($reply)) {
+            return null; // nil: this Sentinel does not monitor the service
+        }
+
+        $address = Replies::strings('SENTINEL', $reply);
+
+        return count($address) === 2 && ctype_digit($address[1]) ? [$address[0], (int) $address[1]] : null;
+    }
+
+    // ── Replies ──────────────────────────────────────────────────────────
+
+    /**
+     * Status responses become true; an error response anywhere in the
+     * reply throws; anything else is not a Redis reply.
+     *
+     * @return true|int|string|list<mixed>|null
+     */
+    private static function normalise(string $command, mixed $reply): bool|int|string|array|null
+    {
+        return match (true) {
+            $reply instanceof ErrorInterface => throw CommandFailedException::forReply($command, $reply->getMessage()),
+            $reply instanceof ResponseInterface => true,
+            $reply === null => null,
+            is_int($reply) => $reply,
+            is_string($reply) => $reply,
+            is_array($reply) => array_values(array_map(static fn(mixed $item): bool|int|string|array|null => self::normalise($command, $item), $reply)),
+            default => throw UnexpectedReplyException::forCommand(command: $command, expected: 'a Redis reply', reply: $reply),
+        };
+    }
+}

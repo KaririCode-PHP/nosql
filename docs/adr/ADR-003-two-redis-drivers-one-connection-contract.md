@@ -1,0 +1,70 @@
+# ADR-003: Two Redis Drivers Behind One Connection Contract
+
+## Status
+
+Accepted — V4.0.0 (replaces the 4.0.0 tarball's dual clients)
+
+## Date
+
+2026-12-06
+
+## Context
+
+The tarball offered phpredis (ext-redis, fast) and Predis (pure PHP,
+portable) through two client classes, one per driver, each calling its
+driver's own methods through untyped `object` properties. The two
+behaved differently: replies came in each driver's shape, Predis sent
+some stream commands as raw commands its prefix option skips, and
+phpredis turned error replies into false.
+
+### Prior Art
+
+- kariricode/database: one connection contract, a driver per platform.
+- Both drivers can send a command exactly as given: phpredis
+  `rawcommand()`, Predis `RawCommand` through `executeCommand()`.
+
+## Decision
+
+- `RedisConnection` is the only thing a driver implements: open, check,
+  close, and `execute(string $command, list<string> $arguments)` that
+  returns the reply as `true` (status), `null` (nil), `int`, `string` or
+  a list of those, and throws CommandFailedException for an error reply
+  at any depth.
+- `PhpRedisConnection` uses `rawcommand()`; nil comes back as false,
+  which becomes null, an error reply as false with the last error set,
+  which throws; `OPT_NULL_MULTIBULK_AS_NULL` makes nil arrays null. A
+  RedisException on a healthy connection is an error reply; on a broken
+  one the connection is lost and opened again on the next command.
+- `PredisConnection` uses `RawCommand`; a status response becomes true;
+  ServerException and error responses inside EXEC throw
+  CommandFailedException; any other Predis exception is a lost
+  connection.
+- Connections open on first use; persistent sockets are keyed by
+  database and user, so two databases on one server never share one.
+- ConnectionRegistry holds the application's named connections (it
+  replaces NoSqlConnectionManager, which let any caller swap a
+  connection at run time).
+
+## Consequences
+
+### Positive
+
+- One client implementation, the same results on both drivers; the
+  end-to-end checks run every command on both and compare.
+- A driver is a hundred lines, easy to review.
+
+### Negative
+
+- Neither driver's own prefix, serializer or reply parsing is used.
+
+## Alternatives Considered
+
+- **Each driver's typed methods:** the tarball's design; two
+  implementations of 120 commands that drift apart.
+- **Predis only:** slower; phpredis is the common choice in production.
+
+## References
+
+- phpredis `rawcommand()`, `getLastError()`, `OPT_NULL_MULTIBULK_AS_NULL`;
+  Predis `RawCommand`, `ServerException`; Redis protocol specification
+  (RESP2); ADR-012.

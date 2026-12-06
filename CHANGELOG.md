@@ -1,0 +1,168 @@
+# Changelog
+
+All notable changes to kariricode/nosql are documented here. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [4.0.0] - 2026-12-06
+
+The first tagged release. Nothing was tagged or published on Packagist
+before, and the repository had no commits; the earlier code exists in
+one component tarball, 4.0.0 (2026-03-08), which this release keeps the
+number of. The tarball had three families (Key-Value, Document,
+Search), 77 source files and one test file; this release brings the
+shared core and the Key-Value family to Spec V4.3.3, verified end to end
+against Redis 7 with phpredis and Predis, and leaves the Document and
+Search families for later releases, each once it can be verified against
+its server (ADR-001). The notes below compare with the tarball, for
+anyone who used it; every fix was reproduced on the tarball's code
+first, against Redis 7.0.15.
+
+### Spec V4.3.3 conformance (2026-12-06)
+
+**Breaking** (against the 4.0.0 tarball)
+
+- Requires `kariricode/contract` ^2.12 (the tarball required ^4.0, which
+  does not exist), `kariricode/exception` ^2.0.2 and
+  `psr/event-dispatcher` ^1.0; ext-redis and predis/predis ^3.0 are
+  suggested.
+- The Document family (MongoDB: clients, collections, cursors, change
+  streams, GridFS, the aggregation builder) and the Search family
+  (Elasticsearch, OpenSearch: clients, indexes, templates, aliases, the
+  bulk accumulator, scroll, the DSL builder) are not in this release
+  (ADR-001, ADR-004, ADR-007, ADR-010).
+- One client, `KeyValue\RedisKeyValueClient`, over a
+  `Contract\KeyValue\RedisConnection` (`Driver\KeyValue\PhpRedisConnection`
+  or `PredisConnection`), replaces `PhpRedisKeyValueClient`,
+  `PredisKeyValueClient` and the drivers' `getRedis()`/`getClient()`
+  (ADR-003, ADR-012).
+- `KeyValueClient` joins narrow command interfaces (`KeyCommands`,
+  `StringCommands`, `HashCommands`, `ListCommands`, `SetCommands`,
+  `SortedSetCommands`, `StreamCommands`, `ScriptCommands`,
+  `ServerCommands`).
+- Values, fields and members are strings, no longer `mixed` encoded by
+  phpredis's serializer; the serializers, `RedisSerializer` and the
+  `serializer` parameter are withdrawn (ADR-014).
+- The key prefix is a client argument, `new RedisKeyValueClient($connection,
+  prefix: 'app:')`, no longer a connection parameter (ADR-015).
+- Typed results: `set()`, `mset()`, `lSet()`, `lTrim()`, `flushDb()`,
+  `watch()` and `unwatch()` return nothing; `hMSet()` returns the fields
+  added; `sPop()` and `sRandMember()` return lists; `zRange()` and
+  `zRevRange()` lose `$withScores` for `zRangeWithScores()` and
+  `zRevRangeWithScores()`; `zAdd()` takes `member => score`;
+  `mget()`, `hMGet()` return null for a missing value.
+- Options are values: `lInsert()` takes `ListPosition`;
+  `zRangeByScore()` and `zRevRangeByScore()` a `Limit`; `xAdd()` and
+  `xTrim()` a `StreamTrim`; `xReadGroup()` and `xClaim()` a `Consumer`;
+  `xReadGroup()` `StreamReadOptions`; `xPending()` a `PendingRange`
+  (and returns `PendingEntry` values); `xInfo()` returns `StreamInfo`;
+  `zUnionStore()`/`zInterStore()` take `Aggregate`.
+- The SCAN family returns generators (`scan(string $pattern, int $count)`)
+  instead of taking the cursor by reference.
+- `multi()` and `Pipeline` are replaced by `transaction(Command ...)`
+  (ADR-016); `subscribe()` and `pSubscribe()` are withdrawn (PUBLISH
+  stays).
+- `NoSqlConnectionManager` is replaced by the immutable
+  `Connection\ConnectionRegistry` (`keyValue()`, `healthCheck()`,
+  `disconnectAll()`).
+- Exceptions are built on kariricode/exception with codes `[NS_6200]` to
+  `[NS_6373]`: `NoSqlException` is the marker interface;
+  `ConnectionException`, `CommandFailedException`,
+  `TransactionException`, `UnexpectedReplyException`,
+  `ArgumentException`, `ConfigurationException`,
+  `ConnectionNotFoundException`. `DocumentException`,
+  `KeyValueException`, `SearchException` and
+  `SerializationException` are withdrawn (ADR-006).
+- `KeyValueConnectionParams` keeps host, port, database, password,
+  timeout, read timeout, persistence and Sentinel, adds `username`
+  (ACL), and drops `prefix`, `serializer`, `retryInterval`,
+  `maxRetries`, `cluster` and `nodes`. Redis Cluster is not offered
+  (ADR-009).
+- The middleware pipeline (Logging, Profiling, Prefix, Retry,
+  CircuitBreaker), the bridges (Cache, DataFlow, Observability), the
+  events of the tarball, `DataStoreEvent`, `NoSqlDriver`,
+  `NoSqlDriverType`, `ReadPreference`, `WriteConcern`, the result values
+  of the Document and Search families and `RedisStreamHelper` are
+  withdrawn (ADR-005, ADR-008, ADR-013).
+
+**Fixed**
+
+- phpredis error replies became `false` and were cast: `incr()` on a
+  string returned 0; every error reply now throws
+  `CommandFailedException` (6260) on both drivers.
+- With a prefix, Predis sent the stream reads, acknowledgements and
+  group commands as raw commands its prefix option skips, so
+  `xLen('orders')` saw an entry and `xRange('orders')` none; the client
+  prefixes every key itself.
+- `set($key, $value, 0)` (and any TTL below 1) stored the value with no
+  expiry; it now fails with `ArgumentException` (6264).
+- `lInsert($key, 'before', …)` inserted after the pivot on phpredis,
+  which took anything but `'BEFORE'` as after.
+- Sentinel discovery called `new RedisSentinel($host, $port, $timeout)`,
+  which phpredis 6 rejects (it takes an options array); the
+  ArgumentCountError was swallowed and the connection failed with "No
+  Sentinel could resolve master" against a healthy Sentinel.
+- `RedisStreamHelper::ensureGroupExists()` swallowed every exception,
+  connection failures included; `xGroupCreate()` returns false for
+  `BUSYGROUP` only and throws the rest.
+- A transaction aborted by WATCH (sent through the native client; the
+  tarball had no `watch()`) returned an empty list on both drivers, as
+  an empty transaction would, and a command failing inside EXEC went
+  unnoticed (`false` or an error object in the list); both now throw
+  `TransactionException` (6263, 6262). Commands queued after `multi()`
+  cast the queued reply to their return type, with a PHP warning for the
+  integer ones; transactions now take `Command` values.
+- The middleware never saw a command: its contract exposed only
+  `getName()`; logging, profiling, retries and the circuit breaker did
+  nothing, and the observability bridge recorded nothing.
+- `PhpRedisDriver::isConnected()` sent a PING on every call; it reads the
+  socket state.
+
+**Security**
+
+- The key prefix applies to every key, Lua KEYS entry and channel on
+  both drivers, and DBSIZE and FLUSHDB are refused under a prefix, so a
+  tenant's client cannot reach, count or erase other tenants' keys
+  (OWASP ASVS 5.0 V8.4.1).
+- Passwords are `#[\SensitiveParameter]` and masked in debug output;
+  exception messages carry endpoints, commands and sizes, never values,
+  keys or credentials. An error reply is named by its kind
+  (`WRONGTYPE`); the server's text, which can repeat keys and arguments,
+  is kept in `CommandFailedException::$reply` (Spec V4.3.3 E-047,
+  V16.2.5).
+- `PhpSerializer` and its `unserialize()` are gone with the serializers.
+- Persistent sockets are keyed by database and user (phpredis
+  `persistent_id`, Predis `persistent`), so a pooled socket is never
+  handed to a connection for another database or user; the tarball keyed
+  them by host and port only and skipped SELECT for database 0.
+
+**Added**
+
+- `KeyValue\Command`, `KeyValue\Key`, `KeyValueClient::execute()` (any
+  command under the prefix), `watch()`, `unwatch()`, `setNx()` with an
+  expiry, `getDel()`, `hExpire()`, `hTtl()`.
+- `Event\CommandExecuted` and `Event\CommandFailed` through an optional
+  PSR-14 dispatcher (ADR-013).
+- `ValueObject\Limit`, `StreamTrim`, `Consumer`, `StreamReadOptions`,
+  `PendingRange`, `PendingEntry`, `StreamInfo`; `Enum\ListPosition`,
+  `Enum\Aggregate`.
+- Quality gates through KaririCode Devkit 1.3.1 (ADR-011): PHPStan max
+  on `src` and `tests`, Psalm level 1, PER-CS, complexity budgets,
+  unit, integration and conformance suites, mutation testing, security
+  and SBOM; CI on PHP 8.4 and 8.5 with ext-redis.
+- ADR-001 to ADR-016 (the tarball's ten rewritten, six new); SPEC-001
+  rewritten; README, SECURITY.md, CONTRIBUTING.md and the QD-V433
+  quality record. The tarball's gap analyses and its competitive
+  analysis were not carried over: their claims described the unverified
+  families.
+
+### The 4.0.0 tarball (2026-03-08), never released
+
+Three families (Document over mongodb/mongodb, Key-Value over phpredis
+and Predis, Search over elasticsearch-php and opensearch-php), a shared
+middleware pipeline, semantic exceptions in 6200–6399, connection
+events, health checks, Redis Streams, Cluster and Sentinel detection,
+Elasticsearch templates, aliases and a bulk accumulator, MongoDB GridFS
+and an aggregation builder.

@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    phpVersion="8.4"
+    findUnusedCode="false"
+    findUnusedBaselineEntry="false"
+    ensureOverrideAttribute="true"
+    resolveFromConfigFile="true"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config .kcode/vendor/vimeo/psalm/config.xsd"
+>
+    <projectFiles>
+        <directory name="src"/>
+    </projectFiles>
+
+    <issueHandlers>
+        <!--
+            Tool limitation (Psalm 6.19): PHP 8.4 interface properties
+            (NoSqlException::$errorCode) are not modelled. PHP enforces
+            them on every implementation, PHPStan checks them, and the
+            suites read each one. Same handler as kariricode/tenancy and
+            the processing family.
+        -->
+        <NoInterfaceProperties errorLevel="suppress"/>
+
+        <!--
+            Tool limitation (Psalm 6.19): its callmap types the argument of
+            Redis::auth() as a string, from phpredis 5. phpredis 6 takes a
+            password or a [username, password] pair for Redis 6 ACL users,
+            which PhpRedisConnection passes; PHPStan reads the extension's
+            own signature, and the suites run both forms.
+        -->
+        <PossiblyInvalidArgument>
+            <errorLevel type="suppress">
+                <referencedFunction name="Redis::auth"/>
+            </errorLevel>
+        </PossiblyInvalidArgument>
+    </issueHandlers>
+</psalm>

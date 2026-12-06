@@ -32,7 +32,10 @@ final class CodeBlockRegistryTest extends TestCase
         self::assertSame([self::FIRST, self::LAST], [$table->block->first, $table->block->last]);
     }
 
-    /** The block and the prefix are this package's, and no other claim overlaps them. */
+    /**
+     * The registry lists the block and the prefix as this package's claim,
+     * from kariricode/exception 2.0.3 on, and no other row overlaps them.
+     */
     #[Test]
     public function theRegistryLeavesTheBlockToThisPackage(): void
     {
@@ -52,6 +55,7 @@ final class CodeBlockRegistryTest extends TestCase
 
             if ($ours) {
                 self::assertSame([(string) self::FIRST, (string) self::LAST, 'NS'], [$row[1], $row[2], $row[3]], $line);
+                self::assertContains($row[5], ['claimed', 'released'], $line);
                 ++$claims;
             }
 

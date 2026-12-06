@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d256c0e591865863b2d91ad65d80dfbb",
+    "content-hash": "4bc74bc1cf6789dbc6497432ac6d3d77",
     "packages": [
         {
             "name": "kariricode/contract",
@@ -72,16 +72,16 @@
         },
         {
             "name": "kariricode/exception",
-            "version": "v2.0.2",
+            "version": "v2.0.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/exception.git",
-                "reference": "052cebd56000b539b8a56262db7cb6516124e858"
+                "reference": "c60969fffc35dff6dd40c49d93f681cc367909fd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/exception/zipball/052cebd56000b539b8a56262db7cb6516124e858",
-                "reference": "052cebd56000b539b8a56262db7cb6516124e858",
+                "url": "https://api.github.com/repos/KaririCode-PHP/exception/zipball/c60969fffc35dff6dd40c49d93f681cc367909fd",
+                "reference": "c60969fffc35dff6dd40c49d93f681cc367909fd",
                 "shasum": ""
             },
             "require": {
@@ -131,7 +131,7 @@
                 "issues": "https://github.com/KaririCode-PHP/exception/issues",
                 "source": "https://github.com/KaririCode-PHP/exception"
             },
-            "time": "2026-11-27T15:11:21+00:00"
+            "time": "2026-12-06T18:05:11+00:00"
         },
         {
             "name": "psr/event-dispatcher",

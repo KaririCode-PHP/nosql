@@ -180,7 +180,7 @@ and `Aggregate` (their values are the Redis keywords sent as they are).
 | Package | Relation |
 |---|---|
 | kariricode/contract ^2.12 | exception families |
-| kariricode/exception ^2.0.2 | code table, family bases |
+| kariricode/exception ^2.0.3 | code table, family bases |
 | psr/event-dispatcher ^1.0 | events |
 | ext-redis, predis/predis ^3.0 | suggested drivers |
 | kariricode/queue, kariricode/cache, kariricode/tenancy | may use the Key-Value family (streams, strings, prefixes) |

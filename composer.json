@@ -31,7 +31,7 @@
     "require": {
         "php": "^8.4",
         "kariricode/contract": "^2.12",
-        "kariricode/exception": "^2.0.2",
+        "kariricode/exception": "^2.0.3",
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {

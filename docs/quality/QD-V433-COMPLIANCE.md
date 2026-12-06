@@ -2,7 +2,7 @@
 
 - **Status: PASS** (automated gates)
 - **Date:** 2026-12-06
-- **Component:** kariricode/nosql 4.0.0, the Key-Value family; kariricode/contract ^2.12 (2.12.1 locked), kariricode/exception ^2.0.2 (2.0.2 locked), psr/event-dispatcher ^1.0 (1.0.0 locked); ext-redis (phpredis 6.1 or later) and predis/predis ^3.0 suggested
+- **Component:** kariricode/nosql 4.0.0, the Key-Value family; kariricode/contract ^2.12 (2.12.1 locked), kariricode/exception ^2.0.3 (2.0.3 locked), psr/event-dispatcher ^1.0 (1.0.0 locked); ext-redis (phpredis 6.1 or later) and predis/predis ^3.0 suggested
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -103,7 +103,7 @@ suites (SPEC-001 L-8).
 | `require-dev` | predis/predis ^3.0 (3.8.0, with psr/http-message 2.0): the driver the suites run against; no QA tool |
 | CI | the gates on PHP 8.4 with ext-redis; the suites on PHP 8.5 with ext-redis and the lowest dependencies; dependency review on pull requests; actions pinned by commit SHA |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` NS 6200–6399 |
-| Error codes | `NoSqlCode`, 13 codes in 6200–6373, prefix NS; the block is listed for kariricode/nosql in the installed kariricode/exception 2.0.2 (§9) |
+| Error codes | `NoSqlCode`, 13 codes in 6200–6373, prefix NS; the installed kariricode/exception 2.0.3, the lowest version allowed, lists the block as claimed, with its codes (§9) |
 
 ## 4. Conformance Rules (§29.2)
 
@@ -235,7 +235,7 @@ Run 5 is this record's.
 | # | Item | Closes when |
 |---|---|---|
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
-| 2 | kariricode/exception's registry row names 4.0.0 without its codes; its main lists NS_6200–NS_6373 and the layout of the block | a kariricode/exception release ships the row |
+| 2 | Closed 2026-12-06: kariricode/exception 2.0.3 lists NS 6200–6399 as claimed, with its codes; `composer.json` requires ^2.0.3, the lock holds 2.0.3, and `CodeBlockRegistryTest` requires the claim (the runs cited above used 2.0.2) | closed |
 | 3 | Release v4.0.0 and the Packagist submission | the maintainer tags the release and submits it |
 | 4 | The Document (MongoDB) and Search (Elasticsearch, OpenSearch) families | each is verified against its server (SPEC-001 L-1) |
 | 5 | Redis Cluster, TLS and subscriptions | SPEC-001 L-2 to L-4 |

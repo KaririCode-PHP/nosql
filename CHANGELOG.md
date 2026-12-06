@@ -25,7 +25,7 @@ first, against Redis 7.0.15.
 **Breaking** (against the 4.0.0 tarball)
 
 - Requires `kariricode/contract` ^2.12 (the tarball required ^4.0, which
-  does not exist), `kariricode/exception` ^2.0.2 and
+  does not exist), `kariricode/exception` ^2.0.3 and
   `psr/event-dispatcher` ^1.0; ext-redis and predis/predis ^3.0 are
   suggested.
 - The Document family (MongoDB: clients, collections, cursors, change

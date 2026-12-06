@@ -448,7 +448,7 @@ final class ArfaConformanceTest extends TestCase
         // interface the package consumes; the drivers are suggestions,
         // reached only by the connections that adapt to them (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.12', 'kariricode/exception' => '^2.0.2', 'psr/event-dispatcher' => '^1.0'],
+            ['php' => '^8.4', 'kariricode/contract' => '^2.12', 'kariricode/exception' => '^2.0.3', 'psr/event-dispatcher' => '^1.0'],
             self::at($composer, 'require'),
         );
         self::assertSame(['ext-redis', 'predis/predis'], array_keys((array) self::at($composer, 'suggest')));

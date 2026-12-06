@@ -149,8 +149,8 @@ Spec V4.3.3.
 
 `CodeBlockRegistryTest` checks that `NoSqlCode` is a valid code table,
 that the installed CODE-BLOCKS.md lists 6200–6399 under NS for this
-package, with no other claim overlapping it, and the documented
-sub-ranges.
+package, as claimed or released, with no other row overlapping it, and
+the documented sub-ranges.
 
 ## 5. Error Model (§8)
 

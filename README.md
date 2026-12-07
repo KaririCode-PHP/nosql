@@ -1,26 +1,49 @@
 # KaririCode NoSQL
 
 [![CI](https://github.com/KaririCode-PHP/nosql/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/nosql/actions/workflows/ci.yml)
-![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4)
-![ARFA 1.3 level 1](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)
-![License MIT](https://img.shields.io/badge/license-MIT-green)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
 
-Redis, Valkey and other stores that speak the Redis protocol, for PHP
-8.4, through one typed client. Every command is built by the client and
-sent through phpredis or Predis exactly as written, so both drivers
-apply the same key prefix, take the same values and return the same
-results. Error replies throw coded exceptions instead of turning into
-`false` or `0`; arguments Redis would reject fail before they are sent.
-Transactions report a watched key that changed and a command that failed
-inside EXEC; Sentinel finds the master; PSR-14 events report every
-command. Part of the KaririCode Framework; Spec V4.3.3, ARFA 1.3 level 1.
+Redis and Valkey through one typed client on phpredis or Predis, with streams, scripts, transactions and Sentinel.
+
+Redis, Valkey and other stores that speak the Redis protocol, for PHP 8.4,
+through one typed client. Every command is built by the client and sent through
+phpredis or Predis exactly as written, so both drivers apply the same key
+prefix, take the same values and return the same results. Error replies throw
+coded exceptions instead of turning into `false` or `0`; arguments Redis would
+reject fail before they are sent. Transactions report a watched key that changed
+and a command that failed inside EXEC; Sentinel finds the master; PSR-14 events
+report every command.
 
 The package's design has three families: Key-Value, Document (MongoDB)
 and Search (Elasticsearch, OpenSearch). This release ships the
 Key-Value family; the other two follow, each once it has been verified
 against its server (ADR-001).
 
-## 1. Features
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Commands and types](#commands-and-types)
+- [Key prefix](#key-prefix)
+- [Streams](#streams)
+- [Transactions and scripts](#transactions-and-scripts)
+- [Connections, Sentinel and health](#connections-sentinel-and-health)
+- [Events](#events)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Features
 
 - **Over a hundred commands, typed**: keys, strings, hashes, lists,
   sets, sorted sets, streams, Lua scripts and server commands, grouped
@@ -43,7 +66,15 @@ against its server (ADR-001).
 - **Coded exceptions**: block NS 6200–6399 on kariricode/exception
   (ADR-006).
 
-## 2. Installation
+## Requirements
+
+- PHP ^8.4
+- [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.12
+- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.0.3
+- [psr/event-dispatcher](https://packagist.org/packages/psr/event-dispatcher)
+  ^1.0
+
+## Installation
 
 ```bash
 composer require kariricode/nosql
@@ -57,7 +88,7 @@ another package holds version 1: every Predis 3 release accepts
 version 1, but then fails with a fatal error when it opens a connection
 (SPEC-001 L-7).
 
-## 3. Quick Start
+## Usage
 
 ```php
 use KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection;
@@ -80,7 +111,7 @@ $redis->zRevRangeWithScores('ranking', 0, 9);     // ['ana' => 9500.0, 'bia' => 
 first command; `$connection->connect()` opens one ahead of time, so a
 wrong address fails while the application boots.
 
-## 4. Commands and Types
+## Commands and types
 
 Values are strings, as Redis keeps them: encode structured values before
 writing (`json_encode()`, kariricode/serializer). Counters are `int`;
@@ -106,7 +137,7 @@ Redis would reject fail with `ArgumentException` (6264) before anything
 is sent: an expiry below one second, an empty list of keys, a count
 below one, a malformed score bound, NaN.
 
-## 5. Key Prefix
+## Key prefix
 
 The prefix goes in front of every key, every Lua KEYS entry and every
 channel, and is stripped from the keys that replies return. Clients with
@@ -123,7 +154,7 @@ $acme->flushDb();      // ArgumentException 6265: FLUSHDB reaches every key of t
 SCAN matches the prefix literally, so `[`, `*` and `?` in a prefix
 match only themselves.
 
-## 6. Streams
+## Streams
 
 ```php
 $redis->xGroupCreate('orders', 'billing', '0', mkStream: true);   // false when the group exists
@@ -144,7 +175,7 @@ foreach ($redis->xPending('orders', 'billing', new PendingRange(count: 100)) as 
 }
 ```
 
-## 7. Transactions and Scripts
+## Transactions and scripts
 
 ```php
 use KaririCode\NoSql\KeyValue\Command;
@@ -170,7 +201,7 @@ $redis->execute(new Command('OBJECT', ['ENCODING', new Key('visits')]));   // an
 `Key` marks the arguments the prefix applies to. Script sources are
 code: build them from constants, never from input.
 
-## 8. Connections, Sentinel and Health
+## Connections, Sentinel and health
 
 ```php
 $params = new KeyValueConnectionParams(
@@ -197,7 +228,22 @@ The password stays out of debug dumps and stack traces. With a Sentinel
 configuration, the connection asks each Sentinel in turn for the
 master's address when it opens.
 
-## 9. Errors
+## Events
+
+```php
+$redis = new RedisKeyValueClient($connection, prefix: 'shop:', events: $dispatcher);
+
+$listeners->listen(CommandExecuted::class, static function (CommandExecuted $event) use ($logger): void {
+    if ($event->durationMs > 50.0) {
+        $logger->warning('Slow Redis command.', ['command' => $event->command, 'ms' => $event->durationMs]);
+    }
+});
+```
+
+`CommandFailed` adds the exception. Events name the command, never its
+keys or values.
+
+## Errors
 
 | Code | Exception | When |
 |---|---|---|
@@ -217,29 +263,19 @@ in `$errorCode`; messages never hold values, keys or credentials. An
 error reply is named by its kind (`WRONGTYPE`); the server's text can
 repeat keys and arguments, so it is only in `$e->reply`.
 
-## 10. Events
+## Conformance
 
-```php
-$redis = new RedisKeyValueClient($connection, prefix: 'shop:', events: $dispatcher);
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | NS 6200–6399 |
 
-$listeners->listen(CommandExecuted::class, static function (CommandExecuted $event) use ($logger): void {
-    if ($event->durationMs > 50.0) {
-        $logger->warning('Slow Redis command.', ['command' => $event->command, 'ms' => $event->durationMs]);
-    }
-});
-```
+The quality gates and their latest results:
+[QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
 
-`CommandFailed` adds the exception. Events name the command, never its
-keys or values.
-
-## 11. Security
-
-See [SECURITY.md](SECURITY.md) for the threat model and the ASVS 5.0
-mapping, and SPEC-001 §9 for the fail-closed cases. TLS to the store,
-Redis Cluster and subscriptions are not offered in this release
-(SPEC-001 §11).
-
-## 12. Development
+## Development
 
 The quality gates run through KaririCode Devkit (`kcode` 1.3.1), with
 the configs committed at the root; there is no QA tool in `require-dev`
@@ -265,6 +301,33 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 [CONTRIBUTING.md](CONTRIBUTING.md) lists every gate; design decisions are
 in [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
-## 13. License
+## Documentation
 
-MIT — see [LICENSE](LICENSE).
+- [SPEC-001: kariricode/nosql 4.0.0](docs/spec/SPEC-001-nosql.md)
+- [Architecture decision records](docs/adr) (16)
+- [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the threat model and the ASVS 5.0
+mapping, and SPEC-001 §9 for the fail-closed cases. TLS to the store,
+Redis Cluster and subscriptions are not offered in this release
+(SPEC-001 §11).
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/nosql/issues); pull requests
+must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © KaririCode Framework

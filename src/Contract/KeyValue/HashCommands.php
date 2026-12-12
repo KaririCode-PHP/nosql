@@ -29,6 +29,8 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  * References: ADR-002; ADR-014; Redis commands HGET, HSET, HSETNX,
  * HGETALL, HMGET, HDEL, HEXISTS, HINCRBY, HINCRBYFLOAT, HKEYS, HVALS,
  * HLEN, HEXPIRE, HTTL, HSCAN.
+ *
+ * @api
  */
 interface HashCommands
 {

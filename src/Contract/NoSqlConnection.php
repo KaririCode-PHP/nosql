@@ -29,6 +29,8 @@ namespace KaririCode\NoSql\Contract;
  *     $connection->disconnect();
  *
  * References: ADR-001; ADR-003; SPEC-001 §2.
+ *
+ * @api
  */
 interface NoSqlConnection
 {

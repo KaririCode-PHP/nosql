@@ -34,6 +34,8 @@ use KaririCode\Exception\ErrorCode;
  *     $error->errorCode === NoSqlCode::CommandFailed; // [NS_6260]
  *
  * References: ADR-006; kariricode/exception CODE-BLOCKS.md.
+ *
+ * @api
  */
 enum NoSqlCode: int implements ErrorCode
 {

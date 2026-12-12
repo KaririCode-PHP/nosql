@@ -30,6 +30,8 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * References: ADR-002; ADR-015; Redis commands DEL, EXISTS, EXPIRE, TTL,
  * PTTL, SCAN.
+ *
+ * @api
  */
 interface KeyCommands
 {

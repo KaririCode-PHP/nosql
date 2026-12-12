@@ -25,6 +25,8 @@ namespace KaririCode\NoSql\ValueObject;
  *     $entries = $redis->xReadGroup($worker, ['orders' => '>']);
  *
  * References: ADR-008; Redis commands XREADGROUP, XCLAIM.
+ *
+ * @api
  */
 final readonly class Consumer
 {

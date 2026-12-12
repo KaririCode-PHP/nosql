@@ -31,6 +31,8 @@ namespace KaririCode\NoSql\Event;
  *     });
  *
  * References: ADR-013; PSR-14.
+ *
+ * @api
  */
 final readonly class CommandExecuted
 {

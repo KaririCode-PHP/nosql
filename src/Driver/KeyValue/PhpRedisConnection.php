@@ -47,6 +47,8 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
  *
  * References: ADR-003; ADR-009; ADR-012; phpredis rawCommand(),
  * getLastError(), OPT_NULL_MULTIBULK_AS_NULL, pconnect().
+ *
+ * @api
  */
 final class PhpRedisConnection implements RedisConnection
 {

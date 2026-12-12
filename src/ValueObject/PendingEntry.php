@@ -29,6 +29,8 @@ namespace KaririCode\NoSql\ValueObject;
  *     }
  *
  * References: ADR-008; Redis command XPENDING.
+ *
+ * @api
  */
 final readonly class PendingEntry
 {

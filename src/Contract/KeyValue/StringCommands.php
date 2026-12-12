@@ -31,6 +31,8 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  * References: ADR-002; ADR-014; Redis commands GET, SET, GETDEL, MGET,
  * MSET, INCR, INCRBY, INCRBYFLOAT, DECR, DECRBY, APPEND, STRLEN,
  * GETRANGE, SETRANGE.
+ *
+ * @api
  */
 interface StringCommands
 {

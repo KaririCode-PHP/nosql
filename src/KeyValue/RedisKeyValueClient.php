@@ -54,6 +54,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *     $redis->set('cart:42', $json, ttl: 3600); // SET shop:cart:42 ... EX 3600
  *
  * References: ADR-002; ADR-012; ADR-013; ADR-015; ADR-016; SPEC-001 §3.
+ *
+ * @api
  */
 final readonly class RedisKeyValueClient implements KeyValueClient
 {

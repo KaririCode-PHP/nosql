@@ -37,6 +37,8 @@ use KaririCode\NoSql\ValueObject\Limit;
  * References: ADR-002; Redis commands ZADD, ZREM, ZSCORE, ZINCRBY, ZCARD,
  * ZCOUNT, ZRANK, ZREVRANK, ZRANGE, ZREVRANGE, ZRANGEBYSCORE,
  * ZREVRANGEBYSCORE, ZPOPMIN, ZPOPMAX, ZUNIONSTORE, ZINTERSTORE, ZSCAN.
+ *
+ * @api
  */
 interface SortedSetCommands
 {

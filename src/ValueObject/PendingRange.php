@@ -26,6 +26,8 @@ use KaririCode\NoSql\Exception\ArgumentException;
  *     $stale = $redis->xPending('orders', 'billing', new PendingRange(count: 100, consumer: 'worker-1'));
  *
  * References: ADR-008; Redis command XPENDING.
+ *
+ * @api
  */
 final readonly class PendingRange
 {

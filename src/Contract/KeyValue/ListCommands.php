@@ -31,6 +31,8 @@ use KaririCode\NoSql\Enum\ListPosition;
  *
  * References: ADR-002; Redis commands LPUSH, RPUSH, LPOP, RPOP, LRANGE,
  * LLEN, LINDEX, LINSERT, LREM, LSET, LTRIM, BLPOP, BRPOP.
+ *
+ * @api
  */
 interface ListCommands
 {

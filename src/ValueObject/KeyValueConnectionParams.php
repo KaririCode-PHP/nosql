@@ -34,6 +34,8 @@ use KaririCode\NoSql\Exception\ConfigurationException;
  *
  * References: ADR-003; ADR-009; ADR-015; phpredis connect(); Predis
  * connection parameters.
+ *
+ * @api
  */
 final readonly class KeyValueConnectionParams
 {

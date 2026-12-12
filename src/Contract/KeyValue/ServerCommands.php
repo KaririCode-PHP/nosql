@@ -29,6 +29,8 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *     [$seconds, $microseconds] = $redis->time();
  *
  * References: ADR-015; Redis commands PING, INFO, DBSIZE, FLUSHDB, TIME.
+ *
+ * @api
  */
 interface ServerCommands
 {

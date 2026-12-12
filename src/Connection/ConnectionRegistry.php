@@ -38,6 +38,8 @@ use KaririCode\NoSql\Exception\ConnectionNotFoundException;
  *     $ready = !in_array(false, $connections->healthCheck(), true);
  *
  * References: ADR-001; ADR-003; SPEC-001 §2.
+ *
+ * @api
  */
 final readonly class ConnectionRegistry
 {

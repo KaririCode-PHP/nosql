@@ -27,6 +27,8 @@ use KaririCode\NoSql\Exception\ArgumentException;
  *     $page = $redis->zRangeByScore('ranking', '1000', '+inf', new Limit(offset: 20, count: 10));
  *
  * References: ADR-002; Redis commands ZRANGEBYSCORE, ZREVRANGEBYSCORE.
+ *
+ * @api
  */
 final readonly class Limit
 {

@@ -51,6 +51,8 @@ use Predis\Response\ServerException;
  *
  * References: ADR-003; ADR-009; ADR-012; Predis Client::executeCommand(),
  * RawCommand, connection parameters.
+ *
+ * @api
  */
 final class PredisConnection implements RedisConnection
 {

@@ -31,6 +31,8 @@ use Throwable;
  *     }
  *
  * References: ADR-006; kariricode/contract ADR-005 (exception families).
+ *
+ * @api
  */
 interface NoSqlException extends Throwable
 {

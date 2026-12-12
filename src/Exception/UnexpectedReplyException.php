@@ -32,6 +32,8 @@ use KaririCode\Exception\ProtocolException;
  *     }
  *
  * References: ADR-012; Redis command reference, "RESP2 Reply".
+ *
+ * @api
  */
 final class UnexpectedReplyException extends ProtocolException implements NoSqlException
 {

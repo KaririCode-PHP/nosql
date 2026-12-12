@@ -28,6 +28,8 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * References: ADR-002; Redis commands SADD, SREM, SMEMBERS, SISMEMBER,
  * SCARD, SDIFF, SINTER, SUNION, SPOP, SRANDMEMBER, SSCAN.
+ *
+ * @api
  */
 interface SetCommands
 {

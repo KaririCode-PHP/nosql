@@ -27,6 +27,8 @@ use KaririCode\NoSql\Exception\ArgumentException;
  *     $redis->xReadGroup($worker, ['orders' => '>'], new StreamReadOptions(count: 10, blockMs: 5_000));
  *
  * References: ADR-008; Redis command XREADGROUP.
+ *
+ * @api
  */
 final readonly class StreamReadOptions
 {

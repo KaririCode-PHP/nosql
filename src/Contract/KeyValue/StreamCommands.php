@@ -50,6 +50,8 @@ use KaririCode\NoSql\ValueObject\StreamTrim;
  * References: ADR-002; ADR-008; Redis commands XADD, XLEN, XRANGE,
  * XREVRANGE, XREAD, XGROUP, XREADGROUP, XACK, XPENDING, XCLAIM, XTRIM,
  * XINFO STREAM.
+ *
+ * @api
  */
 interface StreamCommands
 {

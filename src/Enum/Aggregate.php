@@ -27,6 +27,8 @@ namespace KaririCode\NoSql\Enum;
  *     $redis->zUnionStore('ranking:all', ['ranking:a', 'ranking:b'], aggregate: Aggregate::Max);
  *
  * References: ADR-002; Redis commands ZUNIONSTORE, ZINTERSTORE.
+ *
+ * @api
  */
 enum Aggregate: string
 {

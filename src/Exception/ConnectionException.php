@@ -33,6 +33,8 @@ use Throwable;
  *     }
  *
  * References: ADR-003; ADR-006; ADR-009.
+ *
+ * @api
  */
 final class ConnectionException extends RuntimeException implements NoSqlException
 {

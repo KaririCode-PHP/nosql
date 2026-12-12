@@ -27,6 +27,8 @@ namespace KaririCode\NoSql\Enum;
  *     $redis->lInsert('steps', ListPosition::Before, 'deploy', 'test');
  *
  * References: ADR-002; Redis command LINSERT.
+ *
+ * @api
  */
 enum ListPosition: string
 {

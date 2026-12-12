@@ -37,6 +37,8 @@ use KaririCode\Exception\RuntimeException;
  *
  * References: ADR-006; ADR-012; Redis protocol specification, simple
  * errors; Spec V4.3.3 E-047.
+ *
+ * @api
  */
 final class CommandFailedException extends RuntimeException implements NoSqlException
 {

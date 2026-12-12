@@ -29,6 +29,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *     // [NS_6370] The option "port" must be between 1 and 65535.
  *
  * References: ADR-003; ADR-006.
+ *
+ * @api
  */
 final class ConfigurationException extends ConfigurationBase implements NoSqlException
 {

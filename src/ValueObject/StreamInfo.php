@@ -27,6 +27,8 @@ namespace KaririCode\NoSql\ValueObject;
  *     $backlog = $info->length;
  *
  * References: ADR-008; Redis command XINFO STREAM.
+ *
+ * @api
  */
 final readonly class StreamInfo
 {

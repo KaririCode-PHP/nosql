@@ -38,6 +38,8 @@ use KaririCode\NoSql\KeyValue\Command;
  *     ); // throws TransactionException (6263) when `stock` changed
  *
  * References: ADR-001; ADR-012; ADR-016; SPEC-001 §3.
+ *
+ * @api
  */
 interface KeyValueClient extends KeyCommands, StringCommands, HashCommands, ListCommands, SetCommands, SortedSetCommands, StreamCommands, ScriptCommands, ServerCommands
 {

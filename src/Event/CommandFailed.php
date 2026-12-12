@@ -31,6 +31,8 @@ use KaririCode\NoSql\Exception\NoSqlException;
  *     });
  *
  * References: ADR-013; PSR-14.
+ *
+ * @api
  */
 final readonly class CommandFailed
 {

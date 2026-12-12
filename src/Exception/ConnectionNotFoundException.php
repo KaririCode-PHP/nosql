@@ -26,6 +26,8 @@ use KaririCode\Exception\NotFoundException;
  *     // [NS_6372] No connection is registered as "cahce".
  *
  * References: ADR-003; ADR-006.
+ *
+ * @api
  */
 final class ConnectionNotFoundException extends NotFoundException implements NoSqlException
 {

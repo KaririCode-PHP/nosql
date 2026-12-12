@@ -30,6 +30,8 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * References: ADR-002; ADR-015; Redis commands EVAL, EVALSHA, SCRIPT
  * LOAD, SCRIPT EXISTS; CWE-94; OWASP ASVS 5.0 V1.3.2.
+ *
+ * @api
  */
 interface ScriptCommands
 {

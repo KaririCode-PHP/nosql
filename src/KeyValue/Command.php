@@ -35,6 +35,8 @@ use KaririCode\NoSql\Exception\ArgumentException;
  *     );
  *
  * References: ADR-016; Redis protocol specification, "Sending commands".
+ *
+ * @api
  */
 final readonly class Command
 {

@@ -33,6 +33,8 @@ use KaririCode\NoSql\Contract\NoSqlConnection;
  *     $connection->execute('GET', ['app:greeting']);                       // 'hello'
  *
  * References: ADR-003; ADR-012; Redis protocol specification (RESP2).
+ *
+ * @api
  */
 interface RedisConnection extends NoSqlConnection
 {

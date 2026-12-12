@@ -33,6 +33,8 @@ use KaririCode\NoSql\Exception\ConfigurationException;
  *
  * References: ADR-009; Redis documentation, "High availability with Redis
  * Sentinel", "Sentinel clients guidelines".
+ *
+ * @api
  */
 final readonly class SentinelConfig
 {

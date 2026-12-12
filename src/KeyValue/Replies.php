@@ -34,6 +34,8 @@ use KaririCode\NoSql\ValueObject\StreamInfo;
  *
  * References: ADR-012; Redis command reference, "RESP2 Reply" of each
  * command; Redis documentation, "Sorted sets" (infinite scores).
+ *
+ * @api
  */
 final class Replies
 {

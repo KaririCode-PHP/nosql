@@ -32,6 +32,8 @@ use KaririCode\Exception\ValidationException;
  *     }
  *
  * References: ADR-006; ADR-015.
+ *
+ * @api
  */
 final class ArgumentException extends ValidationException implements NoSqlException
 {

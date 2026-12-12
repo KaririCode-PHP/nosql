@@ -26,6 +26,8 @@ use KaririCode\NoSql\Exception\ArgumentException;
  *     $redis->xAdd('events', $fields, trim: new StreamTrim(10_000, approximate: true));
  *
  * References: ADR-008; Redis commands XADD, XTRIM.
+ *
+ * @api
  */
 final readonly class StreamTrim
 {

@@ -27,6 +27,8 @@ namespace KaririCode\NoSql\KeyValue;
  *     new Command('SET', [new Key('greeting'), 'hello']); // SET app:greeting hello
  *
  * References: ADR-015; ADR-016.
+ *
+ * @api
  */
 final readonly class Key
 {

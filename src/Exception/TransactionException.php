@@ -32,6 +32,8 @@ use KaririCode\Exception\RuntimeException;
  *     }
  *
  * References: ADR-016; Redis documentation, "Transactions".
+ *
+ * @api
  */
 final class TransactionException extends RuntimeException implements NoSqlException
 {

@@ -35,6 +35,7 @@ against its server (ADR-001).
 - [Transactions and scripts](#transactions-and-scripts)
 - [Connections, Sentinel and health](#connections-sentinel-and-health)
 - [Events](#events)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -272,6 +273,13 @@ $listeners->listen(CommandExecuted::class, static function (CommandExecuted $eve
 
 `CommandFailed` adds the exception. Events name the command, never its
 keys or values.
+
+## Limits
+
+- Only the key-value family (Redis) is delivered: MongoDB and Elasticsearch applications use their official clients until those families are released ([ADR-001](docs/adr/ADR-001-three-families-delivered-when-verifiable.md)).
+- Redis Cluster is not supported: use the driver directly ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
+- With Sentinel, the master is discovered when a connection opens: after a failover, the next connection finds the new master ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
+- Neither driver's own prefix, serializer or reply parsing is used ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
 
 ## Errors
 

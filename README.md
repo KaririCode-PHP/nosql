@@ -92,6 +92,7 @@ version 1, but then fails with a fatal error when it opens a connection
 ## Usage
 
 ```php
+// illustrative — needs a Redis server
 use KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection;
 use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
@@ -120,6 +121,11 @@ writing (`json_encode()`, kariricode/serializer). Counters are `int`;
 included; flags are `bool`.
 
 ```php
+// illustrative — needs a Redis server
+use KaririCode\NoSql\Enum\Aggregate;
+use KaririCode\NoSql\ValueObject\Limit;
+use KaririCode\NoSql\Enum\ListPosition;
+
 $acquired = $redis->setNx('lock:report', $owner, ttl: 30);   // the usual way to take a lock
 $values = $redis->mget('a', 'b');                            // ['1', null]
 $redis->lInsert('steps', ListPosition::Before, 'deploy', 'test');
@@ -145,6 +151,9 @@ channel, and is stripped from the keys that replies return. Clients with
 different prefixes can share one connection:
 
 ```php
+// illustrative — needs a Redis server
+use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
+
 $acme = new RedisKeyValueClient($connection, prefix: 'tenant:acme:');
 $globex = new RedisKeyValueClient($connection, prefix: 'tenant:globex:');
 
@@ -158,6 +167,12 @@ match only themselves.
 ## Streams
 
 ```php
+// illustrative — needs a Redis server
+use KaririCode\NoSql\ValueObject\Consumer;
+use KaririCode\NoSql\ValueObject\PendingRange;
+use KaririCode\NoSql\ValueObject\StreamReadOptions;
+use KaririCode\NoSql\ValueObject\StreamTrim;
+
 $redis->xGroupCreate('orders', 'billing', '0', mkStream: true);   // false when the group exists
 $redis->xAdd('orders', ['id' => '42', 'total' => '99.90'], trim: new StreamTrim(100_000, approximate: true));
 
@@ -179,6 +194,7 @@ foreach ($redis->xPending('orders', 'billing', new PendingRange(count: 100)) as 
 ## Transactions and scripts
 
 ```php
+// illustrative — needs a Redis server
 use KaririCode\NoSql\KeyValue\Command;
 use KaririCode\NoSql\KeyValue\Key;
 
@@ -205,6 +221,14 @@ code: build them from constants, never from input.
 ## Connections, Sentinel and health
 
 ```php
+// illustrative — needs a Redis server
+use KaririCode\NoSql\Connection\ConnectionRegistry;
+use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+use KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection;
+use KaririCode\NoSql\Driver\KeyValue\PredisConnection;
+use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
+use KaririCode\NoSql\ValueObject\SentinelConfig;
+
 $params = new KeyValueConnectionParams(
     database: 2,
     username: 'app',            // Redis 6 ACL user
@@ -232,6 +256,10 @@ master's address when it opens.
 ## Events
 
 ```php
+// illustrative — needs a Redis server
+use KaririCode\NoSql\Event\CommandExecuted;
+use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
+
 $redis = new RedisKeyValueClient($connection, prefix: 'shop:', events: $dispatcher);
 
 $listeners->listen(CommandExecuted::class, static function (CommandExecuted $event) use ($logger): void {

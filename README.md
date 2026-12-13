@@ -307,13 +307,10 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | V4.3.3 |
+| KaririCode Specification | 4.6.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | NS 6200–6399 |
-
-The quality gates and their latest results:
-[QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
 
 ## Compatibility
 
@@ -321,7 +318,7 @@ The 41 public types tagged `@api` are covered: within 4.x, a release does not re
 
 ## Development
 
-The quality gates run through KaririCode Devkit (`kcode` 1.3.1), with
+The quality gates run through KaririCode Devkit (`kcode` 1.8.0), with
 the configs committed at the root; there is no QA tool in `require-dev`
 (only predis/predis, which the suites run against), no Docker and no
 Makefile. PhpRedisConnection's suite needs the redis extension.
@@ -338,7 +335,7 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 |---|---|
 | Tests | unit, integration and conformance suites; no server needed |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
-| Mutation testing | MSI recorded in [QD-V433](docs/quality/QD-V433-COMPLIANCE.md) |
+| Mutation testing | MSI recorded in [QD-V460](docs/quality/QD-V460-COMPLIANCE.md) |
 | Complexity | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4, cognitive ≤ 15 |
 | End to end | every command on Redis 7.0 through both drivers (HEXPIRE and HTTL, which need Redis 7.4, as the server's error), Sentinel, ACL users (QD-V433 §2) |
 
@@ -349,6 +346,7 @@ in [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
 - [SPEC-001: kariricode/nosql 4.0.0](docs/spec/SPEC-001-nosql.md)
 - [Architecture decision records](docs/adr) (16)
+- [QD-V460-COMPLIANCE: kariricode/nosql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 
 ## Security

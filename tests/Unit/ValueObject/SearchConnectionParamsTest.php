@@ -84,11 +84,11 @@ final class SearchConnectionParamsTest extends TestCase
     public function credentialsBecomeTheAuthorizationHeader(): void
     {
         $basic = new SearchConnectionParams(hosts: ['https://s.internal'], username: 'app', password: 'p:w');
-        $key = new SearchConnectionParams(hosts: ['https://s.internal'], apiKey: 'VnVhQ2ZHY0JDZGJrUW0tZTVhT3g6dWkybHAyYXhUTm1zeWFrdzl0dk5udw==');
+        $key = new SearchConnectionParams(hosts: ['https://s.internal'], apiKey: 'aWQ6a2V5');
         $loopback = new SearchConnectionParams(hosts: ['http://127.0.0.1:9200', 'http://localhost:9201', 'http://[::1]'], username: 'app');
 
         self::assertSame('Basic ' . base64_encode('app:p:w'), $basic->authorization());
-        self::assertSame('ApiKey VnVhQ2ZHY0JDZGJrUW0tZTVhT3g6dWkybHAyYXhUTm1zeWFrdzl0dk5udw==', $key->authorization());
+        self::assertSame('ApiKey aWQ6a2V5', $key->authorization());
         self::assertSame('Basic ' . base64_encode('app:'), $loopback->authorization());
     }
 

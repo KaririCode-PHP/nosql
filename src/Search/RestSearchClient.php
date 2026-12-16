@@ -134,7 +134,7 @@ final readonly class RestSearchClient implements SearchClient
         }
 
         array_map(static fn(string $id): string => Names::id('mget', $id), $ids);
-        $request = new SearchRequest(method: 'POST', path: $path, body: Json::object('mget', ['ids' => $ids]), operation: 'mget');
+        $request = new SearchRequest(method: 'POST', path: $path, body: Json::object('mget', ['ids' => $ids]), operation: 'mget', safe: true);
 
         return $this->operations->run('mget', function () use ($request): array {
             $documents = [];
@@ -218,6 +218,7 @@ final readonly class RestSearchClient implements SearchClient
             query: ['allow_partial_search_results' => 'false'],
             body: Json::object('search', $body),
             operation: 'search',
+            safe: true,
         );
 
         return $this->operations->run('search', fn(): SearchResult => self::result('search', $this->exchange($request)));
@@ -242,6 +243,7 @@ final readonly class RestSearchClient implements SearchClient
             query: ['scroll' => self::KEEP_ALIVE, 'allow_partial_search_results' => 'false'],
             body: Json::object('scan', ['size' => $pageSize] + $body + ['sort' => ['_doc']]),
             operation: 'scan',
+            safe: true,
         );
 
         return $this->pages($first);
@@ -255,6 +257,7 @@ final readonly class RestSearchClient implements SearchClient
             path: '/' . Names::target('count', $target) . '/_count',
             body: Json::object('count', $query === [] ? [] : ['query' => $query]),
             operation: 'count',
+            safe: true,
         );
 
         return $this->operations->run('count', fn(): int => $this->exchange($request)->int('count'));
@@ -330,10 +333,11 @@ final readonly class RestSearchClient implements SearchClient
         $request = new SearchRequest(method: 'GET', path: '/' . Names::index('mapping', $index) . '/_mapping', operation: 'mapping');
 
         return $this->operations->run('mapping', function () use ($request): array {
-            $indexes = array_values($this->exchange($request)->body);
+            $reply = $this->exchange($request);
+            $indexes = array_values($reply->body);
 
             return count($indexes) === 1 && isset($indexes[0]) && is_array($indexes[0])
-                ? (new Reply('mapping', $indexes[0]))->map('mappings')
+                ? $reply->reply((string) array_key_first($reply->body))->map('mappings')
                 : throw UnexpectedReplyException::forSearch(command: 'mapping', expected: 'the mappings of one index', reply: $indexes);
         });
     }

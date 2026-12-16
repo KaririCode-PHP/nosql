@@ -100,6 +100,15 @@ final class HttpSearchConnectionTest extends TestCase
     }
 
     #[Test]
+    public function aSearchSentAsAPostIsAReadAndGoesToTheNextHost(): void
+    {
+        $connection = $this->connection(new SearchConnectionParams(hosts: ['http://127.0.0.1:1', 'http://127.0.0.1:2']), $this->unreachable(), new Response(200, [], '{}'));
+
+        self::assertSame(200, $connection->send(new SearchRequest(method: 'POST', path: '/o/_search', body: '{}', operation: 'search', safe: true))->status);
+        self::assertSame(['127.0.0.1:1', '127.0.0.1:2'], [$this->sent(0)->getUri()->getAuthority(), $this->sent(1)->getUri()->getAuthority()]);
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function aReadNoHostAnswersIsUnreachable(): void
     {

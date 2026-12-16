@@ -476,6 +476,17 @@ abstract class SearchTestCase extends TestCase
         }
 
         self::assertIsArray($failover->request('GET', '/'));
+        $index = $this->index();
+        $this->search->index($index, ['n' => 1], '1', new WriteOptions(refresh: Refresh::WaitFor));
+        $failover = new RestSearchClient(new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9', static::url()]), $http, $requests, $streams));
+        self::assertSame(1, $failover->search($index)->total);
+
+        try {
+            (new RestSearchClient(new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9', static::url()]), $http, $requests, $streams)))->index($index, ['n' => 2], '2');
+            self::fail('A write passed to another host.');
+        } catch (ConnectionException $error) {
+            self::assertSame('[NS_6201] The connection to the search cluster broke while index ran; the server may or may not have run it.', $error->getMessage());
+        }
     }
 
     #[Test]

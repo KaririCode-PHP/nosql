@@ -5,7 +5,10 @@
 # pinned by version and SHA-256, and devkit.lock pins the tools it installs.
 # The Document suite runs against MongoDB, the official archive pinned by
 # version and SHA-256, started as a one-node replica set on 127.0.0.1 with
-# test commands on for its fail points (ADR-017).
+# test commands on for its fail points (ADR-017). The Search suite runs
+# against Elasticsearch and OpenSearch, the official archives pinned by
+# version and SHA-512, one node each on 127.0.0.1 with security off, which
+# is only for this throwaway test node (ADR-020).
 name: CI
 
 on:
@@ -28,6 +31,12 @@ env:
   MONGODB_SHA256: 4014a778b3d8a9cbfa10d442309e81fc595abd924ddeb65e55a7e7b0db4ede59
   NOSQL_MONGODB_HOSTS: 127.0.0.1:27017
   NOSQL_MONGODB_REPLICA_SET: rs0
+  ELASTICSEARCH_VERSION: 9.6.0
+  ELASTICSEARCH_SHA512: 7a8f2dc3e808ec3846da9cec21a5ddcba8cbac570d5180e35efe1dc990eef2399be25edebb21362524ad40b0cf8fdc7a956dffe95c99901dd15f4df1a54e255e
+  OPENSEARCH_VERSION: 3.10.1
+  OPENSEARCH_SHA512: c9d0864196d1f88f13c9aa57629ee01da3c5f5204d6fde6ba6028ca5b1846fa3bbe9c8c671836bec6d73e0d1080454cb72383e3f8106156e5da5bf7578175105
+  NOSQL_ELASTICSEARCH_URL: http://127.0.0.1:9200
+  NOSQL_OPENSEARCH_URL: http://127.0.0.1:9201
 
 jobs:
   gates:
@@ -72,6 +81,38 @@ jobs:
             exit(1);
           '
 
+      - name: Elasticsearch ${{ env.ELASTICSEARCH_VERSION }} and OpenSearch ${{ env.OPENSEARCH_VERSION }}, one node each, checksums verified
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 120 --connect-timeout 10 --max-time 600 -fsSLo "$RUNNER_TEMP/elasticsearch.tgz" "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ELASTICSEARCH_VERSION}-linux-x86_64.tar.gz"
+          echo "${ELASTICSEARCH_SHA512}  $RUNNER_TEMP/elasticsearch.tgz" | sha512sum -c -
+          curl --retry 3 --retry-all-errors --retry-max-time 120 --connect-timeout 10 --max-time 300 -fsSLo "$RUNNER_TEMP/opensearch.tgz" "https://artifacts.opensearch.org/releases/core/opensearch/${OPENSEARCH_VERSION}/opensearch-min-${OPENSEARCH_VERSION}-linux-x64.tar.gz"
+          echo "${OPENSEARCH_SHA512}  $RUNNER_TEMP/opensearch.tgz" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/elasticsearch" "$RUNNER_TEMP/opensearch"
+          tar -xzf "$RUNNER_TEMP/elasticsearch.tgz" -C "$RUNNER_TEMP/elasticsearch" --strip-components=1
+          tar -xzf "$RUNNER_TEMP/opensearch.tgz" -C "$RUNNER_TEMP/opensearch" --strip-components=1
+          cat >> "$RUNNER_TEMP/elasticsearch/config/elasticsearch.yml" <<'YAML'
+          cluster.name: kc-nosql-ci
+          network.host: 127.0.0.1
+          http.port: 9200
+          transport.port: 9300
+          discovery.type: single-node
+          xpack.security.enabled: false
+          xpack.ml.enabled: false
+          cluster.routing.allocation.disk.threshold_enabled: false
+          YAML
+          cat >> "$RUNNER_TEMP/opensearch/config/opensearch.yml" <<'YAML'
+          cluster.name: kc-nosql-ci-os
+          network.host: 127.0.0.1
+          http.port: 9201
+          transport.port: 9301
+          discovery.type: single-node
+          cluster.routing.allocation.disk.threshold_enabled: false
+          YAML
+          ES_JAVA_HOME="$RUNNER_TEMP/elasticsearch/jdk" ES_JAVA_OPTS="-Xms512m -Xmx512m" \
+            "$RUNNER_TEMP/elasticsearch/bin/elasticsearch" -d -p "$RUNNER_TEMP/elasticsearch.pid"
+          OPENSEARCH_JAVA_HOME="$RUNNER_TEMP/opensearch/jdk" OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" \
+            "$RUNNER_TEMP/opensearch/bin/opensearch" -d -p "$RUNNER_TEMP/opensearch.pid"
+
       - name: Validate composer.json and the committed lock file
         run: composer validate --strict
 
@@ -93,6 +134,20 @@ jobs:
       - name: The PHP examples of the README and docs/ (§17.3)
         run: kcode --no-docker docs:examples:run
 
+      - name: Wait for both search nodes to turn green
+        run: |
+          for url in "$NOSQL_ELASTICSEARCH_URL" "$NOSQL_OPENSEARCH_URL"; do
+            for attempt in $(seq 1 90); do
+              if curl -fsS "$url/_cluster/health?wait_for_status=green&timeout=1s" 2>/dev/null | grep -q '"status":"green"'; then
+                continue 2
+              fi
+              sleep 2
+            done
+            echo "::error::$url did not turn green in three minutes."
+            tail -n 40 "$RUNNER_TEMP"/elasticsearch/logs/*.log "$RUNNER_TEMP"/opensearch/logs/*.log || true
+            exit 1
+          done
+
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
         run: composer check
 
@@ -110,7 +165,7 @@ jobs:
   lowest:
     name: Tests (PHP 8.5, lowest dependencies)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,6 +202,38 @@ jobs:
             exit(1);
           '
 
+      - name: Elasticsearch ${{ env.ELASTICSEARCH_VERSION }} and OpenSearch ${{ env.OPENSEARCH_VERSION }}, one node each, checksums verified
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 120 --connect-timeout 10 --max-time 600 -fsSLo "$RUNNER_TEMP/elasticsearch.tgz" "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-${ELASTICSEARCH_VERSION}-linux-x86_64.tar.gz"
+          echo "${ELASTICSEARCH_SHA512}  $RUNNER_TEMP/elasticsearch.tgz" | sha512sum -c -
+          curl --retry 3 --retry-all-errors --retry-max-time 120 --connect-timeout 10 --max-time 300 -fsSLo "$RUNNER_TEMP/opensearch.tgz" "https://artifacts.opensearch.org/releases/core/opensearch/${OPENSEARCH_VERSION}/opensearch-min-${OPENSEARCH_VERSION}-linux-x64.tar.gz"
+          echo "${OPENSEARCH_SHA512}  $RUNNER_TEMP/opensearch.tgz" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/elasticsearch" "$RUNNER_TEMP/opensearch"
+          tar -xzf "$RUNNER_TEMP/elasticsearch.tgz" -C "$RUNNER_TEMP/elasticsearch" --strip-components=1
+          tar -xzf "$RUNNER_TEMP/opensearch.tgz" -C "$RUNNER_TEMP/opensearch" --strip-components=1
+          cat >> "$RUNNER_TEMP/elasticsearch/config/elasticsearch.yml" <<'YAML'
+          cluster.name: kc-nosql-ci
+          network.host: 127.0.0.1
+          http.port: 9200
+          transport.port: 9300
+          discovery.type: single-node
+          xpack.security.enabled: false
+          xpack.ml.enabled: false
+          cluster.routing.allocation.disk.threshold_enabled: false
+          YAML
+          cat >> "$RUNNER_TEMP/opensearch/config/opensearch.yml" <<'YAML'
+          cluster.name: kc-nosql-ci-os
+          network.host: 127.0.0.1
+          http.port: 9201
+          transport.port: 9301
+          discovery.type: single-node
+          cluster.routing.allocation.disk.threshold_enabled: false
+          YAML
+          ES_JAVA_HOME="$RUNNER_TEMP/elasticsearch/jdk" ES_JAVA_OPTS="-Xms512m -Xmx512m" \
+            "$RUNNER_TEMP/elasticsearch/bin/elasticsearch" -d -p "$RUNNER_TEMP/elasticsearch.pid"
+          OPENSEARCH_JAVA_HOME="$RUNNER_TEMP/opensearch/jdk" OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" \
+            "$RUNNER_TEMP/opensearch/bin/opensearch" -d -p "$RUNNER_TEMP/opensearch.pid"
+
       - name: Resolve the lowest versions the constraints allow
         run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
@@ -158,6 +245,20 @@ jobs:
 
       - name: Install the toolchain pinned in devkit.php
         run: kcode init
+
+      - name: Wait for both search nodes to turn green
+        run: |
+          for url in "$NOSQL_ELASTICSEARCH_URL" "$NOSQL_OPENSEARCH_URL"; do
+            for attempt in $(seq 1 90); do
+              if curl -fsS "$url/_cluster/health?wait_for_status=green&timeout=1s" 2>/dev/null | grep -q '"status":"green"'; then
+                continue 2
+              fi
+              sleep 2
+            done
+            echo "::error::$url did not turn green in three minutes."
+            tail -n 40 "$RUNNER_TEMP"/elasticsearch/logs/*.log "$RUNNER_TEMP"/opensearch/logs/*.log || true
+            exit 1
+          done
 
       - name: The suites
         run: composer test

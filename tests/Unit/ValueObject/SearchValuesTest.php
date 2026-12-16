@@ -58,12 +58,28 @@ final class SearchValuesTest extends TestCase
     }
 
     #[Test]
-    public function onlyGetAndHeadRead(): void
+    public function getHeadAndAPostMarkedSafeRead(): void
     {
         self::assertSame(
             [true, true, false, false, false],
             array_map(static fn(string $method): bool => (new SearchRequest($method, '/'))->reads(), ['GET', 'HEAD', 'POST', 'PUT', 'DELETE']),
         );
+        self::assertTrue((new SearchRequest(method: 'POST', path: '/o/_search', operation: 'search', safe: true))->reads());
+        self::assertFalse((new SearchRequest('POST', '/o/_search'))->safe);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function onlyAPostIsMarkedSafe(): void
+    {
+        foreach (['GET', 'HEAD', 'PUT', 'DELETE'] as $method) {
+            try {
+                new SearchRequest(method: $method, path: '/', safe: true);
+                self::fail("{$method} was marked safe.");
+            } catch (ArgumentException $error) {
+                self::assertSame('[NS_6306] request: only a POST is marked safe: GET and HEAD are safe already, PUT and DELETE change the cluster.', $error->getMessage());
+            }
+        }
     }
 
     #[Test]

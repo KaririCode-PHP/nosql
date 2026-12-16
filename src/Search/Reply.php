@@ -24,7 +24,7 @@ use KaririCode\NoSql\Exception\UnexpectedReplyException;
  *
  * Example:
  *
- *     (new Reply('count', $answer))->int('count');
+ *     (new Reply('count', $answer, status: 200))->int('count');
  *
  * References: ADR-020.
  *
@@ -38,7 +38,7 @@ final readonly class Reply
     public function __construct(
         private string $command,
         public array $body,
-        public int $status = 200,
+        public int $status,
     ) {}
 
     public function string(string $field): string
@@ -61,7 +61,7 @@ final readonly class Reply
     {
         return match (true) {
             !isset($this->body[$field]) => null,
-            is_int($this->body[$field]) || is_float($this->body[$field]) => (float) $this->body[$field],
+            is_int($this->body[$field]) || is_float($this->body[$field]) => $this->body[$field],
             default => throw $this->unexpected($field, 'a number'),
         };
     }
@@ -83,7 +83,7 @@ final readonly class Reply
     /** An object field read in turn; absent is an empty reply. */
     public function reply(string $field): self
     {
-        return new self($this->command, $this->map($field));
+        return new self(command: $this->command, body: $this->map($field), status: $this->status);
     }
 
     /**
@@ -96,7 +96,7 @@ final readonly class Reply
         $list = $this->map($field);
 
         return array_is_list($list)
-            ? array_map(fn(mixed $element): self => is_array($element) ? new self($this->command, $element) : throw $this->unexpected($field, 'a list of objects'), $list)
+            ? array_map(fn(mixed $element): self => is_array($element) ? new self(command: $this->command, body: $element, status: $this->status) : throw $this->unexpected($field, 'a list of objects'), $list)
             : throw $this->unexpected($field, 'a list');
     }
 

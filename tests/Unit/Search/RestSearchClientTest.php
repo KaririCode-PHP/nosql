@@ -201,6 +201,15 @@ final class RestSearchClientTest extends TestCase
     }
 
     #[Test]
+    public function anUpdateCanBeConditionalOnTheVersionItRead(): void
+    {
+        $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['result' => 'updated'] + self::WRITTEN));
+
+        self::assertSame(WriteResult::Updated, (new RestSearchClient($connection))->update('orders', '1042', ['status' => 'paid'], new WriteOptions(ifSeqNo: 5, ifPrimaryTerm: 2)));
+        self::assertSame(['if_seq_no' => '5', 'if_primary_term' => '2'], $connection->requests[0]->query);
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function updateOfAMissingIndexFailsAndChangesMustBeAnObject(): void
     {
@@ -320,6 +329,34 @@ final class RestSearchClientTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aBulkActionWithAnIdOutOfTheRulesSendsNothing(): void
+    {
+        $connection = new ScriptedSearchConnection();
+
+        try {
+            (new RestSearchClient($connection))->bulk([SearchBulkAction::index('o', ['a' => 1]), SearchBulkAction::delete('o', '..')]);
+            self::fail('A bulk action with the id ".." was sent.');
+        } catch (ArgumentException $error) {
+            self::assertStringStartsWith('[NS_6306] bulk: an id is 1 to 512 bytes of UTF-8', $error->getMessage());
+        }
+
+        self::assertSame([], $connection->requests);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aBulkResultTheApiDoesNotNameIsUnexpected(): void
+    {
+        $search = new RestSearchClient(new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['took' => 1, 'errors' => false, 'items' => [['index' => ['_id' => '1', 'result' => 'teleported', 'status' => 200]]]])));
+
+        $this->expectException(UnexpectedReplyException::class);
+        $this->expectExceptionMessage('[NS_6307] The reply to bulk is not a known result: it is a string of 10 bytes.');
+
+        $search->bulk([SearchBulkAction::index('o', ['a' => 1], '1')]);
+    }
+
+    #[Test]
     public function searchSendsTheBodyAndReadsHitsTotalsAndAggregations(): void
     {
         $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, [
@@ -417,6 +454,20 @@ final class RestSearchClientTest extends TestCase
     }
 
     #[Test]
+    public function aScrollTheServerAlreadyDroppedIsCleared(): void
+    {
+        $events = new RecordingDispatcher();
+        $connection = new ScriptedSearchConnection(
+            ScriptedSearchConnection::json(200, ['_scroll_id' => 's1', 'took' => 1, 'timed_out' => false, 'hits' => ['hits' => []]]),
+            ScriptedSearchConnection::json(404, ['succeeded' => true, 'num_freed' => 0]),
+        );
+
+        self::assertSame([], iterator_to_array((new RestSearchClient($connection, $events))->scan('o'), false));
+        self::assertInstanceOf(CommandExecuted::class, $events->events[1]);
+        self::assertSame('clearScroll', $events->events[1]->command);
+    }
+
+    #[Test]
     public function aScrollThatCannotBeClearedIsLeftToExpire(): void
     {
         $events = new RecordingDispatcher();
@@ -427,6 +478,19 @@ final class RestSearchClientTest extends TestCase
 
         self::assertSame([], iterator_to_array((new RestSearchClient($connection, $events))->scan('o'), false));
         self::assertInstanceOf(CommandFailed::class, $events->events[1]);
+    }
+
+    #[Test]
+    public function aPageHoldsOneHitToTenThousand(): void
+    {
+        $empty = static fn(): SearchResponse => ScriptedSearchConnection::json(200, ['_scroll_id' => 's', 'took' => 1, 'timed_out' => false, 'hits' => ['hits' => []]]);
+        $cleared = ScriptedSearchConnection::json(200, ['succeeded' => true]);
+        $connection = new ScriptedSearchConnection($empty(), $cleared, $empty(), $cleared);
+        $search = new RestSearchClient($connection);
+
+        self::assertSame([], iterator_to_array($search->scan('o', [], 1), false));
+        self::assertSame([], iterator_to_array($search->scan('o', [], 10_000), false));
+        self::assertSame([1, 10_000], [self::pageSize($connection->body(0)), self::pageSize($connection->body(2))]);
     }
 
     #[Test]
@@ -464,6 +528,7 @@ final class RestSearchClientTest extends TestCase
         $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['took' => 4, 'timed_out' => false, 'deleted' => 3, 'failures' => []]));
 
         self::assertSame(3, (new RestSearchClient($connection))->deleteByQuery('o', ['term' => ['t' => 'y']], refresh: true));
+        self::assertSame(['conflicts' => 'abort', 'refresh' => 'false'], self::deletedByQueryWithoutRefresh()->query);
         self::assertSame(['POST', '/o/_delete_by_query', ['conflicts' => 'abort', 'refresh' => 'true'], ['query' => ['term' => ['t' => 'y']]]], [$connection->requests[0]->method, $connection->requests[0]->path, $connection->requests[0]->query, $connection->body(0)]);
     }
 
@@ -571,6 +636,7 @@ final class RestSearchClientTest extends TestCase
         $search->updateAliases([AliasAction::remove('o-v1', 'o'), AliasAction::add('o-v2', 'o')]);
         self::assertSame(['o-v1', 'o-v2'], $search->resolveAlias('o'));
         self::assertSame([], $search->resolveAlias('x'));
+        self::assertSame(['2025', '2026'], (new RestSearchClient(new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['2026' => ['aliases' => ['y' => []]], '2025' => ['aliases' => ['y' => []]]]))))->resolveAlias('y'));
         self::assertSame(['actions' => [['remove' => ['index' => 'o-v1', 'alias' => 'o']], ['add' => ['index' => 'o-v2', 'alias' => 'o']]]], $connection->body(0));
         self::assertSame(['POST /_aliases', 'GET /_alias/o'], [$connection->requests[0]->method . ' ' . $connection->requests[0]->path, $connection->requests[1]->method . ' ' . $connection->requests[1]->path]);
     }
@@ -666,6 +732,34 @@ final class RestSearchClientTest extends TestCase
     }
 
     #[Test]
+    public function searchesCountsAndMgetAreReadsThatAnotherHostMayAnswer(): void
+    {
+        $hits = ['took' => 1, 'timed_out' => false, 'hits' => ['hits' => []]];
+        $connection = new ScriptedSearchConnection(
+            ScriptedSearchConnection::json(200, $hits),
+            ScriptedSearchConnection::json(200, ['count' => 0]),
+            ScriptedSearchConnection::json(200, ['docs' => [['_index' => 'o', '_id' => 'a', 'found' => false]]]),
+            ScriptedSearchConnection::json(200, ['_scroll_id' => 's1'] + $hits),
+            ScriptedSearchConnection::json(200, ['succeeded' => true]),
+            ScriptedSearchConnection::json(201, self::WRITTEN),
+            ScriptedSearchConnection::json(200, ['took' => 1, 'timed_out' => false, 'deleted' => 0, 'failures' => []]),
+        );
+        $search = new RestSearchClient($connection);
+
+        $search->search('o');
+        $search->count('o');
+        $search->mget('o', ['a']);
+        iterator_to_array($search->scan('o'), false);
+        $search->index('o', ['a' => 1]);
+        $search->deleteByQuery('o', ['match_all' => (object) []]);
+
+        self::assertSame(
+            ['search' => true, 'count' => true, 'mget' => true, 'scan' => true, 'clearScroll' => false, 'index' => false, 'deleteByQuery' => false],
+            array_combine(array_map(static fn(SearchRequest $request): string => $request->operation, $connection->requests), array_map(static fn(SearchRequest $request): bool => $request->reads(), $connection->requests)),
+        );
+    }
+
+    #[Test]
     public function eachOperationReportsOneEventWithItsName(): void
     {
         $events = new RecordingDispatcher();
@@ -683,8 +777,23 @@ final class RestSearchClientTest extends TestCase
         self::assertInstanceOf(CommandExecuted::class, $events->events[0]);
         self::assertSame('count', $events->events[0]->command);
         self::assertGreaterThanOrEqual(0.0, $events->events[0]->durationMs);
+        self::assertLessThan(60_000.0, $events->events[0]->durationMs);
         self::assertInstanceOf(CommandFailed::class, $events->events[1]);
+        self::assertLessThan(60_000.0, $events->events[1]->durationMs);
         self::assertSame('count', $events->events[1]->command);
         self::assertInstanceOf(IndexNotFoundException::class, $events->events[1]->exception);
+    }
+
+    private static function pageSize(mixed $body): mixed
+    {
+        return is_array($body) ? $body['size'] ?? null : null;
+    }
+
+    private static function deletedByQueryWithoutRefresh(): SearchRequest
+    {
+        $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['took' => 1, 'timed_out' => false, 'deleted' => 0, 'failures' => []]));
+        (new RestSearchClient($connection))->deleteByQuery('o', ['match_all' => (object) []]);
+
+        return $connection->requests[0];
     }
 }

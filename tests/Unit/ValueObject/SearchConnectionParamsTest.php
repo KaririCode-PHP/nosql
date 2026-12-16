@@ -36,6 +36,23 @@ final class SearchConnectionParamsTest extends TestCase
     }
 
     #[Test]
+    public function plainHttpToAnyHostIsAllowedWithoutCredentials(): void
+    {
+        $params = new SearchConnectionParams(hosts: ['http://search.internal:9200', 'http://10.0.0.2:1', 'http://10.0.0.3:65535']);
+
+        self::assertSame(['http://search.internal:9200', 'http://10.0.0.2:1', 'http://10.0.0.3:65535'], $params->hosts);
+        self::assertNull($params->authorization());
+    }
+
+    #[Test]
+    public function theLoopbackIsKnownWhateverTheCaseOfItsName(): void
+    {
+        $params = new SearchConnectionParams(hosts: ['http://LOCALHOST:9200', 'http://LocalHost'], username: 'app', password: 'pw');
+
+        self::assertSame('Basic ' . base64_encode('app:pw'), $params->authorization());
+    }
+
+    #[Test]
     public function credentialsBecomeTheAuthorizationHeader(): void
     {
         $basic = new SearchConnectionParams(hosts: ['https://s.internal'], username: 'app', password: 'p:w');
@@ -87,6 +104,8 @@ final class SearchConnectionParamsTest extends TestCase
         yield 'a query' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s/?pretty']), $hosts];
         yield 'a fragment' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s/#x']), $hosts];
         yield 'port zero' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s:0']), $hosts];
+        yield 'a port past 65535' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s:65536']), $hosts];
+        yield 'a URL without a host' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['http:///es']), $hosts];
         yield 'a space' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s .internal']), $hosts];
         yield 'empty' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['']), $hosts];
         yield 'a user and a key' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], username: 'a', apiKey: 'k'), '[NS_6370] The option "apiKey" cannot be used with a username.'];

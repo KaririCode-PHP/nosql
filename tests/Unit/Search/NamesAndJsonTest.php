@@ -45,13 +45,14 @@ final class NamesAndJsonTest extends TestCase
         self::assertSame('orders', Names::target('search', 'orders'));
         self::assertSame('orders-*,archive', Names::target('search', ['orders-*', 'archive']));
         self::assertSame('*', Names::target('search', '*'));
+        self::assertSame(str_repeat('a', 255), Names::target('search', str_repeat('a', 255)));
     }
 
     #[Test]
     #[Group('fail-closed')]
     public function aTargetRefusesWhatIsNotAListOfNames(): void
     {
-        foreach ([[], ['a' => 'x'], ['a,b'], ['A'], [1], ['_all'], ['-x'], [str_repeat('a', 256)]] as $target) {
+        foreach ([[], ['a' => 'x'], ['a,b'], ['A'], [1], ['_all'], ['-x'], [str_repeat('a', 256)], [str_repeat('é', 128)]] as $target) {
             try {
                 Names::target('search', $target);
                 self::fail('The target was accepted.');

@@ -99,9 +99,7 @@ final readonly class SearchConnectionParams
     /** The base URL, checked, without a trailing slash. */
     private static function host(mixed $url): string
     {
-        $parts = is_string($url) && preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) === 1 ? parse_url($url) : false;
-
-        if (!is_string($url) || !is_array($parts) || !self::base($parts)) {
+        if (!is_string($url) || preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) !== 1 || !self::base(parse_url($url))) {
             throw ConfigurationException::invalidOption('hosts', 'must hold http or https URLs with a host, an optional port and path, and no credentials, query or fragment');
         }
 
@@ -111,17 +109,20 @@ final readonly class SearchConnectionParams
     /**
      * A scheme of http or https, a host, a port in range, and nothing that does not belong in a base URL.
      *
-     * @param array{scheme?: string, host?: string, port?: int, user?: string, pass?: string, path?: string, query?: string, fragment?: string} $parts
+     * @param array{scheme?: string, host?: string, port?: int, user?: string, pass?: string, path?: string, query?: string, fragment?: string}|false $parts
      */
-    private static function base(array $parts): bool
+    private static function base(array|false $parts): bool
     {
-        $extra = array_intersect_key($parts, ['user' => true, 'pass' => true, 'query' => true, 'fragment' => true]);
-        $port = $parts['port'] ?? 80;
+        if ($parts === false) {
+            return false;
+        }
+
+        $port = $parts['port'] ?? null;
 
         return in_array(needle: $parts['scheme'] ?? '', haystack: ['http', 'https'], strict: true)
             && ($parts['host'] ?? '') !== ''
-            && $extra === []
-            && $port >= 1 && $port <= 65535;
+            && array_diff(array_keys($parts), ['scheme', 'host', 'port', 'path']) === []
+            && ($port === null || ($port >= 1 && $port <= 65535));
     }
 
     private static function checkCredentials(?string $username, string $password, string $apiKey): void

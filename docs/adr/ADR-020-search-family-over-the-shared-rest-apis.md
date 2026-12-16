@@ -118,8 +118,8 @@ Where they part matters as much:
 
 - Every operation and failure code has run against Elasticsearch 9.6.0
   and OpenSearch 3.10.1, through one client and one integration suite.
-- No vendor client or transport in the dependency tree: applications
-  bring the PSR-18 client they already use (ADR-021).
+- No vendor client or transport in the dependency tree: requests go
+  through kariricode/service-client's HTTP transport (ADR-021).
 - A wildcard delete of indexes cannot be sent by the typed API on either
   server, whatever the server's setting.
 

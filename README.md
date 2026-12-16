@@ -7,7 +7,7 @@
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
 
-Redis, Valkey and MongoDB for PHP 8.4 through typed clients, with coded exceptions and PSR-14 events.
+Redis, Valkey, MongoDB, Elasticsearch and OpenSearch for PHP 8.4 through typed clients, with coded exceptions and PSR-14 events.
 
 The **Key-Value** family speaks to Redis, Valkey and other stores of the
 Redis protocol through one typed client. Every command is built by the
@@ -26,8 +26,13 @@ was not met, a query past its time limit or a commit whose outcome is
 unknown throws a coded exception, never a count of 0 (ADR-017,
 ADR-018).
 
-The **Search** family (Elasticsearch, OpenSearch) follows once it has
-been verified against its server (ADR-001).
+The **Search** family speaks the REST APIs Elasticsearch and OpenSearch
+share, over the HTTP transport of kariricode/service-client: documents,
+bulk requests, searches, scans, counts, indexes, mappings, aliases and
+index templates. Searches never return part of their hits, a write to a
+document that changed since it was read throws instead of overwriting
+it, and a pattern never reaches an API that deletes one index (ADR-020,
+ADR-021).
 
 ## Contents
 
@@ -45,6 +50,10 @@ been verified against its server (ADR-001).
 - [Document transactions](#document-transactions)
 - [GridFS](#gridfs)
 - [MongoDB connections](#mongodb-connections)
+- [Search (Elasticsearch, OpenSearch)](#search-elasticsearch-opensearch)
+- [Bulk requests, scans and counts](#bulk-requests-scans-and-counts)
+- [Indexes, aliases and templates](#indexes-aliases-and-templates)
+- [Search connections](#search-connections)
 - [Events](#events)
 - [Limits](#limits)
 - [Errors](#errors)
@@ -87,6 +96,16 @@ been verified against its server (ADR-001).
   as the drivers' specification asks (ADR-019).
 - **GridFS**: files larger than a document, streamed in and out
   (ADR-010).
+- **Elasticsearch and OpenSearch through one client**: the REST APIs
+  both servers answer the same way, the query DSL as arrays, every
+  operation verified against both (ADR-020).
+- **HTTP through kariricode/service-client**: no HTTP library from
+  outside the ecosystem; reads pass to the next host when one does not
+  answer, writes never run twice, credentials only in the Authorization
+  header (ADR-021).
+- **Fail-closed searches**: no partial results, conditional writes on
+  the sequence number, bulk failures by position, a 429 with its
+  Retry-After.
 - **Events**: `CommandExecuted` and `CommandFailed` through PSR-14,
   without keys, values or documents (ADR-013).
 - **Coded exceptions**: block NS 6200–6399 on kariricode/exception
@@ -97,6 +116,7 @@ been verified against its server (ADR-001).
 - PHP ^8.4
 - [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.14.1
 - [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.1.4
+- [kariricode/service-client](https://github.com/KaririCode-PHP/service-client) ^4.2
 - [psr/event-dispatcher](https://packagist.org/packages/psr/event-dispatcher)
   ^1.0
 
@@ -109,8 +129,9 @@ composer require kariricode/nosql
 Then the driver of each family you use. Key-Value: the redis extension
 (phpredis 6.1 or later), or `composer require predis/predis` (3.0 or
 later). Document: the mongodb extension (`pecl install mongodb`, 2.5 or
-later) and `composer require mongodb/mongodb` (2.5 or later). PHP 8.4
-or later.
+later) and `composer require mongodb/mongodb` (2.5 or later). Search:
+nothing more; its HTTP transport comes with kariricode/service-client.
+PHP 8.4 or later.
 
 Predis 3 needs psr/http-message 2, which Composer installs unless
 another package holds version 1: every Predis 3 release accepts
@@ -313,7 +334,7 @@ Documents come back as PHP arrays at every depth; BSON values
 (`ObjectId`, `UTCDateTime`, `Decimal128`) stay the library's objects.
 Cast input to the type it should have before it goes into a filter: an
 array from input can carry an operator (`['$ne' => '']`) (SPEC-001
-§10.1).
+§11.1).
 
 ## Queries, writes and indexes
 
@@ -428,6 +449,148 @@ $connections->healthCheck();                     // ['reports' => true] when the
 `connect()` sends a ping, so a wrong host, a refused password or a
 failed TLS handshake fails while the application boots (6200).
 
+## Search (Elasticsearch, OpenSearch)
+
+```php
+// illustrative — needs Elasticsearch or OpenSearch
+use KaririCode\NoSql\Driver\Search\HttpSearchConnection;
+use KaririCode\NoSql\Search\RestSearchClient;
+use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+
+$connection = new HttpSearchConnection(new SearchConnectionParams(
+    hosts: ['https://search1.internal:9200', 'https://search2.internal:9200'],
+    apiKey: $key,
+));                                                           // HTTP through kariricode/service-client
+$search = new RestSearchClient($connection);
+
+$search->index('orders', ['number' => 1042, 'status' => 'open', 'note' => 'urgent order'], '1042');
+$order = $search->get('orders', '1042');                     // StoredDocument: source, version, seqNo, primaryTerm; null when missing
+$search->update('orders', '1042', ['status' => 'paid']);     // WriteResult::Updated; Noop when nothing changed
+
+$result = $search->search('orders', [
+    'query' => ['match' => ['note' => $text]],
+    'aggs' => ['by_status' => ['terms' => ['field' => 'status']]],
+    'size' => 20,
+]);
+
+foreach ($result->hits as $hit) {        // SearchHit: id, score, source, sort values, highlight
+    // $hit->source['number'] …
+}
+// $result->total ($result->totalIsExact), $result->aggregations['by_status']['buckets']
+```
+
+The bodies are the query DSL as the APIs take it, arrays sent as JSON
+objects; there is no builder (ADR-004). Searches send
+`allow_partial_search_results=false`: a shard that fails fails the
+search instead of dropping its hits, and a search past the `timeout` of
+its body throws OperationTimedOutException (6303). Put input in `match`
+or `simple_query_string`, not `query_string`, and keep `script` built
+from constants, with values in its `params` (SPEC-001 §11.1).
+
+A write can be conditional on the version it read:
+
+```php
+// illustrative — needs Elasticsearch or OpenSearch
+use KaririCode\NoSql\Enum\Refresh;
+use KaririCode\NoSql\Exception\VersionConflictException;
+use KaririCode\NoSql\ValueObject\WriteOptions;
+
+$stock = $search->get('stock', 'sku-1') ?? throw new LogicException('sku-1 has no stock record.');
+
+try {
+    $search->index('stock', ['left' => $stock->source['left'] - 1], 'sku-1',
+        new WriteOptions(refresh: Refresh::WaitFor, ifSeqNo: $stock->seqNo, ifPrimaryTerm: $stock->primaryTerm));
+} catch (VersionConflictException) {
+    // 6301: another writer changed it since it was read; read again
+}
+```
+
+## Bulk requests, scans and counts
+
+```php
+// illustrative — needs Elasticsearch or OpenSearch
+use KaririCode\NoSql\Enum\Refresh;
+use KaririCode\NoSql\Exception\SearchBulkFailedException;
+use KaririCode\NoSql\ValueObject\SearchBulkAction;
+
+try {
+    $done = $search->bulk([
+        SearchBulkAction::index('orders', ['number' => 1043, 'status' => 'open'], '1043'),
+        SearchBulkAction::update('orders', '1042', ['status' => 'shipped']),
+        SearchBulkAction::delete('orders', '1001'),
+    ], Refresh::WaitFor);                       // SearchBulkResult: created, updated, deleted, notFound, ids by position
+} catch (SearchBulkFailedException $e) {
+    $e->failures;                               // [1 => 'document_missing_exception']: the failed actions by position
+    $e->result;                                 // what took effect
+}
+
+foreach ($search->scan('orders', ['query' => ['term' => ['status' => 'open']]], pageSize: 500) as $hit) {
+    // every hit, 500 at a time; the scroll is cleared when the loop ends, after a break too
+}
+
+$search->count('orders', ['term' => ['status' => 'open']]);                // the documents that match
+$search->deleteByQuery('orders', ['range' => ['total' => ['lt' => 1]]]);   // the documents deleted
+```
+
+## Indexes, aliases and templates
+
+```php
+// illustrative — needs Elasticsearch or OpenSearch
+use KaririCode\NoSql\ValueObject\AliasAction;
+
+$search->putIndexTemplate('orders', [
+    'index_patterns' => ['orders-*'],
+    'template' => ['settings' => ['number_of_shards' => 1], 'mappings' => ['properties' => ['status' => ['type' => 'keyword']]]],
+]);
+$search->createIndex('orders-2026-12');                      // shaped by the template
+
+$search->updateAliases([                                     // both actions apply together
+    AliasAction::remove('orders-2026-11', 'orders'),
+    AliasAction::add('orders-2026-12', 'orders'),
+]);
+$search->resolveAlias('orders');                             // ['orders-2026-12']
+
+$search->deleteIndex('orders-2026-*');                       // ArgumentException 6306: one exact name, never a pattern
+$search->request('GET', '/_cluster/health', ['wait_for_status' => 'yellow', 'timeout' => '5s']);   // any other API
+```
+
+An API that acts on one index, alias or template takes one exact name,
+so a pattern never reaches `deleteIndex()`: OpenSearch would delete
+every index that matches. Searches, scans, counts and `refresh()` take
+names and patterns.
+
+## Search connections
+
+```php
+// illustrative — needs Elasticsearch or OpenSearch
+use KaririCode\NoSql\Connection\ConnectionRegistry;
+use KaririCode\ServiceClient\Transport\HttpTransport;
+
+$connections = new ConnectionRegistry([
+    'search' => new HttpSearchConnection(
+        new SearchConnectionParams(hosts: ['https://search.internal:9200'], username: 'app', password: $secret),
+        new HttpTransport(defaultTimeoutSeconds: 10.0, maxResponseBytes: 64 * 1024 * 1024),
+    ),
+]);
+
+$search = new RestSearchClient($connections->search('search'));
+$connections->healthCheck();                                 // ['search' => true] when a host answers
+```
+
+| Setting | Behaviour |
+|---|---|
+| Hosts | base URLs, `http://127.0.0.1:9200` by default; GET, HEAD, searches, counts and mget pass to the next host when one does not answer; writes go to one host |
+| Credentials | `username` and `password` (Basic) or `apiKey` (`ApiKey`), only in the Authorization header, never in a URL; https unless every host is the loopback |
+| Time limit, size of an answer | the transport's: 30 seconds and 16 MiB with the default HttpTransport |
+| TLS | the peer and its name are always verified, against the certificates PHP's OpenSSL trusts (`openssl.cafile`, `openssl.capath` or the system's store); a cluster with a private authority needs it there |
+
+The HTTP goes through kariricode/service-client's HttpTransport, which
+never follows a redirect and opens one connection per request; any
+other service-client `Transport` can take its place. `connect()` reads
+the cluster's root document, so a wrong host or refused credentials fail
+while the application boots (6200). A write that gets no answer throws
+6201: it may or may not have run, and it is never sent again.
+
 ## Events
 
 ```php
@@ -445,14 +608,16 @@ $listeners->listen(CommandExecuted::class, static function (CommandExecuted $eve
 ```
 
 `CommandFailed` adds the exception. Events name the command, never its
-keys or values. MongoDocumentClient and GridFsBucket take the same
-dispatcher (`events:`) and report one event per operation, named after
-it (`insertOne`, `find`, `upload`), never with its filter or documents.
+keys or values. MongoDocumentClient, GridFsBucket and RestSearchClient
+take the same dispatcher (`events:`) and report one event per
+operation, named after it (`insertOne`, `find`, `upload`, `search`,
+`bulk`; a scan's later pages are `scroll`), never with its filter,
+query, ids or documents.
 
 ## Limits
 
-- The Search family (Elasticsearch, OpenSearch) is not delivered: applications use the official clients until it is ([ADR-001](docs/adr/ADR-001-three-families-delivered-when-verifiable.md)).
-- The Document family has no change streams, client-side field level encryption or `timeoutMS`; it is verified on MongoDB 9.0.9 as a one-node replica set, not on sharded clusters or older servers ([SPEC-001 §12](docs/spec/SPEC-001-nosql.md)).
+- The Search family has no point-in-time searches, node sniffing or retries with backoff, and scans use scroll; each request opens its own connection; it is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md), [ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md), [SPEC-001 §13](docs/spec/SPEC-001-nosql.md)).
+- The Document family has no change streams, client-side field level encryption or `timeoutMS`; it is verified on MongoDB 9.0.9 as a one-node replica set, not on sharded clusters or older servers ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md)).
 - Redis Cluster is not supported: use the driver directly ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
 - With Sentinel, the master is discovered when a connection opens: after a failover, the next connection finds the new master ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
 - Neither driver's own prefix, serializer or reply parsing is used ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
@@ -461,8 +626,8 @@ it (`insertOne`, `find`, `upload`), never with its filter or documents.
 
 | Code | Exception | When |
 |---|---|---|
-| 6200 | ConnectionException | the store refused the connection, the credentials or the database; no MongoDB server was selected in time |
-| 6201 | ConnectionException | the connection broke while a command ran; the store may or may not have run it |
+| 6200 | ConnectionException | the store refused the connection, the credentials or the database; no MongoDB server was selected in time; no search host answered a read |
+| 6201 | ConnectionException | the connection broke while a command ran, or a search write got no answer; the store may or may not have run it |
 | 6202 | ConnectionException | no Sentinel named a master |
 | 6220 | CommandFailedException | MongoDB answered with an error (`$e->serverCode`, `$e->reply`), or the driver failed |
 | 6221 | DuplicateKeyException | a write would repeat a value of a unique index |
@@ -479,13 +644,22 @@ it (`insertOne`, `find`, `upload`), never with its filter or documents.
 | 6263 | TransactionException | a watched key changed; nothing ran |
 | 6264 | ArgumentException | an argument the command cannot take |
 | 6265 | ArgumentException | DBSIZE or FLUSHDB under a prefix |
+| 6300 | CommandFailedException | the search cluster answered with an error (`$e->serverCode` is the HTTP status, `$e->errorType` the error's type) |
+| 6301 | VersionConflictException | the document changed since it was read, or create found the id taken |
+| 6302 | SearchBulkFailedException | actions of a bulk request failed; `$e->result` counts what took effect, `$e->failures` the types by position |
+| 6303 | OperationTimedOutException | a search or request ran past its time limit; its results would be partial |
+| 6304 | RejectedException | the cluster had no capacity (429); nothing ran; `$e->retryAfterSeconds` when it said |
+| 6305 | IndexNotFoundException | the index or alias does not exist |
+| 6306 | ArgumentException | a name, id, body or option the cluster would refuse or read as a pattern, caught before sending |
+| 6307 | UnexpectedReplyException | an answer that is not JSON of the shape of its API, or one past the transport's size limit |
 | 6370–6373 | ConfigurationException, ConnectionNotFoundException | parameters out of range, a missing driver, a registry name or kind |
 
 Every exception implements `NoSqlException` and carries a `NoSqlCode`
 in `$errorCode`; messages never hold values, keys, documents or
 credentials. The driver's exception is always the previous one. An
-error reply is named by its kind (`WRONGTYPE`); the server's text can
-repeat keys and arguments, so it is only in `$e->reply`.
+error reply is named by its kind (`WRONGTYPE`), a search error by its
+status and type; the server's text can repeat keys, ids and arguments,
+so it is only in `$e->reply`.
 
 ## Conformance
 
@@ -500,7 +674,7 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 ## Compatibility
 
-The 63 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 83 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -510,8 +684,10 @@ the configs committed at the root; there is no QA tool in `require-dev`
 no Docker and no Makefile. PhpRedisConnection's suite needs the redis
 extension; the Document suite needs the mongodb extension and a MongoDB
 replica set with test commands on, named by `NOSQL_MONGODB_HOSTS` and
-`NOSQL_MONGODB_REPLICA_SET` (CONTRIBUTING.md); without them it is
-skipped.
+`NOSQL_MONGODB_REPLICA_SET`; the Search suite needs Elasticsearch and
+OpenSearch, named by `NOSQL_ELASTICSEARCH_URL` and
+`NOSQL_OPENSEARCH_URL` (CONTRIBUTING.md). A suite whose server is not
+named is skipped.
 
 ```bash
 composer install     # the runtime and Predis, from composer.lock
@@ -523,28 +699,29 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 
 | Gate | Result |
 |---|---|
-| Tests | unit, integration and conformance suites; the Document suite against MongoDB 9.0.9 |
+| Tests | unit, integration and conformance suites; the Document suite against MongoDB 9.0.9; the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
 | Mutation testing | MSI recorded in [QD-V460](docs/quality/QD-V460-COMPLIANCE.md) |
 | Complexity | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4, cognitive ≤ 15 |
-| End to end | every command on Redis 7.0 through both drivers (HEXPIRE and HTTL, which need Redis 7.4, as the server's error), Sentinel, ACL users (QD-V433 §2); every Document operation, failure and retry on MongoDB 9.0.9, fail points included (QD-V460) |
+| End to end | every command on Redis 7.0 through both drivers (HEXPIRE and HTTL, which need Redis 7.4, as the server's error), Sentinel, ACL users (QD-V433 §2); every Document operation, failure and retry on MongoDB 9.0.9, fail points included; every Search operation and failure on Elasticsearch 9.6.0 and OpenSearch 3.10.1 (QD-V460) |
 
 [CONTRIBUTING.md](CONTRIBUTING.md) lists every gate; design decisions are
 in [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
 ## Documentation
 
-- [SPEC-001: kariricode/nosql 4.1.0](docs/spec/SPEC-001-nosql.md)
-- [Architecture decision records](docs/adr) (19)
+- [SPEC-001: kariricode/nosql 4.2.0](docs/spec/SPEC-001-nosql.md)
+- [Architecture decision records](docs/adr) (21)
 - [QD-V460-COMPLIANCE: kariricode/nosql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 
 ## Security
 
 See [SECURITY.md](SECURITY.md) for the threat model and the ASVS 5.0
-mapping, and SPEC-001 §10 for the fail-closed cases. TLS to MongoDB is
-offered, with certificate checks always on; TLS to Redis, Redis Cluster
-and subscriptions are not (SPEC-001 §12).
+mapping, and SPEC-001 §11 for the fail-closed cases. TLS to MongoDB and
+to a search cluster is offered, with certificate checks always on, and
+search credentials need https unless the host is the loopback; TLS to
+Redis, Redis Cluster and subscriptions are not offered (SPEC-001 §13).
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
 please do not open a public issue.

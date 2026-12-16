@@ -17,13 +17,12 @@ OpenSearch). 4.0.0 shipped the shared core and the Key-Value family;
 4.1.0 added the Document family (ADR-017); 4.2.0 adds the Search family
 (ADR-020), so all three are released.
 
-The package depends on kariricode/contract, kariricode/exception, PSR-14
-(`psr/event-dispatcher`) and the PSR-18 and PSR-17 interfaces
-(`psr/http-client`, `psr/http-factory`, `psr/http-message`). The drivers
-are optional: ext-redis (phpredis 6.1 or later) for PhpRedisConnection,
+The package depends on kariricode/contract, kariricode/exception,
+kariricode/service-client (the HTTP transport of the Search family) and
+PSR-14 (`psr/event-dispatcher`). The drivers of the other families are
+optional: ext-redis (phpredis 6.1 or later) for PhpRedisConnection,
 predis/predis 3 for PredisConnection, ext-mongodb 2.5 and
-mongodb/mongodb 2.5 or later for MongoDbConnection, and any PSR-18 HTTP
-client (Guzzle, Symfony HttpClient) for HttpSearchConnection.
+mongodb/mongodb 2.5 or later for MongoDbConnection.
 
 ## 2. Components
 
@@ -48,7 +47,7 @@ client (Guzzle, Symfony HttpClient) for HttpSearchConnection.
 | `Contract\Search\SearchClient` | Documents, bulk, searches, scans, counts, indexes, mappings, aliases, templates, `request()` (§5) |
 | `Search\RestSearchClient` | The only SearchClient: checks names, builds the REST request, reads the answer by type, maps failures, reports events |
 | `Search\Failures`, `Operations`, `Names`, `Json`, `Reply`, `Tally` | Internal: the failure mapping, the event runner, the name rules, JSON in and out, typed reads of an answer, bulk counts |
-| `Driver\Search\HttpSearchConnection` | SearchConnection over any PSR-18 client and PSR-17 factories |
+| `Driver\Search\HttpSearchConnection` | SearchConnection over a Transport of kariricode/service-client, its HttpTransport by default |
 | `Connection\ConnectionRegistry` | The application's named connections, typed access, health check, shutdown |
 | `ValueObject\KeyValueConnectionParams`, `SentinelConfig` | Address, database, credentials, timeouts, persistence, Sentinel discovery |
 | `ValueObject\Limit`, `StreamTrim`, `Consumer`, `StreamReadOptions`, `PendingRange` | Options Redis takes together |
@@ -56,7 +55,7 @@ client (Guzzle, Symfony HttpClient) for HttpSearchConnection.
 | `ValueObject\DocumentConnectionParams`, `WriteConcern` | Hosts, database, credentials, TLS, timeouts, concerns (§4.2) |
 | `ValueObject\FindOptions`, `AggregateOptions`, `FindAndModifyOptions`, `IndexOptions`, `BulkOperation` | Options MongoDB takes together; one operation of a bulk write |
 | `ValueObject\UpdateResult`, `BulkWriteResult` | What a write matched, changed, inserted, deleted and upserted |
-| `ValueObject\SearchConnectionParams` | Hosts and credentials of a search cluster (§5.2) |
+| `ValueObject\SearchConnectionParams` | Hosts, as base URLs and as service-client endpoints, and credentials of a search cluster (§5.2) |
 | `ValueObject\SearchRequest`, `SearchResponse` | One HTTP request before it has a host, and its answer |
 | `ValueObject\WriteOptions`, `SearchBulkAction`, `AliasAction` | Refresh and conditions of a write; one action of a bulk request or of an alias change |
 | `ValueObject\StoredDocument`, `SearchResult`, `SearchHit`, `SearchBulkResult` | A document with its version; the hits, totals and aggregations of a search; what a bulk request did |
@@ -256,28 +255,35 @@ and a primary term together for a conditional write (not on create),
 
 ### 5.2 Connection
 
-`HttpSearchConnection` sends each request through the PSR-18 client it
-is given, with the host of the parameters in use and the Authorization
-header (ADR-021). GET, HEAD and the POSTs the client marks safe (a
-search, a count, mget, a scan's first page) pass to the next host when
-one does not answer, and the connection stays on the host that
-answered; no host answering is 6200. Any other request goes to one host:
-when it does not answer, 6201, since the server may or may not have run
-it. `connect()` reads the root document (6200 when no host answers or
-the answer is not 200, as with refused credentials); `ping()` sends HEAD
-`/` and never throws; `disconnect()` forgets the connected state, since
-the sockets are the HTTP client's.
+`HttpSearchConnection` sends each request through a Transport of
+kariricode/service-client, its HttpTransport by default (HTTP/1.1 over
+PHP streams), with the host of the parameters in use and the
+Authorization header (ADR-021). GET, HEAD and the POSTs the client marks
+safe (a search, a count, mget, a scan's first page) pass to the next
+host when one does not answer, and the connection stays on the host
+that answered; no host answering is 6200. Any other request goes to one
+host: when it does not answer, 6201, since the server may or may not
+have run it. An answer past the transport's size limit is 6307 and goes
+to no other host. `connect()` reads the root document (6200 when no host
+answers or the answer is not 200, as with refused credentials); `ping()`
+sends HEAD `/` and never throws; `disconnect()` forgets the connected
+state, since each request opens its own connection.
 
 | Parameter | Default | Rule |
 |---|---|---|
-| `hosts` | `['http://127.0.0.1:9200']` | a list of base URLs: `http` or `https`, a host, an optional port (1 to 65535) and path; no credentials, query or fragment; the trailing slash dropped |
+| `hosts` | `['http://127.0.0.1:9200']` | a list of base URLs: `http` or `https`, a host name or an IP address, an optional port (1 to 65535) and path; no credentials, query or fragment; the trailing slash and a default port dropped; each also a `ServiceEndpoint` in `$endpoints` |
 | `username`, `password` | none, `''` | Basic; a username of 1 to 1024 bytes without a colon or control character; a password needs a username |
 | `apiKey` | `''` | the encoded key the cluster returned, sent as `ApiKey`; not with a username |
-| — | — | credentials only with `https` on every host other than the loopback (127.0.0.1, [::1], localhost) |
+| — | — | credentials only with `https` on every host other than the loopback (127.0.0.1, ::1, localhost) |
 
 The password and the key are `#[\SensitiveParameter]` and masked in
-dumps. Timeouts, TLS verification, proxies and pooling are the HTTP
-client's settings.
+dumps. The time limit of a request and the size limit of an answer are
+the transport's: HttpTransport waits 30 seconds and reads up to 16 MiB
+by default (`new HttpTransport(defaultTimeoutSeconds: …,
+maxResponseBytes: …)`). It verifies TLS peers and their names against
+the certificates PHP's OpenSSL trusts (`openssl.cafile`,
+`openssl.capath`, or the system's store), returns redirects without
+following them, and opens one connection per request.
 
 ### 5.3 Types
 
@@ -469,8 +475,7 @@ Pure: `ReturnDocument`, mapped to the library's constants.
 | psr/event-dispatcher ^1.0 | events |
 | ext-redis, predis/predis ^3.0 | suggested Key-Value drivers |
 | ext-mongodb ^2.5, mongodb/mongodb ^2.5 | suggested Document driver and library |
-| psr/http-client ^1.0, psr/http-factory ^1.1, psr/http-message ^1.1 or ^2.0 | the interfaces HttpSearchConnection takes |
-| guzzlehttp/guzzle, symfony/http-client | suggested PSR-18 clients for the Search family |
+| kariricode/service-client ^4.2 | the HTTP transport of HttpSearchConnection (`Transport`, `HttpTransport`, `ServiceEndpoint`) |
 | kariricode/queue, kariricode/cache, kariricode/tenancy | may use the Key-Value family (streams, strings, prefixes) |
 
 ## 11. Security
@@ -585,7 +590,7 @@ record is `docs/quality/QD-V460-COMPLIANCE.md`. The Document suites run
 against MongoDB 9.0.9 as a one-node replica set with test commands on,
 and the mutation gate runs one mutant at a time (ADR-017). The Search
 suite runs against Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node
-each, through two PSR-18 clients (ADR-020).
+each, through service-client's HttpTransport (ADR-020, ADR-021).
 
 ## 13. Known Limitations
 
@@ -602,6 +607,7 @@ each, through two PSR-18 clients (ADR-020).
 | L-9 | No change streams, client-side field level encryption or Queryable Encryption, and no client-side operation timeout (`timeoutMS`) | each gets its own decision |
 | L-10 | The Document family is verified on MongoDB 9.0.9 as a one-node replica set: sharded clusters, older servers and Atlas are not tested | runs against them |
 | L-11 | The Search family is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off: clusters of several nodes, older servers, TLS and the servers' security features are not exercised (the Authorization header is checked by the unit suites) | runs against them |
+| L-12 | Each search request opens its own connection (no keep-alive), and the certificate authority of a cluster is set through PHP's OpenSSL settings, not per connection (ADR-021) | service-client's transport keeps connections or takes a CA file |
 
 ## 14. Errata
 
@@ -654,7 +660,8 @@ each, through two PSR-18 clients (ADR-020).
 - Elasticsearch REST API reference: "Document APIs", "Bulk API", "Search
   API", "Scroll API", "Count API", "Delete by query API", "Index APIs",
   "Aliases", "Index templates", "Optimistic concurrency control";
-  OpenSearch API reference; PSR-7, PSR-17, PSR-18; RFC 9110; RFC 7617.
+  OpenSearch API reference; kariricode/service-client 4.2; RFC 9110;
+  RFC 7617.
 - MongoDB Driver specifications: "CRUD", "Connection String", "URI
   Options", "Server Selection", "Retryable Writes", "Retryable Reads",
   "Transactions", "Convenient API for Transactions", "GridFS"; MongoDB

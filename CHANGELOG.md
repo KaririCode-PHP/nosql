@@ -6,6 +6,66 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-16
+
+The Search family (Elasticsearch, OpenSearch), verified against
+Elasticsearch 9.6.0 and OpenSearch 3.10.1. With it the three families of
+ADR-001 are released. Nothing of 4.1 is removed or renamed; the
+Key-Value and Document families are unchanged.
+
+### Added
+
+- `Contract\Search\SearchClient` and `SearchConnection`, with
+  `Search\RestSearchClient` over the REST APIs both servers share: index,
+  create, get, exists, mget, update, delete, bulk, search, scan, count,
+  deleteByQuery, createIndex, deleteIndex, indexExists, refresh,
+  putMapping, mapping, updateAliases, resolveAlias, putIndexTemplate,
+  deleteIndexTemplate and request (ADR-020). Searches refuse partial
+  results; scans read through scroll and clear it when the loop ends,
+  early or not; bulk requests report their failures by position.
+- `Driver\Search\HttpSearchConnection` over a Transport of
+  kariricode/service-client, its HttpTransport by default: reads (GET,
+  HEAD, searches, counts, mget) pass to the next host when one does not
+  answer, writes go to one host and are never sent twice, credentials
+  travel only in the Authorization header and only over https to a
+  machine other than this one (ADR-021).
+- Values: `SearchConnectionParams` (hosts as base URLs and as
+  service-client endpoints, Basic or API key credentials),
+  `SearchRequest` (with `$safe` for a POST that only reads),
+  `SearchResponse`, `WriteOptions`, `StoredDocument`, `SearchResult`,
+  `SearchHit`, `SearchBulkAction`, `SearchBulkResult`, `AliasAction`;
+  enums `Refresh` and `WriteResult`.
+- Error codes 6300–6307 with `VersionConflictException` (Conflict),
+  `SearchBulkFailedException`, `RejectedException` (ResourceExhausted,
+  with the Retry-After seconds) and `IndexNotFoundException` (NotFound);
+  `CommandFailedException` gains `$errorType`, and `ConnectionException`,
+  `OperationTimedOutException`, `ArgumentException` and
+  `UnexpectedReplyException` gain the Search cases.
+  `ConfigurationException::invalidOption()` and
+  `UnexpectedReplyException::forSearch()` take the previous exception.
+- `ConnectionRegistry::search()`.
+- ADR-020 and ADR-021; ADR-004 is resolved without a builder.
+
+### Changed
+
+- Requires `kariricode/service-client` ^4.2, the HTTP transport of the
+  Search family; the package requires no HTTP library from outside the
+  ecosystem.
+- CI starts Elasticsearch 9.6.0 and OpenSearch 3.10.1 (the official
+  archives, checked against their SHA-512) on 127.0.0.1, one node each,
+  for the Search suite.
+- SPEC-001 describes 4.2.0; its sections from Connections and the
+  Registry on move one number down, after the new Search Family (§5).
+
+### Fixed
+
+Against the Search family of the 4.0.0 tarball, never released:
+
+- A bulk accumulator that counted two lines for every delete action, so
+  its thresholds flushed at the wrong sizes.
+- Wrappers around elasticsearch-php and opensearch-php that never ran
+  against a server; elasticsearch-php refuses to talk to OpenSearch.
+
 ## [4.1.0] - 2026-12-16
 
 The Document family (MongoDB), verified against MongoDB 9.0.9 as a

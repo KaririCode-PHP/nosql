@@ -67,7 +67,7 @@
         "perf-audit": "kcode perf:audit",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
-            "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+            "kcode run infection --threads=1 --only-covering-test-cases --no-progress --show-mutations=0"
         ],
         "security": [
             "@composer validate --strict",

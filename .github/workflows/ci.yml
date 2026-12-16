@@ -3,6 +3,9 @@
 # KaririCode Devkit with the root configs (ADR-011). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
 # pinned by version and SHA-256, and devkit.lock pins the tools it installs.
+# The Document suite runs against MongoDB, the official archive pinned by
+# version and SHA-256, started as a one-node replica set on 127.0.0.1 with
+# test commands on for its fail points (ADR-017).
 name: CI
 
 on:
@@ -21,12 +24,16 @@ concurrency:
 env:
   KCODE_VERSION: 1.8.0
   KCODE_SHA256: ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d
+  MONGODB_VERSION: 9.0.9
+  MONGODB_SHA256: 4014a778b3d8a9cbfa10d442309e81fc595abd924ddeb65e55a7e7b0db4ede59
+  NOSQL_MONGODB_HOSTS: 127.0.0.1:27017
+  NOSQL_MONGODB_REPLICA_SET: rs0
 
 jobs:
   gates:
     name: Gates (PHP 8.4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
     steps:
@@ -38,8 +45,32 @@ jobs:
         with:
           php-version: '8.4'
           coverage: pcov
-          extensions: redis
+          extensions: redis, mongodb-2.5.10
           tools: none
+
+      - name: MongoDB ${{ env.MONGODB_VERSION }} as a one-node replica set, checksum verified
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 120 --connect-timeout 10 --max-time 300 -fsSLo "$RUNNER_TEMP/mongodb.tgz" "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2404-${MONGODB_VERSION}.tgz"
+          echo "${MONGODB_SHA256}  $RUNNER_TEMP/mongodb.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mongodb/data"
+          tar -xzf "$RUNNER_TEMP/mongodb.tgz" -C "$RUNNER_TEMP/mongodb" --strip-components=1
+          "$RUNNER_TEMP/mongodb/bin/mongod" --dbpath "$RUNNER_TEMP/mongodb/data" --bind_ip 127.0.0.1 --port 27017 \
+            --replSet "$NOSQL_MONGODB_REPLICA_SET" --setParameter enableTestCommands=1 \
+            --fork --logpath "$RUNNER_TEMP/mongodb/mongod.log"
+          php -r '
+            $manager = new MongoDB\Driver\Manager("mongodb://127.0.0.1:27017/?directConnection=true");
+            $member = ["_id" => 0, "host" => getenv("NOSQL_MONGODB_HOSTS")];
+            $manager->executeCommand("admin", new MongoDB\Driver\Command(["replSetInitiate" => ["_id" => getenv("NOSQL_MONGODB_REPLICA_SET"), "members" => [$member]]]));
+            for ($attempt = 0; $attempt < 60; $attempt++) {
+                $hello = $manager->executeCommand("admin", new MongoDB\Driver\Command(["hello" => 1]))->toArray()[0];
+                if ($hello->isWritablePrimary ?? false) {
+                    exit(0);
+                }
+                usleep(500000);
+            }
+            fwrite(STDERR, "The replica set elected no primary in 30 seconds.\n");
+            exit(1);
+          '
 
       - name: Validate composer.json and the committed lock file
         run: composer validate --strict
@@ -89,8 +120,32 @@ jobs:
         with:
           php-version: '8.5'
           coverage: none
-          extensions: redis
+          extensions: redis, mongodb-2.5.10
           tools: none
+
+      - name: MongoDB ${{ env.MONGODB_VERSION }} as a one-node replica set, checksum verified
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 120 --connect-timeout 10 --max-time 300 -fsSLo "$RUNNER_TEMP/mongodb.tgz" "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2404-${MONGODB_VERSION}.tgz"
+          echo "${MONGODB_SHA256}  $RUNNER_TEMP/mongodb.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mongodb/data"
+          tar -xzf "$RUNNER_TEMP/mongodb.tgz" -C "$RUNNER_TEMP/mongodb" --strip-components=1
+          "$RUNNER_TEMP/mongodb/bin/mongod" --dbpath "$RUNNER_TEMP/mongodb/data" --bind_ip 127.0.0.1 --port 27017 \
+            --replSet "$NOSQL_MONGODB_REPLICA_SET" --setParameter enableTestCommands=1 \
+            --fork --logpath "$RUNNER_TEMP/mongodb/mongod.log"
+          php -r '
+            $manager = new MongoDB\Driver\Manager("mongodb://127.0.0.1:27017/?directConnection=true");
+            $member = ["_id" => 0, "host" => getenv("NOSQL_MONGODB_HOSTS")];
+            $manager->executeCommand("admin", new MongoDB\Driver\Command(["replSetInitiate" => ["_id" => getenv("NOSQL_MONGODB_REPLICA_SET"), "members" => [$member]]]));
+            for ($attempt = 0; $attempt < 60; $attempt++) {
+                $hello = $manager->executeCommand("admin", new MongoDB\Driver\Command(["hello" => 1]))->toArray()[0];
+                if ($hello->isWritablePrimary ?? false) {
+                    exit(0);
+                }
+                usleep(500000);
+            }
+            fwrite(STDERR, "The replica set elected no primary in 30 seconds.\n");
+            exit(1);
+          '
 
       - name: Resolve the lowest versions the constraints allow
         run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins

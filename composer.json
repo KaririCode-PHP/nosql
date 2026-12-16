@@ -1,6 +1,6 @@
 {
     "name": "kariricode/nosql",
-    "description": "Redis, Valkey and MongoDB for PHP 8.4 through typed clients. Key-Value: keys, strings, hashes, lists, sets, sorted sets, streams, Lua scripts, transactions and server commands, with the same key prefix, values and replies on phpredis and Predis, and Sentinel discovery. Document: the CRUD operations of MongoDB, aggregations, indexes, bulk writes, transactions and GridFS over the official library, with fail-closed write concerns. PSR-14 command events and coded exceptions for both; the Search family (Elasticsearch, OpenSearch) follows in a later release.",
+    "description": "Redis, Valkey, MongoDB, Elasticsearch and OpenSearch for PHP 8.4 through typed clients. Key-Value: keys, strings, hashes, lists, sets, sorted sets, streams, Lua scripts, transactions and server commands, with the same key prefix, values and replies on phpredis and Predis, and Sentinel discovery. Document: the CRUD operations of MongoDB, aggregations, indexes, bulk writes, transactions and GridFS over the official library, with fail-closed write concerns. Search: documents, searches, scans, bulk requests, aliases and templates through the REST APIs Elasticsearch and OpenSearch share, over any PSR-18 client. PSR-14 command events and coded exceptions for all three families.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -15,7 +15,10 @@
         "key-value",
         "mongodb",
         "document-database",
-        "gridfs"
+        "gridfs",
+        "elasticsearch",
+        "opensearch",
+        "full-text-search"
     ],
     "homepage": "https://github.com/KaririCode-PHP/nosql",
     "authors": [
@@ -35,17 +38,24 @@
         "php": "^8.4",
         "kariricode/contract": "^2.14.1",
         "kariricode/exception": "^2.1.4",
-        "psr/event-dispatcher": "^1.0"
+        "psr/event-dispatcher": "^1.0",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.1",
+        "psr/http-message": "^1.1 || ^2.0"
     },
     "require-dev": {
+        "guzzlehttp/guzzle": "^8.8",
         "mongodb/mongodb": "^2.5",
-        "predis/predis": "^3.0"
+        "predis/predis": "^3.0",
+        "symfony/http-client": "^8.2"
     },
     "suggest": {
         "ext-mongodb": "ext-mongodb 2.5 or later, for MongoDbConnection",
         "ext-redis": "phpredis 6.1 or later, for PhpRedisConnection",
+        "guzzlehttp/guzzle": "A PSR-18 client and PSR-17 factories for HttpSearchConnection (^8.8)",
         "mongodb/mongodb": "The official MongoDB library, for MongoDbConnection, MongoDocumentClient and GridFsBucket (^2.5)",
-        "predis/predis": "The pure PHP client, for PredisConnection (^3.0)"
+        "predis/predis": "The pure PHP client, for PredisConnection (^3.0)",
+        "symfony/http-client": "Another PSR-18 client for HttpSearchConnection, through Psr18Client (^8.2)"
     },
     "autoload": {
         "psr-4": {

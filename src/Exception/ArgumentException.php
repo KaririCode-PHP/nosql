@@ -51,6 +51,12 @@ final class ArgumentException extends ValidationException implements NoSqlExcept
         return new self(errorCode: NoSqlCode::InvalidDocumentArgument, message: "{$command}: {$rule}", previous: $previous);
     }
 
+    /** A search argument the server would refuse, or one that must not reach it (a wildcard where a name is needed). */
+    public static function invalidSearch(string $command, string $rule, ?Throwable $previous = null): self
+    {
+        return new self(errorCode: NoSqlCode::InvalidSearchArgument, message: "{$command}: {$rule}", previous: $previous);
+    }
+
     public static function refusedUnderPrefix(string $command, string $prefix): self
     {
         return new self(

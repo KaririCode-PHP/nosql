@@ -55,6 +55,14 @@ final class UnexpectedReplyException extends ProtocolException implements NoSqlE
         );
     }
 
+    public static function forSearch(string $command, string $expected, mixed $reply): self
+    {
+        return new self(
+            NoSqlCode::UnexpectedSearchReply,
+            "The reply to {$command} is not {$expected}: it is " . self::describe($reply) . '.',
+        );
+    }
+
     private static function describe(mixed $reply): string
     {
         return match (true) {

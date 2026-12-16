@@ -74,6 +74,7 @@ final class CodeBlockRegistryTest extends TestCase
             'connections' => [6200, 6219],
             'the Document family' => [6220, 6259],
             'key-value commands' => [6260, 6299],
+            'the Search family' => [6300, 6349],
             'configuration' => [6370, 6399],
         ];
 

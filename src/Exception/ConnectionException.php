@@ -14,8 +14,8 @@ use Throwable;
 /**
  * Raised when a connection cannot be opened (refused, timed out, the
  * credentials or the database index rejected, no MongoDB server selected
- * in time), when it breaks while a command runs, or when no Sentinel
- * names the master. The driver's own
+ * in time, no search host answering), when it breaks while a command
+ * runs, or when no Sentinel names the master. The driver's own
  * exception is the previous one; the message names the endpoint and the
  * driver, never a credential.
  *
@@ -53,6 +53,44 @@ final class ConnectionException extends RuntimeException implements NoSqlExcepti
         return new self(
             errorCode: NoSqlCode::ConnectionLost,
             message: "The connection through {$driver} broke while {$command} ran; the store may or may not have run it.",
+            previous: $previous,
+        );
+    }
+
+    public static function searchConnectionFailed(string $endpoint, ?Throwable $previous = null): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionFailed,
+            message: 'Could not connect to the search cluster at ' . self::quote($endpoint) . '.',
+            previous: $previous,
+        );
+    }
+
+    /** No host of the cluster answered a request that reads, so nothing ran. */
+    public static function searchUnreachable(string $command, ?Throwable $previous = null): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionFailed,
+            message: "{$command} could not reach the search cluster: no host answered.",
+            previous: $previous,
+        );
+    }
+
+    /** The cluster refused the credentials (401). */
+    public static function searchRefused(string $command): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionFailed,
+            message: "{$command} failed: the search cluster refused the credentials.",
+        );
+    }
+
+    /** The network failed while a request that writes was on its way: it may or may not have run. */
+    public static function searchConnectionLost(string $command, ?Throwable $previous = null): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionLost,
+            message: "The connection to the search cluster broke while {$command} ran; the server may or may not have run it.",
             previous: $previous,
         );
     }

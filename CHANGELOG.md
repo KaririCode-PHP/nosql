@@ -6,6 +6,31 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-16
+
+Declares KaririCode Specification 4.6.0. Nothing in the public API is
+added, removed or renamed.
+
+### Changed
+
+- `composer.json` declares KaririCode Specification 4.6.0
+  (`extra.kariricode.spec`), and `docs/quality/QD-V460-COMPLIANCE.md`
+  records the gates it asks for.
+- Every public type carries one tier of Specification §32.3 (`@api` or
+  `@internal`); the README gains the Compatibility and Limits sections.
+- The PHP examples of the README run in CI (`kcode docs:examples:run`).
+- CI runs KaririCode Devkit 1.8.0 with the Specification 4.6 gates
+  (`spec:check`, `perf:audit`), installs kcode with a verified checksum
+  and pins every action by commit SHA.
+- The README follows the KaririCode layout, with one license line.
+
+### Security
+
+- The lock moves to Predis 3.8.1, which fixes GHSA-wv76-v8xg-gx83
+  (quadratic RESP3 set parsing); applications that use `PredisConnection`
+  should install Predis 3.8.1 or later. The constraint `^3.0` is
+  unchanged.
+
 ## [4.0.0] - 2026-12-06
 
 The first tagged release. Nothing was tagged or published on Packagist

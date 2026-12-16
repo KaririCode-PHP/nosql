@@ -15,10 +15,9 @@ use KaririCode\Exception\ErrorCode;
  * Names each failure the package can throw, inside the block
  * kariricode/exception's CODE-BLOCKS.md records for kariricode/nosql:
  * 6200–6219 opening and keeping a connection, 6220–6259 the Document
- * family (kept for its release), 6260–6299 the key-value commands,
- * 6300–6349 the Search family (kept for its release), 6350–6369 not used
- * (the 4.0.0 tarball's serializers, withdrawn by ADR-014), 6370–6399
- * configuration.
+ * family (4.1.0), 6260–6299 the key-value commands, 6300–6349 the Search
+ * family (kept for its release), 6350–6369 not used (the 4.0.0 tarball's
+ * serializers, withdrawn by ADR-014), 6370–6399 configuration.
  *
  * ARFA 1.3 E-003: backed because getCode() reads the integer through
  * kariricode/exception's ErrorCode, and every message starts with it.
@@ -42,6 +41,15 @@ enum NoSqlCode: int implements ErrorCode
     case ConnectionFailed = 6200;
     case ConnectionLost = 6201;
     case MasterNotResolved = 6202;
+    case DocumentCommandFailed = 6220;
+    case DuplicateKey = 6221;
+    case WriteConcernFailed = 6222;
+    case BulkWriteFailed = 6223;
+    case OperationTimedOut = 6224;
+    case TransactionCommitUnknown = 6225;
+    case InvalidDocumentArgument = 6226;
+    case FileNotFound = 6227;
+    case UnexpectedDocumentReply = 6228;
     case CommandFailed = 6260;
     case UnexpectedReply = 6261;
     case TransactionFailed = 6262;

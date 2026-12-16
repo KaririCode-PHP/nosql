@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Connection;
 
+use KaririCode\NoSql\Contract\Document\DocumentConnection;
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
 use KaririCode\NoSql\Contract\NoSqlConnection;
 use KaririCode\NoSql\Exception\ConfigurationException;
@@ -16,7 +17,7 @@ use KaririCode\NoSql\Exception\ConnectionNotFoundException;
 /**
  * Holds the connections an application uses under the names its
  * configuration gives them, hands each out by name, typed for its family
- * (`keyValue()`), reports whether each store answers (`healthCheck()`,
+ * (`keyValue()`, `document()`), reports whether each store answers (`healthCheck()`,
  * for readiness probes) and closes them all at shutdown. It replaces the
  * 4.0.0 tarball's NoSqlConnectionManager: the set of connections is fixed
  * when the registry is built, so no request can swap a connection under
@@ -33,11 +34,15 @@ use KaririCode\NoSql\Exception\ConnectionNotFoundException;
  *
  * Example:
  *
- *     $connections = new ConnectionRegistry(['cache' => new PhpRedisConnection(new KeyValueConnectionParams())]);
+ *     $connections = new ConnectionRegistry([
+ *         'cache' => new PhpRedisConnection(new KeyValueConnectionParams()),
+ *         'catalog' => new MongoDbConnection(new DocumentConnectionParams(database: 'catalog')),
+ *     ]);
  *     $redis = new RedisKeyValueClient($connections->keyValue('cache'), prefix: 'shop:');
+ *     $mongo = new MongoDocumentClient($connections->document('catalog'));
  *     $ready = !in_array(false, $connections->healthCheck(), true);
  *
- * References: ADR-001; ADR-003; SPEC-001 §2.
+ * References: ADR-001; ADR-003; ADR-017; SPEC-001 §2.
  *
  * @api
  */
@@ -96,6 +101,19 @@ final readonly class ConnectionRegistry
         return $connection instanceof RedisConnection
             ? $connection
             : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a key-value connection', actual: get_debug_type($connection));
+    }
+
+    /**
+     * @throws ConnectionNotFoundException when no connection has that name
+     * @throws ConfigurationException      when the connection is not a document one
+     */
+    public function document(string $name): DocumentConnection
+    {
+        $connection = $this->get($name);
+
+        return $connection instanceof DocumentConnection
+            ? $connection
+            : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a document connection', actual: get_debug_type($connection));
     }
 
     /** @return list<string> */

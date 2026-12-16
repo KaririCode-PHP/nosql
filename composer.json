@@ -1,6 +1,6 @@
 {
     "name": "kariricode/nosql",
-    "description": "Redis and Valkey for PHP 8.4 through one typed key-value client: keys, strings, hashes, lists, sets, sorted sets, streams, Lua scripts, transactions and server commands, with the same key prefix, values and replies on phpredis and Predis; Sentinel discovery, PSR-14 command events and coded exceptions. The Document (MongoDB) and Search (Elasticsearch, OpenSearch) families of the design follow in later releases.",
+    "description": "Redis, Valkey and MongoDB for PHP 8.4 through typed clients. Key-Value: keys, strings, hashes, lists, sets, sorted sets, streams, Lua scripts, transactions and server commands, with the same key prefix, values and replies on phpredis and Predis, and Sentinel discovery. Document: the CRUD operations of MongoDB, aggregations, indexes, bulk writes, transactions and GridFS over the official library, with fail-closed write concerns. PSR-14 command events and coded exceptions for both; the Search family (Elasticsearch, OpenSearch) follows in a later release.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -12,7 +12,10 @@
         "predis",
         "redis-streams",
         "redis-sentinel",
-        "key-value"
+        "key-value",
+        "mongodb",
+        "document-database",
+        "gridfs"
     ],
     "homepage": "https://github.com/KaririCode-PHP/nosql",
     "authors": [
@@ -30,15 +33,18 @@
     },
     "require": {
         "php": "^8.4",
-        "kariricode/contract": "^2.12",
-        "kariricode/exception": "^2.0.3",
+        "kariricode/contract": "^2.14.1",
+        "kariricode/exception": "^2.1.4",
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {
+        "mongodb/mongodb": "^2.5",
         "predis/predis": "^3.0"
     },
     "suggest": {
+        "ext-mongodb": "ext-mongodb 2.5 or later, for MongoDbConnection",
         "ext-redis": "phpredis 6.1 or later, for PhpRedisConnection",
+        "mongodb/mongodb": "The official MongoDB library, for MongoDbConnection, MongoDocumentClient and GridFsBucket (^2.5)",
         "predis/predis": "The pure PHP client, for PredisConnection (^3.0)"
     },
     "autoload": {
@@ -61,7 +67,7 @@
         "perf-audit": "kcode perf:audit",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
-            "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+            "kcode run infection --threads=1 --only-covering-test-cases --no-progress --show-mutations=0"
         ],
         "security": [
             "@composer validate --strict",

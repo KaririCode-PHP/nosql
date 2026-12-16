@@ -2,7 +2,8 @@
 
 ## Status
 
-Deferred — kept for the Document family's release (ADR-001)
+Accepted — V4.1.0 (ADR-017): the official library's builder, no builder
+of the package's own
 
 ## Date
 
@@ -27,6 +28,9 @@ to return an array while a non-array type map returned objects.
 - The Document family is not part of 4.0.0. When it returns, it builds
   on the official library's own builder where that covers the stages,
   and is verified against MongoDB.
+- 4.1.0: `DocumentClient::aggregate()` takes the stages as arrays or as
+  a `MongoDB\Builder\Pipeline`; both run against MongoDB 9.0.9 in the
+  integration suite (`anAggregationTakesArraysOrTheLibrarysBuilder`).
 
 ## Consequences
 

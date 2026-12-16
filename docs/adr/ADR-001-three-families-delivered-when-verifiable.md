@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted — V4.0.0 (amends the 4.0.0 tarball's three-family decision)
+Accepted — V4.0.0 (amends the 4.0.0 tarball's three-family decision);
+the Document family returned in V4.1.0 (ADR-017)
 
 ## Date
 
@@ -43,6 +44,9 @@ checked against PostgreSQL.
 - The Document and Search families return in later minor releases, each
   when it can be verified against its server; their decisions (ADR-004,
   ADR-007, ADR-010) wait with them.
+- 4.1.0: the Document family, verified against MongoDB 9.0.9 as a
+  replica set (ADR-017, ADR-018, ADR-019). The Search family still
+  waits.
 
 ## Consequences
 

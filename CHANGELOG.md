@@ -6,6 +6,71 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-16
+
+The Document family (MongoDB), verified against MongoDB 9.0.9 as a
+replica set. Nothing of 4.0 is removed or renamed; the Key-Value family
+is unchanged.
+
+### Added
+
+- `Contract\Document\DocumentClient` and `DocumentConnection`, with
+  `Document\MongoDocumentClient` over the official library
+  (mongodb/mongodb 2.5 or later on ext-mongodb 2.5 or later): insertOne,
+  insertMany, updateOne, updateMany, replaceOne, deleteOne, deleteMany,
+  bulkWrite, findOne, find, countDocuments, estimatedDocumentCount,
+  distinct, aggregate (arrays or `MongoDB\Builder\Pipeline`),
+  findOneAndUpdate, findOneAndReplace, findOneAndDelete, createIndex,
+  dropIndex, listIndexes, createCollection, dropCollection,
+  listCollectionNames, runCommand and transaction (ADR-017).
+- `Driver\Document\MongoDbConnection` and
+  `ValueObject\DocumentConnectionParams`: hosts of a replica set or one
+  `mongodb+srv` host, credentials as driver options, TLS with a CA file,
+  timeouts, read preference and read concern; `ValueObject\WriteConcern`
+  with majority writes within 10 seconds by default and `w: 0` refused
+  (ADR-018).
+- `transaction()` runs a callback in a session through
+  `MongoDB\with_transaction()`, so transient errors run it again and an
+  unknown commit is sent again (ADR-019).
+- `Document\GridFsBucket`: upload, download, delete, rename and find
+  (ADR-010).
+- Options and results as values: `FindOptions`, `AggregateOptions`,
+  `FindAndModifyOptions`, `IndexOptions`, `BulkOperation`,
+  `UpdateResult`, `BulkWriteResult`; enums `ReadPreference`,
+  `ReadConcern`, `ReturnDocument`.
+- Error codes 6220–6228 with `DuplicateKeyException` (Conflict),
+  `WriteConcernException`, `BulkWriteFailedException`,
+  `OperationTimedOutException` (DeadlineExceeded) and
+  `FileNotFoundException` (NotFound); `CommandFailedException` gains
+  `$serverCode`, and `ConnectionException`, `TransactionException`,
+  `ArgumentException` and `UnexpectedReplyException` gain the Document
+  cases.
+- `ConnectionRegistry::document()`.
+- ADR-017, ADR-018 and ADR-019; ADR-007 and ADR-010 are accepted.
+
+### Changed
+
+- Requires `kariricode/contract` ^2.14.1 and `kariricode/exception`
+  ^2.1.4, for the Conflict and DeadlineExceeded families of the new
+  exceptions.
+- ext-mongodb and mongodb/mongodb are suggested; mongodb/mongodb joins
+  predis/predis in `require-dev`.
+- CI starts MongoDB 9.0.9 (the official archive, checked against its
+  SHA-256) as a one-node replica set with test commands on, for the
+  Document suite; `composer mutation` runs one mutant at a time, as the
+  suite's fail points are global to the server.
+- SPEC-001 describes 4.1.0; CONTRIBUTING.md and SECURITY.md cite the
+  KaririCode Specification 4.6.0 and kcode 1.8.0.
+
+### Fixed
+
+Against the Document family of the 4.0.0 tarball, never released:
+
+- A write concern enum that sent `"journal"` and `"0"` as `w` values,
+  which MongoDB refuses as unknown tag sets.
+- `findOne()` declared an array while its type map returned objects.
+- Messages that interpolated document and file ids.
+
 ## [4.0.1] - 2026-12-16
 
 Declares KaririCode Specification 4.6.0. Nothing in the public API is

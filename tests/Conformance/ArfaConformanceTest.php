@@ -6,11 +6,14 @@ namespace KaririCode\NoSql\Tests\Conformance;
 
 use JsonException;
 use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\Conflict;
 use KaririCode\Contract\Exception\ContainerFailure;
+use KaririCode\Contract\Exception\DeadlineExceeded;
 use KaririCode\Contract\Exception\NotFound;
 use KaririCode\Contract\Exception\Protocol;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
+use KaririCode\NoSql\Contract\Document\DocumentConnection;
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\NoSqlException;
@@ -38,26 +41,32 @@ final class ArfaConformanceTest extends TestCase
 
     private const int ERROR_CODE_MAX = 6399;
 
-    private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
+    private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Conflict::class, DeadlineExceeded::class, Runtime::class];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
     private const array EXCEPTIONS = [
-        'ArgumentException', 'CommandFailedException', 'ConfigurationException', 'ConnectionException', 'ConnectionNotFoundException',
-        'TransactionException', 'UnexpectedReplyException',
+        'ArgumentException', 'BulkWriteFailedException', 'CommandFailedException', 'ConfigurationException', 'ConnectionException',
+        'ConnectionNotFoundException', 'DuplicateKeyException', 'FileNotFoundException', 'OperationTimedOutException',
+        'TransactionException', 'UnexpectedReplyException', 'WriteConcernException',
     ];
 
     /**
      * Spec V4.3.3 §12: services keep no mutable state, except the open
-     * socket each driver keeps between commands (ADR-003). The client,
-     * the registry and every value are immutable.
+     * socket each driver keeps between commands (ADR-003) and the
+     * MongoDB client, which holds the driver's own pool (ADR-017). The
+     * clients, the bucket, the registry and every value are immutable.
      */
     private const array MUTABLE_STATE = [
+        'KaririCode\NoSql\Driver\Document\MongoDbConnection::$client',
         'KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection::$redis',
         'KaririCode\NoSql\Driver\KeyValue\PredisConnection::$client',
     ];
 
     /** ARFA 1.3 E-003: each backed enum and the external contract that needs its values. */
-    private const array BACKED_ENUMS = ['Enum/Aggregate.php', 'Enum/ListPosition.php', 'Exception/NoSqlCode.php'];
+    private const array BACKED_ENUMS = ['Enum/Aggregate.php', 'Enum/ListPosition.php', 'Enum/ReadConcern.php', 'Enum/ReadPreference.php', 'Exception/NoSqlCode.php'];
+
+    /** The enums no external contract reads: the client turns each case into the library's own value. */
+    private const array PURE_ENUMS = ['Enum/ReturnDocument.php'];
 
     private const int MARKER_WIDTH = 72;
 
@@ -80,26 +89,30 @@ final class ArfaConformanceTest extends TestCase
     /** The eight gates of Spec V4.3.3 §29.1. */
     private const array QUALITY_GATES = ['test', 'test-conformance', 'phpstan', 'psalm', 'cs-check', 'complexity', 'mutation', 'security'];
 
-    /** Values: commands and keys, connection settings, decoded replies and events. */
+    /** Values: commands and keys, connection settings, options, decoded replies, results and events. */
     private const array VALUE_TYPES = [
         'Event/CommandExecuted.php', 'Event/CommandFailed.php',
         'KeyValue/Command.php', 'KeyValue/Key.php',
-        'ValueObject/Consumer.php', 'ValueObject/KeyValueConnectionParams.php', 'ValueObject/Limit.php', 'ValueObject/PendingEntry.php',
+        'ValueObject/AggregateOptions.php', 'ValueObject/BulkOperation.php', 'ValueObject/BulkWriteResult.php', 'ValueObject/Consumer.php',
+        'ValueObject/DocumentConnectionParams.php', 'ValueObject/FindAndModifyOptions.php', 'ValueObject/FindOptions.php',
+        'ValueObject/IndexOptions.php', 'ValueObject/KeyValueConnectionParams.php', 'ValueObject/Limit.php', 'ValueObject/PendingEntry.php',
         'ValueObject/PendingRange.php', 'ValueObject/SentinelConfig.php', 'ValueObject/StreamInfo.php', 'ValueObject/StreamReadOptions.php',
-        'ValueObject/StreamTrim.php',
+        'ValueObject/StreamTrim.php', 'ValueObject/UpdateResult.php', 'ValueObject/WriteConcern.php',
     ];
 
     /**
      * Where each namespace from outside the package may be imported (§31):
      * kariricode/exception in the exceptions, Predis only in the driver
-     * that adapts to it, PSR-14 only in the client that dispatches events.
-     * phpredis lives in the global namespace and is reached only by
-     * PhpRedisConnection (checked separately).
+     * that adapts to it, the MongoDB library in the Document family,
+     * PSR-14 only where events are dispatched. phpredis lives in the
+     * global namespace and is reached only by PhpRedisConnection (checked
+     * separately).
      */
     private const array IMPORTS = [
         'KaririCode\\Exception' => ['Exception/'],
+        'MongoDB' => ['Contract/Document/', 'Document/', 'Driver/Document/'],
         'Predis' => ['Driver/KeyValue/PredisConnection.php'],
-        'Psr\\EventDispatcher' => ['KeyValue/RedisKeyValueClient.php'],
+        'Psr\\EventDispatcher' => ['KeyValue/RedisKeyValueClient.php', 'Document/GridFsBucket.php', 'Document/MongoDocumentClient.php', 'Document/Operations.php'],
     ];
 
     // ── Files ────────────────────────────────────────────────────────────
@@ -168,7 +181,7 @@ final class ArfaConformanceTest extends TestCase
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }
 
-        self::assertCount(13, self::VALUE_TYPES);
+        self::assertCount(22, self::VALUE_TYPES);
     }
 
     #[Test]
@@ -330,7 +343,7 @@ final class ArfaConformanceTest extends TestCase
             }
         }
 
-        self::assertSame(12, $checked);
+        self::assertSame(14, $checked);
     }
 
     /** ARFA 1.3 E-003: a backed enum names the external contract that reads its values. */
@@ -353,7 +366,7 @@ final class ArfaConformanceTest extends TestCase
             }
         }
 
-        self::assertSame(count(self::BACKED_ENUMS), $checked);
+        self::assertSame(count(self::BACKED_ENUMS) + count(self::PURE_ENUMS), $checked);
     }
 
     #[Test]
@@ -386,7 +399,7 @@ final class ArfaConformanceTest extends TestCase
             $codes[$case->value] = $case->name;
         }
 
-        self::assertCount(13, $codes);
+        self::assertCount(22, $codes);
         self::assertSame('NS', NoSqlCode::prefix());
         self::assertSame([self::ERROR_CODE_MIN, self::ERROR_CODE_MAX], [NoSqlCode::block()->first, NoSqlCode::block()->last]);
     }
@@ -421,7 +434,9 @@ final class ArfaConformanceTest extends TestCase
 
             ++$checked;
             $families = array_filter(self::FAMILIES, static fn(string $family): bool => $type->implementsInterface($family));
-            self::assertCount(1, $families, $relative);
+            // Conflict and DeadlineExceeded refine Runtime: the most specific family counts.
+            $specific = array_filter($families, static fn(string $family): bool => array_filter($families, static fn(string $other): bool => is_subclass_of($other, $family)) === []);
+            self::assertCount(1, $specific, $relative);
             self::assertTrue($type->implementsInterface(NoSqlException::class), $relative);
             $parent = $type->getParentClass();
             self::assertNotFalse($parent, $relative);
@@ -448,13 +463,13 @@ final class ArfaConformanceTest extends TestCase
         // interface the package consumes; the drivers are suggestions,
         // reached only by the connections that adapt to them (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.12', 'kariricode/exception' => '^2.0.3', 'psr/event-dispatcher' => '^1.0'],
+            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^2.1.4', 'psr/event-dispatcher' => '^1.0'],
             self::at($composer, 'require'),
         );
-        self::assertSame(['ext-redis', 'predis/predis'], array_keys((array) self::at($composer, 'suggest')));
-        // The driver the suites run against, never a QA tool: the toolchain
+        self::assertSame(['ext-mongodb', 'ext-redis', 'mongodb/mongodb', 'predis/predis'], array_keys((array) self::at($composer, 'suggest')));
+        // The drivers the suites run against, never a QA tool: the toolchain
         // comes from devkit.php (ADR-011).
-        self::assertSame(['predis/predis' => '^3.0'], self::at($composer, 'require-dev'));
+        self::assertSame(['mongodb/mongodb' => '^2.5', 'predis/predis' => '^3.0'], self::at($composer, 'require-dev'));
 
         foreach (['require', 'require-dev', 'suggest'] as $section) {
             self::assertNull(self::at($composer, $section, 'kariricode/framework'), $section);
@@ -503,11 +518,12 @@ final class ArfaConformanceTest extends TestCase
 
             ++$checked;
             $type = self::reflect($relative);
+            $contract = str_starts_with($relative, 'Driver/Document/') ? DocumentConnection::class : RedisConnection::class;
             self::assertTrue($type->isFinal(), $relative);
-            self::assertTrue($type->implementsInterface(RedisConnection::class), $relative);
+            self::assertTrue($type->implementsInterface($contract), $relative);
         }
 
-        self::assertSame(2, $checked);
+        self::assertSame(3, $checked);
     }
 
     /** phpredis lives in the global namespace, out of reach of the import rule: it is checked here. */
@@ -527,7 +543,7 @@ final class ArfaConformanceTest extends TestCase
     #[Test]
     public function theClientAndTheRegistryAreFinalReadonly(): void
     {
-        foreach (['KeyValue/RedisKeyValueClient.php', 'Connection/ConnectionRegistry.php'] as $relative) {
+        foreach (['KeyValue/RedisKeyValueClient.php', 'Document/MongoDocumentClient.php', 'Document/GridFsBucket.php', 'Document/Operations.php', 'Connection/ConnectionRegistry.php'] as $relative) {
             $type = self::reflect($relative);
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }
@@ -663,7 +679,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(16, $adrs);
+        self::assertCount(19, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

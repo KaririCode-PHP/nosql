@@ -113,6 +113,57 @@ final class DocumentConnectionParamsTest extends TestCase
     }
 
     #[Test]
+    public function theDumpShowsEverySettingButThePassword(): void
+    {
+        $concern = new WriteConcern(w: 2);
+        $params = new DocumentConnectionParams(
+            database: 'shop',
+            hosts: ['db1:27017'],
+            replicaSet: 'rs0',
+            username: 'shop',
+            password: 's3cr3t',
+            authSource: 'users',
+            tls: true,
+            tlsCaFile: '/ca.pem',
+            appName: 'checkout',
+            serverSelectionTimeout: 1.0,
+            connectTimeout: 2.0,
+            socketTimeout: 3.0,
+            writeConcern: $concern,
+            readPreference: ReadPreference::Nearest,
+            readConcern: ReadConcern::Local,
+        );
+
+        self::assertSame([
+            'database' => 'shop',
+            'hosts' => ['db1:27017'],
+            'srv' => false,
+            'replicaSet' => 'rs0',
+            'username' => 'shop',
+            'password' => '********',
+            'authSource' => 'users',
+            'tls' => true,
+            'tlsCaFile' => '/ca.pem',
+            'directConnection' => false,
+            'appName' => 'checkout',
+            'serverSelectionTimeout' => 1.0,
+            'connectTimeout' => 2.0,
+            'socketTimeout' => 3.0,
+            'writeConcern' => $concern,
+            'readPreference' => ReadPreference::Nearest,
+            'readConcern' => ReadConcern::Local,
+        ], $params->__debugInfo());
+    }
+
+    #[Test]
+    public function aTimeoutIsRoundedToTheNearestMillisecond(): void
+    {
+        $options = (new DocumentConnectionParams(database: 'shop', serverSelectionTimeout: 1.0004, connectTimeout: 1.0006))->uriOptions();
+
+        self::assertSame([1000, 1001], [$options['serverSelectionTimeoutMS'], $options['connectTimeoutMS']]);
+    }
+
+    #[Test]
     public function theLimitsOfEachNameAreAccepted(): void
     {
         $params = new DocumentConnectionParams(

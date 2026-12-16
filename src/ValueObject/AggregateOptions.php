@@ -12,8 +12,10 @@ use KaririCode\NoSql\Exception\ArgumentException;
 
 /**
  * The options of aggregate: `$allowDiskUse` lets a stage that outgrows
- * its memory limit write temporary files, and `$maxTimeMs` stops the
- * pipeline on the server.
+ * its memory limit write temporary files, or forbids it, and
+ * `$maxTimeMs` stops the pipeline on the server. Null leaves either to
+ * the server: MongoDB 6.0 and later let stages use the disk unless the
+ * server's `allowDiskUseByDefault` says otherwise.
  *
  * Preconditions: `$maxTimeMs` at least 1 when set.
  *
@@ -35,7 +37,7 @@ final readonly class AggregateOptions
      * @throws ArgumentException for a time limit below 1
      */
     public function __construct(
-        public bool $allowDiskUse = false,
+        public ?bool $allowDiskUse = null,
         public ?int $maxTimeMs = null,
     ) {
         if ($maxTimeMs !== null && $maxTimeMs < 1) {

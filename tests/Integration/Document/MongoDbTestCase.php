@@ -39,22 +39,28 @@ abstract class MongoDbTestCase extends TestCase
         $this->connection = new MongoDbConnection(self::params());
         $this->events = new RecordingDispatcher();
         $this->mongo = new MongoDocumentClient($this->connection, $this->events);
+        $this->release();
         $this->connection->database()->drop();
     }
 
-    /**
-     * Turns the fail point off and kills every session, so a transaction
-     * a test left open on the server (a commit the fail point refused
-     * stays open until its lifetime ends) does not hold the locks the
-     * next test's dropDatabase waits for.
-     */
     #[\Override]
     protected function tearDown(): void
     {
         if (self::hosts() !== []) {
-            $this->failPoint(['mode' => 'off']);
-            $this->connection->database()->getManager()->executeCommand('admin', new Command(['killAllSessions' => []]));
+            $this->release();
         }
+    }
+
+    /**
+     * Turns the fail point off and kills every session, so a transaction
+     * left open on the server (a commit the fail point refused, or a run
+     * stopped half way, stays open until its lifetime ends) does not hold
+     * the locks the next test's dropDatabase waits for.
+     */
+    private function release(): void
+    {
+        $this->failPoint(['mode' => 'off']);
+        $this->connection->database()->getManager()->executeCommand('admin', new Command(['killAllSessions' => []]));
     }
 
     protected static function params(?WriteConcern $writeConcern = null, string $database = self::DATABASE): DocumentConnectionParams
@@ -72,6 +78,26 @@ abstract class MongoDbTestCase extends TestCase
     protected function failPoint(array $settings): void
     {
         $this->connection->database()->getManager()->executeCommand('admin', new Command(['configureFailPoint' => 'failCommand', ...$settings]));
+    }
+
+    /**
+     * The commands the driver sent while the work ran, as arrays.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function commandsSent(callable $work): array
+    {
+        $recorder = new CommandRecorder();
+        $manager = $this->connection->database()->getManager();
+        $manager->addSubscriber($recorder);
+
+        try {
+            $work();
+        } finally {
+            $manager->removeSubscriber($recorder);
+        }
+
+        return $recorder->commands;
     }
 
     /** @return list<string> the names of the events, in order */

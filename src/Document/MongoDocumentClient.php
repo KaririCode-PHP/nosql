@@ -43,8 +43,8 @@ use function MongoDB\with_transaction;
  * official library on the connection's database, turns the reply into a
  * PHP array or a result value, and reports one event (ADR-017). A client
  * built with a session sends every operation in it; `transaction()`
- * builds such a client for its work and lets the library retry
- * MongoDB's transient errors (ADR-019).
+ * builds such a client for its work, lets the library retry MongoDB's
+ * transient errors and ends the session when it returns (ADR-019).
  *
  * Preconditions: see DocumentClient.
  *
@@ -103,7 +103,7 @@ final readonly class MongoDocumentClient implements DocumentClient
             bulk: true,
         );
 
-        return array_values($ids);
+        return Replies::values($ids);
     }
 
     #[\Override]
@@ -175,18 +175,18 @@ final readonly class MongoDocumentClient implements DocumentClient
     public function findOne(string $collection, array $filter = [], ?FindOptions $options = null): ?array
     {
         $handle = $this->collection('findOne', $collection);
-        $settings = [...$this->options(), ...self::findSettings($options)];
+        $settings = [...$this->options(), ...Settings::find($options)];
 
         $document = $this->operations->run('findOne', fn(): array|object|null => $handle->findOne($filter, $settings));
 
-        return $document === null ? null : self::document('findOne', $document);
+        return $document === null ? null : Replies::document('findOne', $document);
     }
 
     #[\Override]
     public function find(string $collection, array $filter = [], ?FindOptions $options = null): iterable
     {
         $handle = $this->collection('find', $collection);
-        $settings = [...$this->options(), ...self::findSettings($options)];
+        $settings = [...$this->options(), ...Settings::find($options)];
 
         return $this->documents('find', fn(): CursorInterface => $handle->find($filter, $settings));
     }
@@ -213,7 +213,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('distinct', $collection);
         Names::field('distinct', $field);
 
-        return array_values($this->operations->run('distinct', fn(): array => $handle->distinct(fieldName: $field, filter: $filter, options: $this->options())));
+        return Replies::values($this->operations->run('distinct', fn(): array => $handle->distinct(fieldName: $field, filter: $filter, options: $this->options())));
     }
 
     #[\Override]
@@ -225,11 +225,7 @@ final readonly class MongoDocumentClient implements DocumentClient
             throw ArgumentException::invalidDocument('aggregate', 'the pipeline must be a list of stages, each an array.');
         }
 
-        $settings = [...$this->options(), 'allowDiskUse' => $options !== null && $options->allowDiskUse];
-
-        if ($options !== null && $options->maxTimeMs !== null) {
-            $settings['maxTimeMS'] = $options->maxTimeMs;
-        }
+        $settings = [...$this->options(), ...Settings::aggregate($options)];
 
         return $this->documents('aggregate', fn(): CursorInterface => $handle->aggregate($pipeline, $settings));
     }
@@ -240,7 +236,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     public function findOneAndUpdate(string $collection, array $filter, array $update, ?FindAndModifyOptions $options = null): ?array
     {
         $handle = $this->collection('findOneAndUpdate', $collection);
-        $settings = [...$this->options(), ...self::modifySettings(options: $options, after: FindOneAndUpdate::RETURN_DOCUMENT_AFTER, before: FindOneAndUpdate::RETURN_DOCUMENT_BEFORE)];
+        $settings = [...$this->options(), ...Settings::modify(options: $options, after: FindOneAndUpdate::RETURN_DOCUMENT_AFTER, before: FindOneAndUpdate::RETURN_DOCUMENT_BEFORE)];
 
         return $this->modified('findOneAndUpdate', fn(): array|object|null => $handle->findOneAndUpdate(filter: $filter, update: $update, options: $settings));
     }
@@ -249,7 +245,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     public function findOneAndReplace(string $collection, array $filter, array $replacement, ?FindAndModifyOptions $options = null): ?array
     {
         $handle = $this->collection('findOneAndReplace', $collection);
-        $settings = [...$this->options(), ...self::modifySettings(options: $options, after: FindOneAndReplace::RETURN_DOCUMENT_AFTER, before: FindOneAndReplace::RETURN_DOCUMENT_BEFORE)];
+        $settings = [...$this->options(), ...Settings::modify(options: $options, after: FindOneAndReplace::RETURN_DOCUMENT_AFTER, before: FindOneAndReplace::RETURN_DOCUMENT_BEFORE)];
 
         return $this->modified('findOneAndReplace', fn(): array|object|null => $handle->findOneAndReplace(filter: $filter, replacement: $replacement, options: $settings));
     }
@@ -263,7 +259,7 @@ final readonly class MongoDocumentClient implements DocumentClient
             throw ArgumentException::invalidDocument('findOneAndDelete', 'it returns the deleted document: After and an upsert do not apply.');
         }
 
-        $settings = [...$this->options(), ...self::selectionSettings($options)];
+        $settings = [...$this->options(), ...Settings::selection($options)];
 
         return $this->modified('findOneAndDelete', fn(): array|object|null => $handle->findOneAndDelete($filter, $settings));
     }
@@ -279,7 +275,7 @@ final readonly class MongoDocumentClient implements DocumentClient
             throw ArgumentException::invalidDocument('createIndex', 'an index needs at least one key.');
         }
 
-        $settings = [...$this->options(), ...self::indexSettings($options)];
+        $settings = [...$this->options(), ...Settings::index($options)];
 
         return $this->operations->run('createIndex', fn(): string => $handle->createIndex($keys, $settings));
     }
@@ -306,7 +302,7 @@ final readonly class MongoDocumentClient implements DocumentClient
 
         return $this->operations->run('listIndexes', function () use ($database, $name): array {
             try {
-                return self::documentsOf('listIndexes', $database->command(['listIndexes' => $name], $this->options())->toArray());
+                return Replies::documents('listIndexes', $database->command(['listIndexes' => $name], $this->options()));
             } catch (RuntimeException $error) {
                 // NamespaceNotFound: a collection that does not exist has no index.
                 return $error->getCode() === 26 ? [] : throw $error;
@@ -319,7 +315,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     {
         $database = $this->connection->database();
 
-        return $this->operations->run('listCollectionNames', fn(): array => iterator_to_array($database->listCollectionNames($this->options()), false));
+        return $this->operations->run('listCollectionNames', fn(): array => Replies::values($database->listCollectionNames($this->options())));
     }
 
     #[\Override]
@@ -357,7 +353,7 @@ final readonly class MongoDocumentClient implements DocumentClient
 
         $database = $this->connection->database();
 
-        return self::documentsOf($name, $this->operations->run($name, fn(): array => $database->command($command, $this->options())->toArray()));
+        return $this->operations->run($name, fn(): array => Replies::documents($name, $database->command($command, $this->options())));
     }
 
     #[\Override]
@@ -442,7 +438,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     {
         $document = $this->operations->run($command, $operation);
 
-        return $document === null ? null : self::document($command, $document);
+        return $document === null ? null : Replies::document($command, $document);
     }
 
     /**
@@ -456,31 +452,11 @@ final readonly class MongoDocumentClient implements DocumentClient
 
         try {
             for ($cursor->rewind(); $cursor->valid(); $cursor->next()) {
-                yield self::document($command, $cursor->current());
+                yield Replies::document($command, $cursor->current());
             }
         } catch (DriverException $error) {
-            throw Failures::of($command, $error);
+            throw Failures::of(command: $command, error: $error, bulk: false);
         }
-    }
-
-    /**
-     * @return array<array-key, mixed>
-     *
-     * @throws UnexpectedReplyException for a document that is not an array
-     */
-    private static function document(string $command, mixed $document): array
-    {
-        return is_array($document) ? $document : throw UnexpectedReplyException::forDocument(command: $command, expected: 'a document', reply: $document);
-    }
-
-    /**
-     * @param array<array-key, mixed> $documents
-     *
-     * @return list<array<array-key, mixed>>
-     */
-    private static function documentsOf(string $command, array $documents): array
-    {
-        return array_values(array_map(static fn(mixed $document): array => self::document($command, $document), $documents));
     }
 
     /**
@@ -512,56 +488,5 @@ final readonly class MongoDocumentClient implements DocumentClient
                 default => ['deleteMany' => [$operation->filter]],
             };
         }, $operations);
-    }
-
-    /** @return array<string, mixed> */
-    private static function findSettings(?FindOptions $options): array
-    {
-        if ($options === null) {
-            return [];
-        }
-
-        $settings = ['limit' => $options->limit, 'skip' => $options->skip];
-
-        return [...$settings, ...array_filter([
-            'projection' => $options->projection,
-            'sort' => $options->sort,
-            'maxTimeMS' => $options->maxTimeMs,
-            'hint' => $options->hint,
-        ], static fn(mixed $value): bool => $value !== null && $value !== [])];
-    }
-
-    /** @return array<string, mixed> */
-    private static function modifySettings(?FindAndModifyOptions $options, int $after, int $before): array
-    {
-        return [
-            ...self::selectionSettings($options),
-            'returnDocument' => $options?->returnDocument === ReturnDocument::After ? $after : $before,
-            'upsert' => $options !== null && $options->upsert,
-        ];
-    }
-
-    /** @return array<string, mixed> */
-    private static function selectionSettings(?FindAndModifyOptions $options): array
-    {
-        return $options === null ? [] : array_filter([
-            'projection' => $options->projection,
-            'sort' => $options->sort,
-            'maxTimeMS' => $options->maxTimeMs,
-        ], static fn(mixed $value): bool => $value !== null && $value !== []);
-    }
-
-    /** @return array<string, mixed> */
-    private static function indexSettings(?IndexOptions $options): array
-    {
-        if ($options === null) {
-            return [];
-        }
-
-        return [...array_filter([
-            'name' => $options->name,
-            'expireAfterSeconds' => $options->expireAfterSeconds,
-            'partialFilterExpression' => $options->partialFilterExpression,
-        ], static fn(mixed $value): bool => $value !== null && $value !== []), 'unique' => $options->unique, 'sparse' => $options->sparse];
     }
 }

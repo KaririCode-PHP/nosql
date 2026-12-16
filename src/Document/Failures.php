@@ -53,7 +53,7 @@ use Throwable;
  *
  * Example:
  *
- *     throw Failures::of('insertOne', $error); // DuplicateKeyException for code 11000
+ *     throw Failures::of(command: 'insertOne', error: $error, bulk: false); // DuplicateKeyException for code 11000
  *
  * References: ADR-006; ADR-017; MongoDB error codes.
  *
@@ -67,7 +67,7 @@ final class Failures
     /** The driver's code when no server could be selected; a broken socket has another. */
     private const int SERVER_SELECTION_FAILURE = 13053;
 
-    public static function of(string $command, Throwable $error, bool $bulk = false): NoSqlException
+    public static function of(string $command, Throwable $error, bool $bulk): NoSqlException
     {
         return match (true) {
             $error instanceof NoSqlException => $error,
@@ -84,7 +84,7 @@ final class Failures
     {
         return $error instanceof RuntimeException && $error->hasErrorLabel('UnknownTransactionCommitResult')
             ? TransactionException::commitUnknown($error)
-            : self::of('transaction', $error);
+            : self::of(command: 'transaction', error: $error, bulk: false);
     }
 
     private static function write(string $command, BulkWriteException $error, bool $bulk): NoSqlException
@@ -139,10 +139,15 @@ final class Failures
 
     private static function command(string $command, CommandException $error): NoSqlException
     {
-        $reply = $error->getResultDocument();
-        $name = isset($reply->codeName) && is_string($reply->codeName) ? $reply->codeName : '';
+        return CommandFailedException::forServerError(command: $command, codeName: self::codeName($error), previous: $error);
+    }
 
-        return CommandFailedException::forServerError(command: $command, codeName: $name, previous: $error);
+    /** The name the server gave its error code, when the reply carries one. */
+    private static function codeName(CommandException $error): string
+    {
+        $fields = (array) $error->getResultDocument();
+
+        return isset($fields['codeName']) && is_string($fields['codeName']) ? $fields['codeName'] : '';
     }
 
     /** Failures that happen before or around the server: the connection, an argument, the library. */

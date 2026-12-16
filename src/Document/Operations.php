@@ -72,6 +72,6 @@ final readonly class Operations
 
     private static function since(int $started): float
     {
-        return (hrtime(true) - $started) / 1_000_000;
+        return (float) (hrtime(true) - $started) / 1e6;
     }
 }

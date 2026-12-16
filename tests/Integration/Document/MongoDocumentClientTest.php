@@ -123,6 +123,9 @@ final class MongoDocumentClientTest extends MongoDbTestCase
         self::assertSame([0, 0, null], [$missing->matchedCount, $missing->modifiedCount, $missing->upsertedId]);
         self::assertSame(2, $pipeline->modifiedCount);
         self::assertSame(2, $this->mongo->updateMany('users', ['_id' => ['$in' => [5, 6]]], ['$set' => ['x' => 1]], upsert: true)->matchedCount + 2);
+        self::assertNull($this->mongo->updateOne('users', ['_id' => 11], ['$set' => ['active' => true]])->upsertedId);
+        self::assertNull($this->mongo->replaceOne('users', ['_id' => 12], ['active' => true])->upsertedId);
+        self::assertSame(0, $this->mongo->countDocuments('users', ['_id' => ['$in' => [11, 12]]]));
     }
 
     #[Test]
@@ -216,6 +219,44 @@ final class MongoDocumentClientTest extends MongoDbTestCase
             self::assertSame('bulkWrite', $error->command);
             self::assertInstanceOf(CommandFailed::class, $this->events->events[1] ?? null);
         }
+    }
+
+    #[Test]
+    public function eachKindOfABulkWriteActsAsItsNameSays(): void
+    {
+        $this->mongo->insertMany('users', array_map(static fn(int $n): array => ['_id' => $n, 'g' => ['a', 'b', 'c'][intdiv($n - 1, 2)]], range(1, 6)));
+
+        $result = $this->mongo->bulkWrite('users', [
+            BulkOperation::updateOne(['g' => 'a'], ['$set' => ['one' => true]]),
+            BulkOperation::deleteOne(['g' => 'b']),
+            BulkOperation::replaceOne(['g' => 'c'], ['g' => 'replaced']),
+        ]);
+
+        self::assertSame([2, 2, 1], [$result->matchedCount, $result->modifiedCount, $result->deletedCount]);
+        self::assertSame([1, 1, 1, 1, 1], [
+            $this->mongo->countDocuments('users', ['one' => true]),
+            $this->mongo->countDocuments('users', ['g' => 'a', 'one' => ['$exists' => false]]),
+            $this->mongo->countDocuments('users', ['g' => 'b']),
+            $this->mongo->countDocuments('users', ['g' => 'c']),
+            $this->mongo->countDocuments('users', ['g' => 'replaced']),
+        ]);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anOrderedBulkWriteStopsAtTheFirstRefusal(): void
+    {
+        $this->mongo->insertOne('users', ['_id' => 1]);
+
+        try {
+            $this->mongo->bulkWrite('users', [BulkOperation::insertOne(['_id' => 2]), BulkOperation::insertOne(['_id' => 1]), BulkOperation::insertOne(['_id' => 3])]);
+            self::fail('The duplicate was accepted.');
+        } catch (BulkWriteFailedException $error) {
+            self::assertSame([1 => 11000], $error->failures);
+            self::assertSame(1, $error->result?->insertedCount);
+        }
+
+        self::assertNull($this->mongo->findOne('users', ['_id' => 3]));
     }
 
     #[Test]
@@ -328,6 +369,25 @@ final class MongoDocumentClientTest extends MongoDbTestCase
     }
 
     #[Test]
+    public function aggregationOptionsReachTheServerOnlyWhenSet(): void
+    {
+        $this->mongo->insertOne('orders', ['total' => 10]);
+
+        $commands = $this->commandsSent(function (): void {
+            iterator_to_array($this->mongo->aggregate('orders', [['$sort' => ['total' => 1]]]));
+            iterator_to_array($this->mongo->aggregate('orders', [['$sort' => ['total' => 1]]], new AggregateOptions()));
+            iterator_to_array($this->mongo->aggregate('orders', [['$sort' => ['total' => 1]]], new AggregateOptions(allowDiskUse: false, maxTimeMs: 5000)));
+        });
+
+        $sent = array_map(
+            static fn(array $command): array => array_intersect_key($command, ['allowDiskUse' => true, 'maxTimeMS' => true]),
+            array_values(array_filter($commands, static fn(array $command): bool => isset($command['aggregate']))),
+        );
+
+        self::assertSame([[], [], ['allowDiskUse' => false, 'maxTimeMS' => 5000]], $sent);
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function aPipelineMustBeAListOfStages(): void
     {
@@ -418,6 +478,19 @@ final class MongoDocumentClientTest extends MongoDbTestCase
 
         self::assertNotContains('by_city', array_column($this->mongo->listIndexes('users'), 'name'));
         self::assertSame([], $this->mongo->listIndexes('missing'));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aListOfIndexesTheServerRefusesIsACodedFailure(): void
+    {
+        $this->mongo->createCollection('users');
+        $this->failPoint(['mode' => ['times' => 1], 'data' => ['failCommands' => ['listIndexes'], 'errorCode' => 13]]);
+
+        $this->expectException(CommandFailedException::class);
+        $this->expectExceptionMessage('[NS_6220] listIndexes failed: the server answered with error 13 (Unauthorized).');
+
+        $this->mongo->listIndexes('users');
     }
 
     #[Test]

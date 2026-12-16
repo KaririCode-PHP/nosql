@@ -38,7 +38,7 @@ final class FailuresTest extends TestCase
     #[DataProvider('driverFailures')]
     public function eachDriverFailureBecomesItsCodedException(Throwable $error, string $expected, NoSqlCode $code): void
     {
-        $failure = Failures::of('find', $error);
+        $failure = Failures::of(command: 'find', error: $error, bulk: false);
 
         self::assertInstanceOf($expected, $failure);
         self::assertSame($code, $failure->errorCode);
@@ -65,14 +65,14 @@ final class FailuresTest extends TestCase
     {
         $failure = ArgumentException::invalidDocument('find', 'x');
 
-        self::assertSame($failure, Failures::of('find', $failure));
+        self::assertSame($failure, Failures::of(command: 'find', error: $failure, bulk: true));
     }
 
     #[Test]
     public function theCodeOfAServerErrorGoesInTheMessage(): void
     {
-        self::assertSame('[NS_6220] insertOne failed: the server answered with error 73.', Failures::of('insertOne', new ServerException('Invalid collection name', 73))->getMessage());
-        self::assertSame('[NS_6220] download failed in the MongoDB driver.', Failures::of('download', new LogicException('x'))->getMessage());
+        self::assertSame('[NS_6220] insertOne failed: the server answered with error 73.', Failures::of(command: 'insertOne', error: new ServerException('Invalid collection name', 73), bulk: false)->getMessage());
+        self::assertSame('[NS_6220] download failed in the MongoDB driver.', Failures::of(command: 'download', error: new LogicException('x'), bulk: false)->getMessage());
     }
 
     #[Test]

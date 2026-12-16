@@ -175,4 +175,16 @@ final class DocumentExceptionsTest extends TestCase
         self::assertSame(['rename', 'boom', 0, $cause], [$driver->command, $driver->reply, $driver->serverCode, $driver->getPrevious()]);
         self::assertSame(0, CommandFailedException::forReply('GET', 'ERR')->serverCode);
     }
+
+    #[Test]
+    public function aCodeThatIsNotAnIntegerIsReportedAsZero(): void
+    {
+        $pdo = new \PDOException('SQLSTATE[HY000]');
+        (new \ReflectionProperty(\Exception::class, 'code'))->setValue($pdo, 'HY000');
+
+        $error = CommandFailedException::forServerError('ping', '', $pdo);
+
+        self::assertSame(0, $error->serverCode);
+        self::assertSame('[NS_6220] ping failed: the server answered with error 0.', $error->getMessage());
+    }
 }

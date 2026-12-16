@@ -41,7 +41,7 @@ final class DocumentOptionsTest extends TestCase
         self::assertSame([[], [], 0, 0, null, null], [$find->projection, $find->sort, $find->limit, $find->skip, $find->maxTimeMs, $find->hint]);
         self::assertSame([ReturnDocument::Before, false, [], [], null], [$modify->returnDocument, $modify->upsert, $modify->projection, $modify->sort, $modify->maxTimeMs]);
         self::assertSame([null, false, false, null, []], [$index->name, $index->unique, $index->sparse, $index->expireAfterSeconds, $index->partialFilterExpression]);
-        self::assertSame([false, null], [$aggregate->allowDiskUse, $aggregate->maxTimeMs]);
+        self::assertSame([null, null], [$aggregate->allowDiskUse, $aggregate->maxTimeMs]);
     }
 
     #[Test]

@@ -8,7 +8,6 @@ use Closure;
 use KaririCode\NoSql\Contract\Document\DocumentConnection;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\FileNotFoundException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\ValueObject\FindOptions;
 use MongoDB\GridFS\Bucket;
 use MongoDB\GridFS\Exception\FileNotFoundException as LibraryFileNotFoundException;
@@ -114,27 +113,9 @@ final readonly class GridFsBucket
     public function find(array $filter = [], ?FindOptions $options = null): array
     {
         $bucket = $this->bucket();
-        $settings = $options === null ? [] : array_filter([
-            'projection' => $options->projection,
-            'sort' => $options->sort,
-            'limit' => $options->limit,
-            'skip' => $options->skip,
-            'maxTimeMS' => $options->maxTimeMs,
-        ], static fn(mixed $value): bool => $value !== null && $value !== [] && $value !== 0);
+        $settings = Settings::find($options);
 
-        $files = $this->operations->run('find', fn(): array => iterator_to_array($bucket->find($filter, $settings), false));
-
-        return array_values(array_map(self::file(...), $files));
-    }
-
-    /**
-     * @return array<array-key, mixed>
-     *
-     * @throws UnexpectedReplyException for a file document that is not an array
-     */
-    private static function file(mixed $file): array
-    {
-        return is_array($file) ? $file : throw UnexpectedReplyException::forDocument(command: 'find', expected: 'a file document', reply: $file);
+        return $this->operations->run('find', fn(): array => Replies::documents('find', $bucket->find($filter, $settings)));
     }
 
     private function bucket(): Bucket

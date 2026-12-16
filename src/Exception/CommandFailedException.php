@@ -69,7 +69,7 @@ final class CommandFailedException extends RuntimeException implements NoSqlExce
      */
     public static function forServerError(string $command, string $codeName, Throwable $previous): self
     {
-        $code = (int) $previous->getCode();
+        $code = is_int($previous->getCode()) ? $previous->getCode() : 0;
         $name = preg_match('/\A[A-Za-z][A-Za-z0-9_]{0,63}\z/', $codeName) === 1 ? " ({$codeName})" : '';
         $error = new self(
             errorCode: NoSqlCode::DocumentCommandFailed,

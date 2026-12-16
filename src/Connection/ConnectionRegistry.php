@@ -7,6 +7,7 @@ namespace KaririCode\NoSql\Connection;
 use KaririCode\NoSql\Contract\Document\DocumentConnection;
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
 use KaririCode\NoSql\Contract\NoSqlConnection;
+use KaririCode\NoSql\Contract\Search\SearchConnection;
 use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\Exception\ConnectionNotFoundException;
 
@@ -114,6 +115,19 @@ final readonly class ConnectionRegistry
         return $connection instanceof DocumentConnection
             ? $connection
             : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a document connection', actual: get_debug_type($connection));
+    }
+
+    /**
+     * @throws ConnectionNotFoundException when no connection has that name
+     * @throws ConfigurationException      when the connection is not a search one
+     */
+    public function search(string $name): SearchConnection
+    {
+        $connection = $this->get($name);
+
+        return $connection instanceof SearchConnection
+            ? $connection
+            : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a search connection', actual: get_debug_type($connection));
     }
 
     /** @return list<string> */

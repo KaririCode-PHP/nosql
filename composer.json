@@ -1,6 +1,6 @@
 {
     "name": "kariricode/nosql",
-    "description": "Redis, Valkey and MongoDB for PHP 8.4 through typed clients. Key-Value: keys, strings, hashes, lists, sets, sorted sets, streams, Lua scripts, transactions and server commands, with the same key prefix, values and replies on phpredis and Predis, and Sentinel discovery. Document: the CRUD operations of MongoDB, aggregations, indexes, bulk writes, transactions and GridFS over the official library, with fail-closed write concerns. PSR-14 command events and coded exceptions for both; the Search family (Elasticsearch, OpenSearch) follows in a later release.",
+    "description": "Redis, Valkey, MongoDB, Elasticsearch and OpenSearch for PHP 8.4 through typed clients. Key-Value: keys, strings, hashes, lists, sets, sorted sets, streams, Lua scripts, transactions and server commands, with the same key prefix, values and replies on phpredis and Predis, and Sentinel discovery. Document: the CRUD operations of MongoDB, aggregations, indexes, bulk writes, transactions and GridFS over the official library, with fail-closed write concerns. Search: documents, searches, scans, bulk requests, aliases and templates through the REST APIs Elasticsearch and OpenSearch share, over the HTTP transport of kariricode/service-client. PSR-14 command events and coded exceptions for all three families.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -15,7 +15,10 @@
         "key-value",
         "mongodb",
         "document-database",
-        "gridfs"
+        "gridfs",
+        "elasticsearch",
+        "opensearch",
+        "full-text-search"
     ],
     "homepage": "https://github.com/KaririCode-PHP/nosql",
     "authors": [
@@ -35,6 +38,7 @@
         "php": "^8.4",
         "kariricode/contract": "^2.14.1",
         "kariricode/exception": "^2.1.4",
+        "kariricode/service-client": "^4.2",
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {

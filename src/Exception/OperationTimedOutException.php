@@ -39,6 +39,21 @@ final class OperationTimedOutException extends DeadlineExceededException impleme
 {
     public private(set) string $command = '';
 
+    /**
+     * A search that ran past the `timeout` of its body: the server stopped
+     * it and would have returned partial results (6303).
+     */
+    public static function forSearch(string $command): self
+    {
+        $error = new self(
+            errorCode: NoSqlCode::SearchTimedOut,
+            message: "{$command} ran past its time limit on the server; its results would be partial.",
+        );
+        $error->command = $command;
+
+        return $error;
+    }
+
     public static function forCommand(string $command, Throwable $previous): self
     {
         $error = new self(

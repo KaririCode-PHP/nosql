@@ -11,6 +11,8 @@ when `composer check` passes.
   suite
 - The mongodb extension (2.5 or later) and a MongoDB replica set with
   test commands on for the Document suite (below)
+- Elasticsearch and OpenSearch, one node each, for the Search suite
+  (below)
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
   1.8.0, checked against its published SHA-256; pcov or Xdebug for mutation
   testing
@@ -51,6 +53,41 @@ holds nothing else. The tests drop the `kc_nosql_it` database and kill
 every session before each test. The fail points are global to the
 server, so `composer mutation` runs one mutant at a time.
 
+### The search servers of the Search suite
+
+The Search suite runs the same tests against Elasticsearch and against
+OpenSearch, each named by a variable, and is skipped for a server that
+is not named. CI uses Elasticsearch 9.6.0 and the minimal distribution
+of OpenSearch 3.10.1, the official archives checked against their
+SHA-512, the way `.github/workflows/ci.yml` shows. Both refuse to run as
+root. By hand, for nodes that hold nothing else and listen only on the
+loopback:
+
+```bash
+cat >> elasticsearch-9.6.0/config/elasticsearch.yml <<'YAML'
+network.host: 127.0.0.1
+http.port: 9200
+discovery.type: single-node
+xpack.security.enabled: false
+xpack.ml.enabled: false
+YAML
+cat >> opensearch-3.10.1/config/opensearch.yml <<'YAML'
+network.host: 127.0.0.1
+http.port: 9201
+transport.port: 9301
+discovery.type: single-node
+YAML
+ES_JAVA_OPTS="-Xms512m -Xmx512m" elasticsearch-9.6.0/bin/elasticsearch -d -p es.pid
+OPENSEARCH_JAVA_HOME="$PWD/opensearch-3.10.1/jdk" OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" opensearch-3.10.1/bin/opensearch -d -p os.pid
+export NOSQL_ELASTICSEARCH_URL=http://127.0.0.1:9200 NOSQL_OPENSEARCH_URL=http://127.0.0.1:9201
+composer test
+```
+
+Security is off on these nodes only because they are throwaway ones on
+the loopback; never run a cluster that way. Every index and template a
+test makes has a name of its own (`kc-nosql-it-…`) and is deleted by
+that exact name afterwards.
+
 ## Quality Gates
 
 | Gate | Command | Must report |
@@ -67,7 +104,7 @@ server, so `composer mutation` runs one mutant at a time.
 
 A surviving mutant is either killed with a test or documented as equivalent
 in the QD-V460 record. The `fail-closed` group
-(`kcode test --group=fail-closed`) holds the cases of SPEC-001 §9.4.
+(`kcode test --group=fail-closed`) holds the cases of SPEC-001 §11.4.
 
 ## Code Standards
 
@@ -79,7 +116,8 @@ in the QD-V460 record. The `fail-closed` group
    (public readonly properties instead), no Manager/Helper/Util names, no
    duck typing (`method_exists()` and its kin), no `object` parameters.
 4. No shared mutable state (Specification 4.6.0 §12): the only mutable
-   state is each driver's open client, and the conformance suite lists it.
+   state is each driver's open client and the search connection's host
+   in use, and the conformance suite lists it.
 5. A command is built in protocol order as a `Command`; keys are `Key`
    values, so the prefix applies (ADR-012, ADR-015). A new command gets a
    method in its group, a decoder in `Replies` when its reply type is new,
@@ -94,9 +132,11 @@ in the QD-V460 record. The `fail-closed` group
    family through its kariricode/exception base (ADR-006); `src` throws no
    SPL exception, and messages never contain values, keys or credentials.
 8. Only the drivers reach phpredis and Predis; only the Document
-   classes reach mongodb/mongodb; PSR-14 is imported only by the clients
-   and the Document runner. PSR interfaces come from direct
-   requirements.
+   classes reach mongodb/mongodb; only HttpSearchConnection and
+   SearchConnectionParams reach kariricode/service-client; PSR-14 is
+   imported only by the clients and the event runners. No HTTP library
+   from outside the ecosystem is required: the Search family's HTTP is
+   kariricode/service-client's.
 9. Patterns anchor with `\A` and `\z`; comparisons are strict.
 10. Calls with three or more arguments name them (Specification 4.6.0
     §30); methods take at most four parameters, with option values where
@@ -120,6 +160,10 @@ in the QD-V460 record. The `fail-closed` group
 - The Document suite runs against the replica set above, with no double
   of the library: each failure it maps is produced by the server, with
   the `failCommand` fail point where needed.
+- The Search suite runs against both servers above through
+  service-client's HttpTransport; the unit suites run RestSearchClient
+  over a scripted connection and HttpSearchConnection over a scripted
+  service-client Transport.
 - Changes to a driver or to a command are also run against a local Redis
   through both drivers before release (QD-V433 §2).
 - Build exceptions inside a test, not in a data provider, so coverage and

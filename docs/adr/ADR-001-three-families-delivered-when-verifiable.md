@@ -3,7 +3,8 @@
 ## Status
 
 Accepted — V4.0.0 (amends the 4.0.0 tarball's three-family decision);
-the Document family returned in V4.1.0 (ADR-017)
+the Document family returned in V4.1.0 (ADR-017), the Search family in
+V4.2.0 (ADR-020)
 
 ## Date
 
@@ -45,8 +46,10 @@ checked against PostgreSQL.
   when it can be verified against its server; their decisions (ADR-004,
   ADR-007, ADR-010) wait with them.
 - 4.1.0: the Document family, verified against MongoDB 9.0.9 as a
-  replica set (ADR-017, ADR-018, ADR-019). The Search family still
-  waits.
+  replica set (ADR-017, ADR-018, ADR-019).
+- 4.2.0: the Search family, verified against Elasticsearch 9.6.0 and
+  OpenSearch 3.10.1 (ADR-020, ADR-021). All three families are
+  released.
 
 ## Consequences
 
@@ -57,8 +60,8 @@ checked against PostgreSQL.
 
 ### Negative
 
-- Applications that need MongoDB or Elasticsearch now use their clients
-  directly until those families are released.
+- Applications that needed MongoDB or Elasticsearch used their clients
+  directly until those families were released (4.1.0 and 4.2.0).
 
 ## Alternatives Considered
 

@@ -14,22 +14,26 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 4.1.x | Supported; QD-V460 (`docs/quality/QD-V460-COMPLIANCE.md`) |
+| 4.2.x | Supported; QD-V460 (`docs/quality/QD-V460-COMPLIANCE.md`) |
+| 4.1.x | Supported; the Key-Value and Document families |
 | 4.0.x | Supported; the Key-Value family only |
 | The 4.0.0 tarball | Not supported; it turned error replies into values, left streams unprefixed on Predis, stored values with a TTL of 0 for ever and swallowed connection failures (see CHANGELOG, Fixed) |
 
 ## Threat Model
 
-The package carries an application's commands to a Redis-protocol store
-or a MongoDB deployment and their replies back. The application, its
-configuration, its Lua scripts and its server-side JavaScript are
+The package carries an application's commands to a Redis-protocol store,
+a MongoDB deployment or an Elasticsearch or OpenSearch cluster, and
+their replies back. The application, its configuration, its Lua
+scripts, its server-side JavaScript and its Painless scripts are
 trusted; the values and documents it writes, and the values it puts in
-filters, may come from users; the store answers what it holds. The
-threats are a value read as a command or an operator, one tenant's
-client reaching another tenant's keys, a failure taken for a value (a
-wrong balance, a lost job, a write that was not acknowledged),
-credentials leaking into logs, a request held by a deployment that does
-not answer, and traffic read on the network.
+filters and queries, may come from users; the store answers what it
+holds. The threats are a value read as a command, an operator, a path
+or query syntax, one tenant's client reaching another tenant's keys, a
+failure taken for a value (a wrong balance, a lost job, a write that
+was not acknowledged, a search that dropped a shard's hits), a pattern
+deleting indexes, credentials leaking into logs or URLs, a request held
+by a deployment that does not answer, and traffic read on the
+network.
 
 ```
 application ─► RedisKeyValueClient ─► Command (keys marked) ─► prefix + encode ─► RedisConnection ─► phpredis / Predis ─► store
@@ -38,6 +42,10 @@ application ─► RedisKeyValueClient ─► Command (keys marked) ─► prefi
 
 application ─► MongoDocumentClient ─► names checked ─► mongodb/mongodb (BSON documents) ─► ext-mongodb ─► MongoDB
             ◄─ arrays, result values or coded exception ◄─ Failures (one mapping) ◄─ driver exceptions ◄─┘
+                                   └─► PSR-14 events: operation name and duration only
+
+application ─► RestSearchClient ─► names, ids checked; JSON bodies ─► HttpSearchConnection (Authorization header) ─► service-client HttpTransport ─► cluster
+            ◄─ arrays, result values or coded exception ◄─ Failures (one mapping) ◄─ status and body ◄────────────────────────────────────────────┘
                                    └─► PSR-14 events: operation name and duration only
 ```
 
@@ -58,7 +66,14 @@ application ─► MongoDocumentClient ─► names checked ─► mongodb/mongo
 | Traffic read on the network (MongoDB) | TLS with a CA file; no option turns certificate or host name checks off | TLS is off by default: turn it on outside a private network | V12.3.1 |
 | A request held by a deployment that does not answer | 5 seconds to select a server, 10 to connect, 30 for a socket; majority writes wait 10 seconds at most | — | — |
 | A transaction's work run twice | the work is retried only on MongoDB's TransientTransactionError label, as the drivers' specification asks | side effects outside the database inside the work run again: put them after `transaction()` | — |
-| Shared state between requests | the client and the registry are immutable; the only mutable state is each driver's open client, checked by the conformance suite | `watch()` holds for the connection: watch, read and transaction run in sequence | V15.4 |
+| A value read as a path or as query syntax (Search) | names and ids are checked and percent-encoded in paths; bodies are JSON written by `json_encode()`; the documentation puts input in `match`, `multi_match` or `simple_query_string` | `query_string` parses its text as Lucene syntax and `script` runs Painless: built from input, they reach other fields or run code | V1.2.4, V1.3.2 |
+| A pattern deleting indexes | every API that acts on one index, alias or template takes one exact name; `deleteIndex('logs-*')` is refused before sending (OpenSearch would delete every match) | `request()` sends whatever path the application gives it | — |
+| A search failure taken for a value | error answers throw coded exceptions; searches refuse partial results; `timed_out` throws 6303; a version conflict throws 6301; bulk failures come by position with what took effect (6302); a 429 throws 6304 with Retry-After | — | V16.5.3 |
+| A lost answer hiding a search write | a write that gets no answer throws 6201 and is never sent to another host | the caller decides whether the write can run again | V16.5.3 |
+| Search credentials in URLs, messages and logs | credentials go in the Authorization header only; hosts with credentials in them are refused; the password and the key are `#[\SensitiveParameter]` and masked; messages name the hosts and the operation, never a path, which can hold ids | the transport's exception, the previous one, holds its own message | V14.2.1, V16.2.5 |
+| Traffic read on the network (Search) | service-client's HttpTransport verifies the peer and its name and never follows a redirect, so credentials never reach another origin; credentials over plain HTTP to any host but the loopback are refused | plain HTTP without credentials is allowed; the certificate authority is PHP's OpenSSL setting (`openssl.cafile`, `openssl.capath`) | V12.3.1 |
+| A request held by a cluster that does not answer | the transport's time limit, 30 seconds by default, and its size limit for an answer, 16 MiB by default | — | — |
+| Shared state between requests | the client and the registry are immutable; the only mutable state is each driver's open client and the search connection's host in use, checked by the conformance suite | `watch()` holds for the connection: watch, read and transaction run in sequence | V15.4 |
 
 ## ASVS 5.0
 
@@ -79,21 +94,30 @@ Level 2 is the target. The controls above map to these tests:
 | Names checked before sending | `NamesTest`, `MongoDocumentClientTest::everyOperationChecksTheCollectionNameBeforeSending` |
 | The server's text kept out of messages; the cause kept | `DocumentExceptionsTest` (`theServersTextStaysOutOfTheMessageAndInTheProperties`, `theCauseIsKeptSoItsErrorLabelsStayReadable`) |
 | No documents in events | `MongoDocumentClientTest::eachOperationReportsOneEventWithItsName` |
+| Search failures thrown, never values | `RestSearchClientTest`, `FailuresTest`, `SearchExceptionsTest`, `ReplyTest` and the integration suite (the `fail-closed` group) |
+| Search names and ids checked; no pattern where one index is meant | `NamesAndJsonTest`, `RestSearchClientTest::aPatternNeverReachesAnApiThatTakesOneIndex`, `SearchTestCase::aPatternNeverDeletesIndexes` |
+| Search credentials in the header only, over https, out of dumps | `SearchConnectionParamsTest`, `HttpSearchConnectionTest` (`aRequestGoesToTheHostWithItsHeadersQueryAndBody`, `connectFailsWithTheEndpointAndNoSecret`) |
+| A search write never sent twice | `HttpSearchConnectionTest::aWriteIsNeverSentTwice`, `SearchTestCase::aHostThatDoesNotAnswerFailsOrPassesTheReadOn` |
 | No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
 
-- Runtime dependencies are `kariricode/contract`, `kariricode/exception`
-  and `psr/event-dispatcher`. The drivers (ext-redis, predis/predis,
-  ext-mongodb with mongodb/mongodb) are suggested. No file or process
-  access of its own beyond the streams the application hands to
-  GridFsBucket; network access only to the configured stores and
-  Sentinels.
+- Runtime dependencies are `kariricode/contract`, `kariricode/exception`,
+  `kariricode/service-client` (the HTTP transport of the Search family)
+  and `psr/event-dispatcher`; no HTTP library from outside the
+  ecosystem. The drivers (ext-redis, predis/predis, ext-mongodb with
+  mongodb/mongodb) are suggested. No file or process access of its own
+  beyond the streams the application hands to GridFsBucket; network
+  access only to the configured stores, Sentinels and search hosts.
 - `composer.lock` is committed, resolved from Packagist with a clean
   Composer home, with no path repository; `require-dev` holds
   predis/predis and mongodb/mongodb, which the suites run against, no QA
-  tool. CI downloads MongoDB 9.0.9 from fastdl.mongodb.org and checks
-  it against its published SHA-256 before running it on 127.0.0.1.
+  tool. CI downloads MongoDB 9.0.9 from fastdl.mongodb.org,
+  Elasticsearch 9.6.0 from artifacts.elastic.co and OpenSearch 3.10.1
+  from artifacts.opensearch.org, checks each against its published
+  checksum (SHA-256, SHA-512) and runs it on 127.0.0.1; the search
+  servers run with their security off, which is for those throwaway
+  nodes only.
 - `composer security` validates the manifest and the lock, audits the
   lock and the toolchain lock (`.kcode/composer.lock`) for advisories,
   and scans the tree for secrets (`kcode secret:scan`).
@@ -126,3 +150,9 @@ Level 2 is the target. The controls above map to these tests:
   input, or run the server with server-side JavaScript off.
 - Treat WriteConcernException (6222) and TransactionException 6225 as
   "applied, or maybe applied": read before writing again.
+- Search: use https and an API key or a user whose privileges reach only
+  the application's indexes; put a private certificate authority in
+  `openssl.cafile`; keep `script` built from constants, with values in
+  its `params`, and put input in `match` or `simple_query_string`, never
+  in `query_string`; treat 6201 as "unknown outcome"; give the transport
+  a size limit above the largest page or bulk answer you expect.

@@ -8,7 +8,7 @@ use KaririCode\Exception\RuntimeException;
 use Throwable;
 
 // ── Exception: CommandFailedException ────────────────────────────────
-// The store answered a command with an error (6220, 6260).
+// The store answered a command with an error (6220, 6260, 6300).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -23,6 +23,9 @@ use Throwable;
  * NOGROUP reply), and is kept in `$reply` (Spec V4.3.3 E-047). For
  * MongoDB (6220), a command the server refused with an error code, named
  * in the message with `$serverCode`, or a failure of the driver itself.
+ * For a search request (6300), the HTTP status, in `$serverCode`, and the
+ * error's type (`parsing_exception`), in `$errorType`, name it; the
+ * server's reason, which can quote the query, stays in `$reply`.
  *
  * Preconditions: built only through the named constructors.
  *
@@ -49,8 +52,11 @@ final class CommandFailedException extends RuntimeException implements NoSqlExce
 
     public private(set) string $reply = '';
 
-    /** The MongoDB error code (`code`), 0 for a key-value error reply. */
+    /** The MongoDB error code (`code`), or the HTTP status of a search request; 0 for a key-value error reply. */
     public private(set) int $serverCode = 0;
+
+    /** The type of a search error (`parsing_exception`), empty for the other families. */
+    public private(set) string $errorType = '';
 
     public static function forReply(string $command, string $reply): self
     {
@@ -79,6 +85,23 @@ final class CommandFailedException extends RuntimeException implements NoSqlExce
         $error->command = $command;
         $error->reply = $previous->getMessage();
         $error->serverCode = $code;
+
+        return $error;
+    }
+
+    /**
+     * A search request the server refused: the HTTP status and the
+     * error's type go in the message; the reason, which can quote the
+     * query, stays in `$reply`.
+     */
+    public static function forSearchError(string $command, int $status, string $errorType, string $reply): self
+    {
+        $type = preg_match('/\A[a-z][a-z0-9_]{0,99}\z/', $errorType) === 1 ? " ({$errorType})" : '';
+        $error = new self(NoSqlCode::SearchRequestFailed, "{$command} failed: the server answered {$status}{$type}.");
+        $error->command = $command;
+        $error->reply = $reply;
+        $error->serverCode = $status;
+        $error->errorType = $type === '' ? '' : $errorType;
 
         return $error;
     }

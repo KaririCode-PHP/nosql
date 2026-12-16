@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Exception;
 
 use KaririCode\Exception\ProtocolException;
+use Throwable;
 
 // ── Exception: UnexpectedReplyException ──────────────────────────────
 // A reply does not have the shape its command returns (6228, 6261).
@@ -52,6 +53,15 @@ final class UnexpectedReplyException extends ProtocolException implements NoSqlE
         return new self(
             NoSqlCode::UnexpectedDocumentReply,
             "The reply to {$command} is not {$expected}: it is " . self::describe($reply) . '.',
+        );
+    }
+
+    public static function forSearch(string $command, string $expected, mixed $reply, ?Throwable $previous = null): self
+    {
+        return new self(
+            errorCode: NoSqlCode::UnexpectedSearchReply,
+            message: "The reply to {$command} is not {$expected}: it is " . self::describe($reply) . '.',
+            previous: $previous,
         );
     }
 

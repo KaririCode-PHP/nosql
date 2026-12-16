@@ -1,7 +1,7 @@
 # Contributing to KaririCode NoSQL
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.3.3**. A pull request is mergeable only
+and the **KaririCode Specification 4.6.0**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -9,14 +9,16 @@ when `composer check` passes.
 - PHP 8.4+ and Composer 2
 - The redis extension (phpredis 6.1 or later) for PhpRedisConnection's
   suite
+- The mongodb extension (2.5 or later) and a MongoDB replica set with
+  test commands on for the Document suite (below)
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.3.1, checked against its published SHA-256; pcov or Xdebug for mutation
+  1.8.0, checked against its published SHA-256; pcov or Xdebug for mutation
   testing
 
 There is no QA tool in `require-dev`, no Docker and no Makefile: kcode
 installs the toolchain pinned in `devkit.php` into `.kcode/` and runs it
 with the configs committed at the root (ADR-011). `require-dev` holds
-only predis/predis, which the suites run against.
+only predis/predis and mongodb/mongodb, which the suites run against.
 
 ```bash
 git clone https://github.com/KaririCode-PHP/nosql.git
@@ -26,6 +28,28 @@ kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 ```
+
+### The MongoDB replica set of the Document suite
+
+The Document suite runs against a real replica set named by two
+variables, and is skipped without them. CI uses the official MongoDB
+9.0.9 archive, checked against its SHA-256, the way
+`.github/workflows/ci.yml` shows; by hand:
+
+```bash
+mongod --dbpath "$PWD/build/mongo" --bind_ip 127.0.0.1 --port 27017 \
+       --replSet rs0 --setParameter enableTestCommands=1 --fork --logpath "$PWD/build/mongod.log"
+php -r '(new MongoDB\Driver\Manager("mongodb://127.0.0.1:27017/?directConnection=true"))->executeCommand("admin", new MongoDB\Driver\Command(["replSetInitiate" => ["_id" => "rs0", "members" => [["_id" => 0, "host" => "127.0.0.1:27017"]]]]));'
+sleep 5   # the member elects itself primary
+export NOSQL_MONGODB_HOSTS=127.0.0.1:27017 NOSQL_MONGODB_REPLICA_SET=rs0
+composer test
+```
+
+`enableTestCommands` lets the tests set the `failCommand` fail point,
+which makes the server fail a command on demand; use a server that
+holds nothing else. The tests drop the `kc_nosql_it` database and kill
+every session before each test. The fail points are global to the
+server, so `composer mutation` runs one mutant at a time.
 
 ## Quality Gates
 
@@ -42,7 +66,7 @@ composer security    # validate, audit of both locks, secret scan
 | SBOM | `composer sbom` (`kcode sbom`) | CycloneDX 1.5 written to `sbom.cdx.json` |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V433 record. The `fail-closed` group
+in the QD-V460 record. The `fail-closed` group
 (`kcode test --group=fail-closed`) holds the cases of SPEC-001 §9.4.
 
 ## Code Standards
@@ -54,29 +78,34 @@ in the QD-V433 record. The `fail-closed` group
 3. No `toArray()`/`fromArray()`/`jsonSerialize()`, no getters without logic
    (public readonly properties instead), no Manager/Helper/Util names, no
    duck typing (`method_exists()` and its kin), no `object` parameters.
-4. No shared mutable state (Spec V4.3.3 §12): the only mutable state is
-   each driver's open client, and the conformance suite lists it.
+4. No shared mutable state (Specification 4.6.0 §12): the only mutable
+   state is each driver's open client, and the conformance suite lists it.
 5. A command is built in protocol order as a `Command`; keys are `Key`
    values, so the prefix applies (ADR-012, ADR-015). A new command gets a
    method in its group, a decoder in `Replies` when its reply type is new,
    a line in `CommandMappingTest` and a line in the end-to-end check.
 6. Replies are decoded by the Redis command reference and never cast:
-   anything else throws `UnexpectedReplyException`.
+   anything else throws `UnexpectedReplyException`. Document replies go
+   through `Document\Replies`, and every driver exception through
+   `Document\Failures`, the one place that maps them to codes
+   (ADR-017).
 7. Every exception carries a code from block NS 6200–6399, implements
    `Exception\NoSqlException` and belongs to one kariricode/contract
    family through its kariricode/exception base (ADR-006); `src` throws no
    SPL exception, and messages never contain values, keys or credentials.
-8. Only the drivers reach phpredis and Predis; PSR-14 is imported only by
-   the client. PSR interfaces come from direct requirements.
+8. Only the drivers reach phpredis and Predis; only the Document
+   classes reach mongodb/mongodb; PSR-14 is imported only by the clients
+   and the Document runner. PSR interfaces come from direct
+   requirements.
 9. Patterns anchor with `\A` and `\z`; comparisons are strict.
-10. Calls with three or more arguments name them (Spec V4.3.3 §30);
-    methods take at most four parameters, with option values where
-    Redis takes options together.
+10. Calls with three or more arguments name them (Specification 4.6.0
+    §30); methods take at most four parameters, with option values where
+    Redis or MongoDB take options together.
 
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Spec V4.3.3 §17).
+  side effects, an example and references (Specification 4.6.0 §17).
 - No tautological docs ("Gets the…", "Represents a…") and no
   `{@inheritDoc}`.
 
@@ -84,10 +113,13 @@ in the QD-V433 record. The `fail-closed` group
 
 - Every behaviour change comes with a test; every bug fix with a regression
   test, and the defect is reproduced on the previous code first.
-- The suites need no server: the client runs over a recording
-  connection, the drivers over doubles of `\Redis` and
+- The Key-Value suites need no server: the client runs over a
+  recording connection, the drivers over doubles of `\Redis` and
   `Predis\ClientInterface`, and the integration suite runs a real
   `Predis\Client` over a scripted node connection.
+- The Document suite runs against the replica set above, with no double
+  of the library: each failure it maps is produced by the server, with
+  the `failCommand` fail point where needed.
 - Changes to a driver or to a command are also run against a local Redis
   through both drivers before release (QD-V433 §2).
 - Build exceptions inside a test, not in a data provider, so coverage and

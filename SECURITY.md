@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.3.3 §12, §20–§24 and §32.
+Specification 4.6.0 §12, §20–§24 and §32.
 
 ## Reporting a vulnerability
 
@@ -14,23 +14,31 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 4.0.0 | Supported once tagged; QD-V433 (`docs/quality/QD-V433-COMPLIANCE.md`) |
+| 4.1.x | Supported; QD-V460 (`docs/quality/QD-V460-COMPLIANCE.md`) |
+| 4.0.x | Supported; the Key-Value family only |
 | The 4.0.0 tarball | Not supported; it turned error replies into values, left streams unprefixed on Predis, stored values with a TTL of 0 for ever and swallowed connection failures (see CHANGELOG, Fixed) |
 
 ## Threat Model
 
 The package carries an application's commands to a Redis-protocol store
-and its replies back. The application, its configuration and its Lua
-scripts are trusted; the values it writes may come from users; the store
-answers what it holds. The threats are a value read as a command, one
-tenant's client reaching another tenant's keys, a failure taken for a
-value (a wrong balance, a lost job), credentials leaking into logs, and
-traffic read on the network.
+or a MongoDB deployment and their replies back. The application, its
+configuration, its Lua scripts and its server-side JavaScript are
+trusted; the values and documents it writes, and the values it puts in
+filters, may come from users; the store answers what it holds. The
+threats are a value read as a command or an operator, one tenant's
+client reaching another tenant's keys, a failure taken for a value (a
+wrong balance, a lost job, a write that was not acknowledged),
+credentials leaking into logs, a request held by a deployment that does
+not answer, and traffic read on the network.
 
 ```
 application ─► RedisKeyValueClient ─► Command (keys marked) ─► prefix + encode ─► RedisConnection ─► phpredis / Predis ─► store
             ◄─ typed value or coded exception ◄─ Replies (decode or refuse) ◄─ normalised reply ◄─────────────────────────┘
                                    └─► PSR-14 events: command name and duration only
+
+application ─► MongoDocumentClient ─► names checked ─► mongodb/mongodb (BSON documents) ─► ext-mongodb ─► MongoDB
+            ◄─ arrays, result values or coded exception ◄─ Failures (one mapping) ◄─ driver exceptions ◄─┘
+                                   └─► PSR-14 events: operation name and duration only
 ```
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
@@ -42,7 +50,14 @@ application ─► RedisKeyValueClient ─► Command (keys marked) ─► prefi
 | A lost connection hiding a write | a broken connection throws 6201, saying the command may or may not have run; nothing is retried automatically | the caller decides whether the command can run again | V16.5.3 |
 | Credentials and values in logs and dumps | passwords are `#[\SensitiveParameter]` and masked in `__debugInfo()`; messages name endpoints, commands, sizes and the kind of an error reply, never the server's text, which can repeat keys and arguments; events carry command names only | the driver's own exception, the previous one, holds its message; `CommandFailedException::$reply` holds the server's text | V16.2.5 |
 | A pooled socket reused for another database | persistent sockets are keyed by database and user | — | V8.4.1 |
-| Traffic read on the network | — | TLS (`rediss://`) is not offered in 4.0.0: keep the store on a private network or behind a TLS tunnel | V12.3.1 |
+| Traffic read on the network (Redis) | — | TLS (`rediss://`) is not offered: keep the store on a private network or behind a TLS tunnel | V12.3.1 |
+| An operator in a MongoDB filter | filters, updates and pipelines are BSON documents, never query text; collection, field, bucket, index and command names are checked before sending | an array from input that reaches a filter can carry an operator (`['$ne' => '']`): cast input to the type it should have | V1.2.4 |
+| Server-side JavaScript | the package sends none of its own | `$where`, `$function` and `$accumulator` run whatever code reaches them: build them from constants, or run the server with JavaScript off | V1.3.2 |
+| A MongoDB failure taken for a value | duplicate keys (6221), write concerns not met (6222), refusals in a bulk write (6223, with what took effect), time limits (6224) and unconfirmed commits (6225) throw; `w: 0` is refused when the parameters are built | a write concern error comes after the write took effect: read before writing again | V16.5.3 |
+| MongoDB credentials in messages and logs | credentials reach the driver as options, never in the connection string, which is the only endpoint messages carry; the password is `#[\SensitiveParameter]` and masked in `__debugInfo()`; events name the operation only | the driver's exception, the previous one, can name hosts | V16.2.5 |
+| Traffic read on the network (MongoDB) | TLS with a CA file; no option turns certificate or host name checks off | TLS is off by default: turn it on outside a private network | V12.3.1 |
+| A request held by a deployment that does not answer | 5 seconds to select a server, 10 to connect, 30 for a socket; majority writes wait 10 seconds at most | — | — |
+| A transaction's work run twice | the work is retried only on MongoDB's TransientTransactionError label, as the drivers' specification asks | side effects outside the database inside the work run again: put them after `transaction()` | — |
 | Shared state between requests | the client and the registry are immutable; the only mutable state is each driver's open client, checked by the conformance suite | `watch()` holds for the connection: watch, read and transaction run in sequence | V15.4 |
 
 ## ASVS 5.0
@@ -59,26 +74,35 @@ Level 2 is the target. The controls above map to these tests:
 | Credentials out of dumps and traces | `KeyValueConnectionParamsTest::thePasswordsStayOutOfDumps`, `thePasswordStaysOutOfStackTraces` |
 | No values in messages and events; the server's text kept out of messages | `ExceptionsTest` (`anErrorReplyIsNamedByItsKindAndItsTextStaysOutOfTheMessage`), `RedisKeyValueClientTest::everyCommandAnsweredIsReportedWithoutKeysOrValues` |
 | No shared mutable state | the conformance rules on static and service state |
+| MongoDB failures thrown, never values | `MongoDocumentClientTest`, `TransactionTest`, `FailuresTest`, `DocumentExceptionsTest` (the `fail-closed` group) |
+| MongoDB credentials out of the connection string, dumps and messages | `DocumentConnectionParamsTest` (`theCredentialsStayOutOfTheConnectionStringAndTheDump`, `theDumpShowsEverySettingButThePassword`), `MongoDbConnectionTest::aServerThatDoesNotAnswerFailsWithTheEndpointAndNoSecret` |
+| Names checked before sending | `NamesTest`, `MongoDocumentClientTest::everyOperationChecksTheCollectionNameBeforeSending` |
+| The server's text kept out of messages; the cause kept | `DocumentExceptionsTest` (`theServersTextStaysOutOfTheMessageAndInTheProperties`, `theCauseIsKeptSoItsErrorLabelsStayReadable`) |
+| No documents in events | `MongoDocumentClientTest::eachOperationReportsOneEventWithItsName` |
 | No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
 
 - Runtime dependencies are `kariricode/contract`, `kariricode/exception`
-  and `psr/event-dispatcher`. The drivers (ext-redis, predis/predis) are
-  suggested. No file or process access of its own; network access only
-  to the configured store and Sentinels.
+  and `psr/event-dispatcher`. The drivers (ext-redis, predis/predis,
+  ext-mongodb with mongodb/mongodb) are suggested. No file or process
+  access of its own beyond the streams the application hands to
+  GridFsBucket; network access only to the configured stores and
+  Sentinels.
 - `composer.lock` is committed, resolved from Packagist with a clean
   Composer home, with no path repository; `require-dev` holds
-  predis/predis, which the suites run against, no QA tool.
+  predis/predis and mongodb/mongodb, which the suites run against, no QA
+  tool. CI downloads MongoDB 9.0.9 from fastdl.mongodb.org and checks
+  it against its published SHA-256 before running it on 127.0.0.1.
 - `composer security` validates the manifest and the lock, audits the
   lock and the toolchain lock (`.kcode/composer.lock`) for advisories,
   and scans the tree for secrets (`kcode secret:scan`).
 - `composer sbom` writes a CycloneDX 1.5 document (`kcode sbom`); CI
   keeps it as a build artifact.
-- The toolchain is pinned in `devkit.php`; CI installs kcode 1.3.1 with
+- The toolchain is pinned in `devkit.php`; CI installs kcode 1.8.0 with
   a verified SHA-256, pins every action by its full commit SHA and runs
   the dependency review on pull requests.
-- Release tags are created by the maintainer (Spec V4.3.3 §32).
+- Release tags are created by the maintainer (Specification 4.6.0 §32).
 
 ## Hardening checklist for applications
 
@@ -95,3 +119,10 @@ Level 2 is the target. The controls above map to these tests:
   the driver's message, which may name hosts: keep logs confidential.
   `CommandFailedException::$reply` can repeat keys and arguments: log it
   only where values may be logged.
+- MongoDB: give the application a user whose roles reach only its
+  database; turn TLS on outside a private network; cast every value
+  from input to its scalar type before it goes into a filter; keep
+  `$where`, `$function` and `$accumulator` out of anything built from
+  input, or run the server with server-side JavaScript off.
+- Treat WriteConcernException (6222) and TransactionException 6225 as
+  "applied, or maybe applied": read before writing again.

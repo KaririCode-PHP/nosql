@@ -2,7 +2,7 @@
 
 ## Status
 
-Deferred — kept for the Document family's release (ADR-001)
+Accepted — V4.1.0 (`Document\GridFsBucket`, ADR-017)
 
 ## Date
 
@@ -22,6 +22,10 @@ ids without checking their type.
 ## Decision
 
 - GridFS returns with the Document family, verified against MongoDB.
+- 4.1.0: `GridFsBucket` uploads from a stream and returns the new id,
+  downloads to a stream, deletes, renames and lists the file documents
+  over the library's bucket; a missing id throws FileNotFoundException
+  (6227), and messages never carry the id or the file name.
 
 ## Consequences
 

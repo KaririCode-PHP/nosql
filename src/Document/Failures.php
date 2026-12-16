@@ -38,8 +38,9 @@ use Throwable;
  * the package's: a duplicate key is 6221, a write concern that failed
  * 6222, a bulk write with refusals 6223 (with what took effect), a time
  * limit 6224, an argument refused before sending 6226, a server that
- * cannot be selected or refuses the credentials 6200, a connection that
- * breaks 6201, any other server error 6220 with its code and name. The
+ * cannot be selected in time or refuses the credentials 6200, a socket
+ * that breaks while an operation runs 6201, any other server error 6220
+ * with its code and name. The
  * original exception is always the previous one, so its error labels
  * stay readable.
  *
@@ -63,14 +64,17 @@ final class Failures
     /** DuplicateKey, and the two codes of older servers for the same refusal. */
     private const array DUPLICATE_KEY = [11000, 11001, 12582];
 
+    /** The driver's code when no server could be selected; a broken socket has another. */
+    private const int SERVER_SELECTION_FAILURE = 13053;
+
     public static function of(string $command, Throwable $error, bool $bulk = false): NoSqlException
     {
         return match (true) {
             $error instanceof NoSqlException => $error,
-            $error instanceof BulkWriteException => self::write($command, $error, $bulk),
+            $error instanceof BulkWriteException => self::write(command: $command, error: $error, bulk: $bulk),
             $error instanceof ExecutionTimeoutException => OperationTimedOutException::forCommand($command, $error),
             $error instanceof CommandException => self::command($command, $error),
-            $error instanceof ServerException => CommandFailedException::forServerError($command, '', $error),
+            $error instanceof ServerException => CommandFailedException::forServerError(command: $command, codeName: '', previous: $error),
             default => self::client($command, $error),
         };
     }
@@ -89,22 +93,22 @@ final class Failures
         $failures = self::failures($result);
 
         if ($bulk && $failures !== []) {
-            return BulkWriteFailedException::forFailures($command, self::partial($result), $failures, $error);
+            return BulkWriteFailedException::forFailures(command: $command, result: self::partial($result), failures: $failures, previous: $error);
         }
 
         $first = self::firstWriteError($result);
 
         if ($first !== null) {
-            return in_array($first->getCode(), self::DUPLICATE_KEY, true)
-                ? DuplicateKeyException::forCommand($command, $first->getMessage(), $error)
-                : CommandFailedException::forServerError($command, '', $error);
+            return in_array(needle: $first->getCode(), haystack: self::DUPLICATE_KEY, strict: true)
+                ? DuplicateKeyException::forCommand(command: $command, reply: $first->getMessage(), previous: $error)
+                : CommandFailedException::forServerError(command: $command, codeName: '', previous: $error);
         }
 
         $concern = $result->getWriteConcernError();
 
         return $concern === null
-            ? CommandFailedException::forServerError($command, '', $error)
-            : WriteConcernException::forCommand($command, $concern->getCode(), $concern->getMessage(), $error);
+            ? CommandFailedException::forServerError(command: $command, codeName: '', previous: $error)
+            : WriteConcernException::forCommand(command: $command, serverCode: $concern->getCode(), reply: $concern->getMessage(), previous: $error);
     }
 
     /**
@@ -138,22 +142,22 @@ final class Failures
         $reply = $error->getResultDocument();
         $name = isset($reply->codeName) && is_string($reply->codeName) ? $reply->codeName : '';
 
-        return CommandFailedException::forServerError($command, $name, $error);
+        return CommandFailedException::forServerError(command: $command, codeName: $name, previous: $error);
     }
 
     /** Failures that happen before or around the server: the connection, an argument, the library. */
     private static function client(string $command, Throwable $error): NoSqlException
     {
         return match (true) {
-            $error instanceof ConnectionTimeoutException,
-            $error instanceof AuthenticationException => ConnectionException::documentUnreachable($command, $error),
+            $error instanceof AuthenticationException,
+            $error instanceof ConnectionTimeoutException && $error->getCode() === self::SERVER_SELECTION_FAILURE => ConnectionException::documentUnreachable($command, $error),
             $error instanceof DriverConnectionException => ConnectionException::documentConnectionLost($command, $error),
             $error instanceof InvalidArgumentException,
             $error instanceof UnexpectedValueException,
             $error instanceof UnsupportedException => ArgumentException::invalidDocument(
-                $command,
-                'the MongoDB library refused an argument before sending it; the previous exception says which.',
-                $error,
+                command: $command,
+                rule: 'the MongoDB library refused an argument before sending it; the previous exception says which.',
+                previous: $error,
             ),
             default => CommandFailedException::forDriverError($command, $error),
         };

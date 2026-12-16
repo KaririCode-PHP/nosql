@@ -75,10 +75,10 @@ final readonly class DocumentConnectionParams
         public ReadPreference $readPreference = ReadPreference::Primary,
         public ?ReadConcern $readConcern = null,
     ) {
-        self::check('database', $database, self::DATABASE, 'must be 1 to 63 characters, none of them a space, a control character or one of /\\."$*<>:|?');
-        self::check('authSource', $authSource, '/\A(?:\$external|[^\x00-\x20\/\\\\."$*<>:|?]{1,63})\z/', 'must be a database name or "$external"');
-        self::checkHosts($hosts, $srv, $directConnection);
-        self::checkNames($replicaSet, $username, $appName);
+        self::check(option: 'database', value: $database, pattern: self::DATABASE, rule: 'must be 1 to 63 characters, none of them a space, a control character or one of /\\."$*<>:|?');
+        self::check(option: 'authSource', value: $authSource, pattern: '/\A(?:\$external|[^\x00-\x20\/\\\\."$*<>:|?]{1,63})\z/', rule: 'must be a database name or "$external"');
+        self::checkHosts(hosts: $hosts, srv: $srv, direct: $directConnection);
+        self::checkNames(replicaSet: $replicaSet, username: $username, appName: $appName);
 
         if ($tlsCaFile !== null && (!$tls || preg_match('/\A[^\x00]{1,4096}\z/', $tlsCaFile) !== 1)) {
             throw ConfigurationException::invalidOption('tlsCaFile', 'must be a file path, and needs tls');
@@ -187,10 +187,10 @@ final readonly class DocumentConnectionParams
             throw ConfigurationException::invalidOption('hosts', 'must be a list of at least one host');
         }
 
-        self::checkTopology(count($hosts), $srv, $direct);
+        self::checkTopology(hosts: count($hosts), srv: $srv, direct: $direct);
         $ports = array_map(self::port(...), $hosts);
 
-        if (in_array(null, $ports, true) || ($srv && $ports !== [0])) {
+        if (in_array(needle: null, haystack: $ports, strict: true) || ($srv && $ports !== [0])) {
             throw ConfigurationException::invalidOption('hosts', 'must hold "host" or "host:port" entries, with a port from 1 to 65535 and none with srv');
         }
     }
@@ -209,7 +209,7 @@ final readonly class DocumentConnectionParams
     /** The port a host names, 0 when it names none, null when the host is malformed. */
     private static function port(mixed $host): ?int
     {
-        if (!is_string($host) || preg_match(self::HOST, $host, $match) !== 1) {
+        if (!is_string($host) || preg_match(pattern: self::HOST, subject: $host, matches: $match) !== 1) {
             return null;
         }
 
@@ -221,15 +221,15 @@ final readonly class DocumentConnectionParams
     private static function checkNames(?string $replicaSet, ?string $username, ?string $appName): void
     {
         if ($replicaSet !== null) {
-            self::check('replicaSet', $replicaSet, '/\A[A-Za-z0-9_.-]{1,64}\z/', 'must be 1 to 64 letters, digits, ".", "_" or "-"');
+            self::check(option: 'replicaSet', value: $replicaSet, pattern: '/\A[A-Za-z0-9_.-]{1,64}\z/', rule: 'must be 1 to 64 letters, digits, ".", "_" or "-"');
         }
 
         if ($username !== null) {
-            self::check('username', $username, '/\A[^\x00-\x1F\x7F]{1,1024}\z/', 'must not be empty or hold control characters');
+            self::check(option: 'username', value: $username, pattern: '/\A[^\x00-\x1F\x7F]{1,1024}\z/', rule: 'must not be empty or hold control characters');
         }
 
         if ($appName !== null) {
-            self::check('appName', $appName, '/\A[\x20-\x7E]{1,128}\z/', 'must be 1 to 128 printable ASCII characters');
+            self::check(option: 'appName', value: $appName, pattern: '/\A[\x20-\x7E]{1,128}\z/', rule: 'must be 1 to 128 printable ASCII characters');
         }
     }
 

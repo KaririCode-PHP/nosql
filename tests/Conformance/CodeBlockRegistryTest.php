@@ -72,6 +72,7 @@ final class CodeBlockRegistryTest extends TestCase
     {
         $ranges = [
             'connections' => [6200, 6219],
+            'the Document family' => [6220, 6259],
             'key-value commands' => [6260, 6299],
             'configuration' => [6370, 6399],
         ];

@@ -98,8 +98,8 @@ final readonly class MongoDocumentClient implements DocumentClient
         }
 
         $ids = $this->operations->run(
-            'insertMany',
-            fn(): array => $handle->insertMany($documents, [...$this->options(), 'ordered' => $ordered])->getInsertedIds(),
+            command: 'insertMany',
+            operation: fn(): array => $handle->insertMany($documents, [...$this->options(), 'ordered' => $ordered])->getInsertedIds(),
             bulk: true,
         );
 
@@ -111,7 +111,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     {
         $handle = $this->collection('updateOne', $collection);
 
-        return $this->updated('updateOne', fn(): LibraryUpdateResult => $handle->updateOne($filter, $update, [...$this->options(), 'upsert' => $upsert]));
+        return $this->updated('updateOne', fn(): LibraryUpdateResult => $handle->updateOne(filter: $filter, update: $update, options: [...$this->options(), 'upsert' => $upsert]));
     }
 
     #[\Override]
@@ -119,7 +119,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     {
         $handle = $this->collection('updateMany', $collection);
 
-        return $this->updated('updateMany', fn(): LibraryUpdateResult => $handle->updateMany($filter, $update, [...$this->options(), 'upsert' => $upsert]));
+        return $this->updated('updateMany', fn(): LibraryUpdateResult => $handle->updateMany(filter: $filter, update: $update, options: [...$this->options(), 'upsert' => $upsert]));
     }
 
     #[\Override]
@@ -127,7 +127,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     {
         $handle = $this->collection('replaceOne', $collection);
 
-        return $this->updated('replaceOne', fn(): LibraryUpdateResult => $handle->replaceOne($filter, $replacement, [...$this->options(), 'upsert' => $upsert]));
+        return $this->updated('replaceOne', fn(): LibraryUpdateResult => $handle->replaceOne(filter: $filter, replacement: $replacement, options: [...$this->options(), 'upsert' => $upsert]));
     }
 
     #[\Override]
@@ -153,8 +153,8 @@ final readonly class MongoDocumentClient implements DocumentClient
         $models = self::models($operations);
 
         $result = $this->operations->run(
-            'bulkWrite',
-            fn(): LibraryBulkWriteResult => $handle->bulkWrite($models, [...$this->options(), 'ordered' => $ordered]),
+            command: 'bulkWrite',
+            operation: fn(): LibraryBulkWriteResult => $handle->bulkWrite($models, [...$this->options(), 'ordered' => $ordered]),
             bulk: true,
         );
 
@@ -213,7 +213,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('distinct', $collection);
         Names::field('distinct', $field);
 
-        return array_values($this->operations->run('distinct', fn(): array => $handle->distinct($field, $filter, $this->options())));
+        return array_values($this->operations->run('distinct', fn(): array => $handle->distinct(fieldName: $field, filter: $filter, options: $this->options())));
     }
 
     #[\Override]
@@ -240,18 +240,18 @@ final readonly class MongoDocumentClient implements DocumentClient
     public function findOneAndUpdate(string $collection, array $filter, array $update, ?FindAndModifyOptions $options = null): ?array
     {
         $handle = $this->collection('findOneAndUpdate', $collection);
-        $settings = [...$this->options(), ...self::modifySettings($options, FindOneAndUpdate::RETURN_DOCUMENT_AFTER, FindOneAndUpdate::RETURN_DOCUMENT_BEFORE)];
+        $settings = [...$this->options(), ...self::modifySettings(options: $options, after: FindOneAndUpdate::RETURN_DOCUMENT_AFTER, before: FindOneAndUpdate::RETURN_DOCUMENT_BEFORE)];
 
-        return $this->modified('findOneAndUpdate', fn(): array|object|null => $handle->findOneAndUpdate($filter, $update, $settings));
+        return $this->modified('findOneAndUpdate', fn(): array|object|null => $handle->findOneAndUpdate(filter: $filter, update: $update, options: $settings));
     }
 
     #[\Override]
     public function findOneAndReplace(string $collection, array $filter, array $replacement, ?FindAndModifyOptions $options = null): ?array
     {
         $handle = $this->collection('findOneAndReplace', $collection);
-        $settings = [...$this->options(), ...self::modifySettings($options, FindOneAndReplace::RETURN_DOCUMENT_AFTER, FindOneAndReplace::RETURN_DOCUMENT_BEFORE)];
+        $settings = [...$this->options(), ...self::modifySettings(options: $options, after: FindOneAndReplace::RETURN_DOCUMENT_AFTER, before: FindOneAndReplace::RETURN_DOCUMENT_BEFORE)];
 
-        return $this->modified('findOneAndReplace', fn(): array|object|null => $handle->findOneAndReplace($filter, $replacement, $settings));
+        return $this->modified('findOneAndReplace', fn(): array|object|null => $handle->findOneAndReplace(filter: $filter, replacement: $replacement, options: $settings));
     }
 
     #[\Override]
@@ -306,7 +306,7 @@ final readonly class MongoDocumentClient implements DocumentClient
 
         return $this->operations->run('listIndexes', function () use ($database, $name): array {
             try {
-                return self::firstBatch('listIndexes', $database->command(['listIndexes' => $name], $this->options())->toArray()[0] ?? null);
+                return self::documentsOf('listIndexes', $database->command(['listIndexes' => $name], $this->options())->toArray());
             } catch (RuntimeException $error) {
                 // NamespaceNotFound: a collection that does not exist has no index.
                 return $error->getCode() === 26 ? [] : throw $error;
@@ -356,9 +356,8 @@ final readonly class MongoDocumentClient implements DocumentClient
         }
 
         $database = $this->connection->database();
-        $reply = $this->operations->run($name, fn(): array => $database->command($command, $this->options())->toArray());
 
-        return self::document($name, $reply[0] ?? null);
+        return self::documentsOf($name, $this->operations->run($name, fn(): array => $database->command($command, $this->options())->toArray()));
     }
 
     #[\Override]
@@ -369,7 +368,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         }
 
         $session = $this->connection->startSession();
-        $client = new self($this->connection, $this->events, $session);
+        $client = new self(connection: $this->connection, events: $this->events, session: $session);
         $results = [];
 
         try {
@@ -382,7 +381,7 @@ final readonly class MongoDocumentClient implements DocumentClient
             $session->endSession();
         }
 
-        return $results === [] ? throw UnexpectedReplyException::forDocument('transaction', 'the result of the work', null) : $results[0];
+        return $results === [] ? throw UnexpectedReplyException::forDocument(command: 'transaction', expected: 'the result of the work', reply: null) : $results[0];
     }
 
     // ── Internals ────────────────────────────────────────────────────────
@@ -471,21 +470,17 @@ final readonly class MongoDocumentClient implements DocumentClient
      */
     private static function document(string $command, mixed $document): array
     {
-        return is_array($document) ? $document : throw UnexpectedReplyException::forDocument($command, 'a document', $document);
+        return is_array($document) ? $document : throw UnexpectedReplyException::forDocument(command: $command, expected: 'a document', reply: $document);
     }
 
     /**
+     * @param array<array-key, mixed> $documents
+     *
      * @return list<array<array-key, mixed>>
      */
-    private static function firstBatch(string $command, mixed $reply): array
+    private static function documentsOf(string $command, array $documents): array
     {
-        $batch = is_array($reply) && is_array($reply['cursor'] ?? null) ? ($reply['cursor']['firstBatch'] ?? null) : null;
-
-        if (!is_array($batch)) {
-            throw UnexpectedReplyException::forDocument($command, 'a cursor', $reply);
-        }
-
-        return array_values(array_map(static fn(mixed $document): array => self::document($command, $document), $batch));
+        return array_values(array_map(static fn(mixed $document): array => self::document($command, $document), $documents));
     }
 
     /**

@@ -127,9 +127,9 @@ final class MongoDbConnection implements DocumentConnection
         }
 
         try {
-            $this->client = new Client($this->params->uri(), $this->params->uriOptions(), ['typeMap' => self::TYPE_MAP]);
+            $this->client = new Client(uri: $this->params->uri(), uriOptions: $this->params->uriOptions(), driverOptions: ['typeMap' => self::TYPE_MAP]);
         } catch (InvalidArgumentException $error) {
-            throw ConfigurationException::invalidOption('hosts', 'were refused by the driver: ' . $error->getMessage());
+            throw ConfigurationException::invalidOption('hosts', 'must form a connection string the driver accepts: ' . $error->getMessage());
         }
 
         return $this->client;

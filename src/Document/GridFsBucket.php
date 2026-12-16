@@ -72,7 +72,7 @@ final readonly class GridFsBucket
         $bucket = $this->bucket();
         $options = $metadata === [] ? [] : ['metadata' => $metadata];
 
-        return $this->operations->run('upload', static fn(): mixed => $bucket->uploadFromStream($filename, $stream, $options));
+        return $this->operations->run('upload', static fn(): mixed => $bucket->uploadFromStream(filename: $filename, source: $stream, options: $options));
     }
 
     /**
@@ -134,7 +134,7 @@ final readonly class GridFsBucket
      */
     private static function file(mixed $file): array
     {
-        return is_array($file) ? $file : throw UnexpectedReplyException::forDocument('find', 'a file document', $file);
+        return is_array($file) ? $file : throw UnexpectedReplyException::forDocument(command: 'find', expected: 'a file document', reply: $file);
     }
 
     private function bucket(): Bucket
@@ -158,7 +158,7 @@ final readonly class GridFsBucket
             try {
                 $operation();
             } catch (LibraryFileNotFoundException $error) {
-                throw FileNotFoundException::inBucket($command, $name, $error);
+                throw FileNotFoundException::inBucket(command: $command, bucket: $name, previous: $error);
             }
         };
     }

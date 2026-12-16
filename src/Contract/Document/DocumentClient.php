@@ -196,10 +196,13 @@ interface DocumentClient
 
     /**
      * Any command of the database, for what the typed operations lack.
+     * The driver reads a command that opens a cursor (find, aggregate,
+     * listIndexes, listCollections) to the end and returns its
+     * documents; any other command returns its reply, alone in the list.
      *
      * @param array<string, mixed> $command
      *
-     * @return array<array-key, mixed> the reply document
+     * @return list<array<array-key, mixed>> the reply, or the documents of the cursor it opened
      */
     public function runCommand(array $command): array;
 

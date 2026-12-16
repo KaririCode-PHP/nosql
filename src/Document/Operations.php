@@ -59,7 +59,7 @@ final readonly class Operations
         try {
             $result = $operation();
         } catch (DriverException|NoSqlException $error) {
-            $failure = Failures::of($command, $error, $bulk);
+            $failure = Failures::of(command: $command, error: $error, bulk: $bulk);
             $this->events?->dispatch(new CommandFailed(command: $command, durationMs: self::since($started), exception: $failure));
 
             throw $failure;

@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Exception;
 
 use KaririCode\Exception\ValidationException;
+use Throwable;
 
 // ── Exception: ArgumentException ─────────────────────────────────────
-// A command was called with an argument it cannot take (6264, 6265).
+// A command was called with an argument it cannot take (6226, 6264, 6265).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
  * Raised before anything is sent: an expiry of less than a second, an
  * empty list of keys, a score that is not a number, a count below one,
- * or a command that would reach past the client's key prefix. The 4.0.0
- * tarball sent some of these anyway (a TTL of 0 stored the value with no
- * expiry); here they fail with the rule that was broken.
+ * or a command that would reach past the client's key prefix; for
+ * MongoDB (6226), a collection name the server refuses, an update with no
+ * operator, a replacement that starts with one, or a value BSON cannot
+ * encode. The 4.0.0 tarball sent some of these anyway (a TTL of 0 stored
+ * the value with no expiry); here they fail with the rule that was
+ * broken.
  *
  * Preconditions: built only through the named constructors.
  *
@@ -40,6 +44,11 @@ final class ArgumentException extends ValidationException implements NoSqlExcept
     public static function invalid(string $command, string $rule): self
     {
         return new self(NoSqlCode::InvalidArgument, "{$command}: {$rule}");
+    }
+
+    public static function invalidDocument(string $command, string $rule, ?Throwable $previous = null): self
+    {
+        return new self(errorCode: NoSqlCode::InvalidDocumentArgument, message: "{$command}: {$rule}", previous: $previous);
     }
 
     public static function refusedUnderPrefix(string $command, string $prefix): self

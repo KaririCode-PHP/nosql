@@ -30,11 +30,12 @@
     },
     "require": {
         "php": "^8.4",
-        "kariricode/contract": "^2.12",
-        "kariricode/exception": "^2.0.3",
+        "kariricode/contract": "^2.14.1",
+        "kariricode/exception": "^2.1.4",
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {
+        "mongodb/mongodb": "^2.5",
         "predis/predis": "^3.0"
     },
     "suggest": {

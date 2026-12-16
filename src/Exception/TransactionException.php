@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Exception;
 
 use KaririCode\Exception\RuntimeException;
+use Throwable;
 
 // ── Exception: TransactionException ──────────────────────────────────
-// A MULTI/EXEC block did not run as a whole (6262, 6263).
+// A transaction did not run whole, or its commit went unconfirmed (6225, 6262–6263).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -15,7 +16,9 @@ use KaririCode\Exception\RuntimeException;
  * Redis does not roll back, or when EXEC ran none of them because a
  * watched key changed. The two cases need different recovery: after a
  * failure the other commands took effect; after an abort nothing did,
- * and the caller may read again and retry.
+ * and the caller may read again and retry. For MongoDB, raised when the
+ * commit of a transaction stays unconfirmed after the driver's retries
+ * (6225): the caller must check before running it again.
  *
  * Preconditions: built only through the named constructors.
  *
@@ -49,5 +52,14 @@ final class TransactionException extends RuntimeException implements NoSqlExcept
     public static function aborted(): self
     {
         return new self(NoSqlCode::TransactionAborted, 'The transaction did not run: a watched key changed before EXEC.');
+    }
+
+    public static function commitUnknown(Throwable $previous): self
+    {
+        return new self(
+            errorCode: NoSqlCode::TransactionCommitUnknown,
+            message: 'The transaction ran, but MongoDB did not confirm its commit after the retries; it may or may not have been applied.',
+            previous: $previous,
+        );
     }
 }

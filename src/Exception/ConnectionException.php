@@ -13,8 +13,9 @@ use Throwable;
 
 /**
  * Raised when a connection cannot be opened (refused, timed out, the
- * credentials or the database index rejected), when it breaks while a
- * command runs, or when no Sentinel names the master. The driver's own
+ * credentials or the database index rejected, no MongoDB server selected
+ * in time), when it breaks while a command runs, or when no Sentinel
+ * names the master. The driver's own
  * exception is the previous one; the message names the endpoint and the
  * driver, never a credential.
  *
@@ -52,6 +53,33 @@ final class ConnectionException extends RuntimeException implements NoSqlExcepti
         return new self(
             errorCode: NoSqlCode::ConnectionLost,
             message: "The connection through {$driver} broke while {$command} ran; the store may or may not have run it.",
+            previous: $previous,
+        );
+    }
+
+    public static function documentConnectionFailed(string $endpoint, ?Throwable $previous = null): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionFailed,
+            message: 'Could not connect to MongoDB at ' . self::quote($endpoint) . ' through mongodb/mongodb.',
+            previous: $previous,
+        );
+    }
+
+    public static function documentUnreachable(string $command, Throwable $previous): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionFailed,
+            message: "{$command} could not reach MongoDB: no server was selected in time, or the credentials or TLS were refused.",
+            previous: $previous,
+        );
+    }
+
+    public static function documentConnectionLost(string $command, Throwable $previous): self
+    {
+        return new self(
+            errorCode: NoSqlCode::ConnectionLost,
+            message: "The connection to MongoDB broke while {$command} ran; the server may or may not have run it.",
             previous: $previous,
         );
     }

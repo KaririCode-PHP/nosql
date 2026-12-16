@@ -7,6 +7,9 @@ namespace KaririCode\NoSql\Tests\Unit\ValueObject;
 use Closure;
 use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -27,12 +30,37 @@ final class SearchConnectionParamsTest extends TestCase
     }
 
     #[Test]
-    public function hostsKeepTheirPathAndLoseTheTrailingSlash(): void
+    public function hostsKeepTheirPathAndLoseTheTrailingSlashAndADefaultPort(): void
     {
-        $params = new SearchConnectionParams(hosts: ['https://search1.internal:9200/', 'https://proxy.internal/es/', 'http://[::1]:9201', 'http://localhost']);
+        $params = new SearchConnectionParams(hosts: ['https://search1.internal:9200/', 'https://proxy.internal/es/', 'http://[::1]:9201', 'http://localhost', 'https://s.internal:443', 'http://s.internal:80/']);
 
-        self::assertSame(['https://search1.internal:9200', 'https://proxy.internal/es', 'http://[::1]:9201', 'http://localhost'], $params->hosts);
-        self::assertSame('https://search1.internal:9200,https://proxy.internal/es,http://[::1]:9201,http://localhost', $params->endpoint());
+        self::assertSame(['https://search1.internal:9200', 'https://proxy.internal/es', 'http://[::1]:9201', 'http://localhost', 'https://s.internal', 'http://s.internal'], $params->hosts);
+        self::assertSame('https://search1.internal:9200,https://proxy.internal/es,http://[::1]:9201,http://localhost,https://s.internal,http://s.internal', $params->endpoint());
+    }
+
+    #[Test]
+    public function eachHostIsAServiceClientEndpoint(): void
+    {
+        $params = new SearchConnectionParams(hosts: ['https://proxy.internal/es/', 'http://[::1]:9201', 'http://localhost', 'https://10.0.0.1']);
+
+        self::assertSame(
+            [['proxy.internal', 443, true, '/es'], ['::1', 9201, false, ''], ['localhost', 80, false, ''], ['10.0.0.1', 443, true, '']],
+            array_map(static fn(ServiceEndpoint $endpoint): array => [$endpoint->host, $endpoint->port, $endpoint->tls, $endpoint->basePath], $params->endpoints),
+        );
+        self::assertSame(array_fill(0, 4, Protocol::Http), array_map(static fn(ServiceEndpoint $endpoint): Protocol => $endpoint->protocol, $params->endpoints));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aHostThatIsNotAHostNameOrAnAddressFailsWithTheCause(): void
+    {
+        try {
+            new SearchConnectionParams(hosts: ['http://search_1.internal:9200']);
+            self::fail('The host was accepted.');
+        } catch (ConfigurationException $error) {
+            self::assertSame('[NS_6370] The option "hosts" must name each host by a host name or an IP address.', $error->getMessage());
+            self::assertInstanceOf(ServiceClientException::class, $error->getPrevious());
+        }
     }
 
     #[Test]

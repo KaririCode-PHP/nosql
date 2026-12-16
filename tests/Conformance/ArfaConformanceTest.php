@@ -113,8 +113,8 @@ final class ArfaConformanceTest extends TestCase
      * Where each namespace from outside the package may be imported (§31):
      * kariricode/exception in the exceptions, Predis only in the driver
      * that adapts to it, the MongoDB library in the Document family,
-     * PSR-18 and PSR-17 only in the search connection, PSR-14 only where
-     * events are dispatched. phpredis lives in the
+     * kariricode/service-client only in the search connection and its
+     * parameters, PSR-14 only where events are dispatched. phpredis lives in the
      * global namespace and is reached only by PhpRedisConnection (checked
      * separately).
      */
@@ -123,7 +123,7 @@ final class ArfaConformanceTest extends TestCase
         'MongoDB' => ['Contract/Document/', 'Document/', 'Driver/Document/'],
         'Predis' => ['Driver/KeyValue/PredisConnection.php'],
         'Psr\\EventDispatcher' => ['KeyValue/RedisKeyValueClient.php', 'Document/GridFsBucket.php', 'Document/MongoDocumentClient.php', 'Document/Operations.php', 'Search/Operations.php', 'Search/RestSearchClient.php'],
-        'Psr\\Http' => ['Driver/Search/HttpSearchConnection.php'],
+        'KaririCode\\ServiceClient' => ['Driver/Search/HttpSearchConnection.php', 'ValueObject/SearchConnectionParams.php'],
     ];
 
     // ── Files ────────────────────────────────────────────────────────────
@@ -474,13 +474,13 @@ final class ArfaConformanceTest extends TestCase
         // interface the package consumes; the drivers are suggestions,
         // reached only by the connections that adapt to them (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^2.1.4', 'psr/event-dispatcher' => '^1.0', 'psr/http-client' => '^1.0', 'psr/http-factory' => '^1.1', 'psr/http-message' => '^1.1 || ^2.0'],
+            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^2.1.4', 'kariricode/service-client' => '^4.2', 'psr/event-dispatcher' => '^1.0'],
             self::at($composer, 'require'),
         );
-        self::assertSame(['ext-mongodb', 'ext-redis', 'guzzlehttp/guzzle', 'mongodb/mongodb', 'predis/predis', 'symfony/http-client'], array_keys((array) self::at($composer, 'suggest')));
+        self::assertSame(['ext-mongodb', 'ext-redis', 'mongodb/mongodb', 'predis/predis'], array_keys((array) self::at($composer, 'suggest')));
         // The drivers the suites run against, never a QA tool: the toolchain
         // comes from devkit.php (ADR-011).
-        self::assertSame(['guzzlehttp/guzzle' => '^8.8', 'mongodb/mongodb' => '^2.5', 'predis/predis' => '^3.0', 'symfony/http-client' => '^8.2'], self::at($composer, 'require-dev'));
+        self::assertSame(['mongodb/mongodb' => '^2.5', 'predis/predis' => '^3.0'], self::at($composer, 'require-dev'));
 
         foreach (['require', 'require-dev', 'suggest'] as $section) {
             self::assertNull(self::at($composer, $section, 'kariricode/framework'), $section);
@@ -694,7 +694,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(19, $adrs);
+        self::assertCount(21, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Tests\Integration\Search;
 
-use GuzzleHttp\Psr7\HttpFactory;
 use KaririCode\NoSql\Driver\Search\HttpSearchConnection;
 use KaririCode\NoSql\Search\RestSearchClient;
+use KaririCode\ServiceClient\Contract\Transport;
+use KaririCode\ServiceClient\Transport\HttpTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
-use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Component\HttpClient\Psr18Client;
 
 /**
  * The Search suite against OpenSearch, named by NOSQL_OPENSEARCH_URL
- * (`http://127.0.0.1:9201`), through Symfony HttpClient's PSR-18 client,
- * so the connection is shown to need nothing beyond PSR-18 and PSR-17.
+ * (`http://127.0.0.1:9201`), through an HttpTransport with a size limit
+ * of its own, as an application with larger pages would configure it.
  */
 #[CoversClass(RestSearchClient::class)]
 #[CoversClass(HttpSearchConnection::class)]
@@ -27,10 +26,8 @@ final class OpenSearchTest extends SearchTestCase
     }
 
     #[\Override]
-    protected static function http(): array
+    protected static function transport(): Transport
     {
-        $factory = new HttpFactory();
-
-        return [new Psr18Client(HttpClient::create(['timeout' => 30]), $factory, $factory), $factory, $factory];
+        return new HttpTransport(defaultTimeoutSeconds: 10.0, maxResponseBytes: 64 * 1024 * 1024);
     }
 }

@@ -28,9 +28,7 @@ use KaririCode\NoSql\ValueObject\WriteOptions;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestFactoryInterface;
-use Psr\Http\Message\StreamFactoryInterface;
+use KaririCode\ServiceClient\Contract\Transport;
 
 /**
  * The Search family against a real server, the same tests for each one:
@@ -56,8 +54,8 @@ abstract class SearchTestCase extends TestCase
     /** The environment variable that holds the server's URL. */
     abstract protected static function urlVariable(): string;
 
-    /** @return array{ClientInterface, RequestFactoryInterface, StreamFactoryInterface} */
-    abstract protected static function http(): array;
+    /** The service-client transport the suite sends through. */
+    abstract protected static function transport(): Transport;
 
     #[\Override]
     protected function setUp(): void
@@ -462,9 +460,8 @@ abstract class SearchTestCase extends TestCase
     #[Group('fail-closed')]
     public function aHostThatDoesNotAnswerFailsOrPassesTheReadOn(): void
     {
-        [$http, $requests, $streams] = static::http();
-        $down = new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9']), $http, $requests, $streams);
-        $failover = new RestSearchClient(new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9', static::url()]), $http, $requests, $streams));
+        $down = new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9']), static::transport());
+        $failover = self::failover();
 
         self::assertFalse($down->ping());
 
@@ -478,11 +475,10 @@ abstract class SearchTestCase extends TestCase
         self::assertIsArray($failover->request('GET', '/'));
         $index = $this->index();
         $this->search->index($index, ['n' => 1], '1', new WriteOptions(refresh: Refresh::WaitFor));
-        $failover = new RestSearchClient(new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9', static::url()]), $http, $requests, $streams));
-        self::assertSame(1, $failover->search($index)->total);
+        self::assertSame(1, self::failover()->search($index)->total);
 
         try {
-            (new RestSearchClient(new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9', static::url()]), $http, $requests, $streams)))->index($index, ['n' => 2], '2');
+            self::failover()->index($index, ['n' => 2], '2');
             self::fail('A write passed to another host.');
         } catch (ConnectionException $error) {
             self::assertSame('[NS_6201] The connection to the search cluster broke while index ran; the server may or may not have run it.', $error->getMessage());
@@ -516,9 +512,13 @@ abstract class SearchTestCase extends TestCase
 
     private static function connectTo(string $url): HttpSearchConnection
     {
-        [$http, $requests, $streams] = static::http();
+        return new HttpSearchConnection(new SearchConnectionParams(hosts: [$url]), static::transport());
+    }
 
-        return new HttpSearchConnection(new SearchConnectionParams(hosts: [$url]), $http, $requests, $streams);
+    /** A client whose first host does not answer and whose second is the server. */
+    private static function failover(): RestSearchClient
+    {
+        return new RestSearchClient(new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:9', static::url()]), static::transport()));
     }
 
     private function fresh(): string

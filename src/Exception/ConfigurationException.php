@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Exception;
 
 use KaririCode\Exception\ConfigurationException as ConfigurationBase;
+use Throwable;
 
 // ── Exception: ConfigurationException ────────────────────────────────
 // The setup is wrong: an option, a missing driver, a connection's kind.
@@ -34,9 +35,9 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  */
 final class ConfigurationException extends ConfigurationBase implements NoSqlException
 {
-    public static function invalidOption(string $option, string $rule): self
+    public static function invalidOption(string $option, string $rule, ?Throwable $previous = null): self
     {
-        return new self(NoSqlCode::InvalidOption, 'The option ' . self::quote($option) . " {$rule}.");
+        return new self(errorCode: NoSqlCode::InvalidOption, message: 'The option ' . self::quote($option) . " {$rule}.", previous: $previous);
     }
 
     public static function driverUnavailable(string $driver, string $requirement): self

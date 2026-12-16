@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 
 // ── ValueObject: SearchConnectionParams ──────────────────────────────
 // The hosts of a search cluster and the credentials to send them.
@@ -14,14 +17,16 @@ use KaririCode\NoSql\Exception\ConfigurationException;
  * The settings of one Elasticsearch or OpenSearch connection: the base
  * URL of each host (`https://search1.internal:9200`, a path prefix
  * allowed), and either a user with a password (HTTP Basic) or an API key
- * (`Authorization: ApiKey`). Credentials never go in a URL, so a message
- * that names the hosts names no secret, and they travel only over HTTPS,
- * except to the loopback. Timeouts and TLS settings belong to the PSR-18
- * client the connection is given.
+ * (`Authorization: ApiKey`). Each host is also an endpoint of
+ * kariricode/service-client (`$endpoints`), which its HTTP transport
+ * sends to; the time limit and the size limit of an answer are the
+ * transport's. Credentials never go in a URL, so a message that names
+ * the hosts names no secret, and they travel only over HTTPS, except to
+ * the loopback.
  *
  * Preconditions: at least one host, each `http` or `https` with a host
- * name and nothing after the path; a user and an API key are not set
- * together.
+ * name or an IP address and nothing after the path; a user and an API
+ * key are not set together.
  *
  * Thread-safety: immutable.
  *
@@ -35,14 +40,18 @@ use KaririCode\NoSql\Exception\ConfigurationException;
  *         password: $secret,
  *     );
  *
- * References: ADR-020; ADR-021; RFC 7617; Elasticsearch, "API keys".
+ * References: ADR-020; ADR-021; RFC 7617; Elasticsearch, "API keys";
+ * kariricode/service-client, ServiceEndpoint.
  *
  * @api
  */
 final readonly class SearchConnectionParams
 {
-    /** @var list<string> */
+    /** @var list<string> the base URLs, without a trailing slash or a default port */
     public array $hosts;
+
+    /** @var list<ServiceEndpoint> the hosts, in the same order, as service-client endpoints */
+    public array $endpoints;
 
     /**
      * @param list<string> $hosts
@@ -61,10 +70,11 @@ final readonly class SearchConnectionParams
             throw ConfigurationException::invalidOption('hosts', 'must be a list of at least one base URL');
         }
 
-        $this->hosts = array_map(self::host(...), $hosts);
+        $this->endpoints = array_map(self::endpointOf(...), $hosts);
+        $this->hosts = array_map(static fn(ServiceEndpoint $endpoint): string => $endpoint->baseUri(), $this->endpoints);
         self::checkCredentials(username: $username, password: $password, apiKey: $apiKey);
 
-        if (($username !== null || $apiKey !== '') && array_filter($this->hosts, self::exposed(...)) !== []) {
+        if (($username !== null || $apiKey !== '') && array_filter($this->endpoints, self::exposed(...)) !== []) {
             throw ConfigurationException::invalidOption('hosts', 'must use https to send credentials, unless the host is the loopback');
         }
     }
@@ -96,33 +106,55 @@ final readonly class SearchConnectionParams
         ];
     }
 
-    /** The base URL, checked, without a trailing slash. */
-    private static function host(mixed $url): string
+    /** A base URL, checked, as the endpoint the HTTP transport sends to. */
+    private static function endpointOf(mixed $url): ServiceEndpoint
     {
-        if (!is_string($url) || preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) !== 1 || !self::base(parse_url($url))) {
-            throw ConfigurationException::invalidOption('hosts', 'must hold http or https URLs with a host, an optional port and path, and no credentials, query or fragment');
+        if (!is_string($url) || preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) !== 1) {
+            throw self::badHost();
         }
 
-        return rtrim($url, '/');
+        $parts = parse_url($url);
+
+        if (!self::base($parts)) {
+            throw self::badHost();
+        }
+
+        $tls = $parts['scheme'] === 'https';
+
+        try {
+            return new ServiceEndpoint(
+                host: trim($parts['host'], '[]'),
+                port: $parts['port'] ?? ($tls ? 443 : 80),
+                protocol: Protocol::Http,
+                tls: $tls,
+                basePath: rtrim($parts['path'] ?? '', '/'),
+            );
+        } catch (ServiceClientException $error) {
+            throw ConfigurationException::invalidOption(option: 'hosts', rule: 'must name each host by a host name or an IP address', previous: $error);
+        }
+    }
+
+    private static function badHost(): ConfigurationException
+    {
+        return ConfigurationException::invalidOption('hosts', 'must hold http or https URLs with a host, an optional port and path, and no credentials, query or fragment');
     }
 
     /**
      * A scheme of http or https, a host, a port in range, and nothing that does not belong in a base URL.
      *
      * @param array{scheme?: string, host?: string, port?: int, user?: string, pass?: string, path?: string, query?: string, fragment?: string}|false $parts
+     *
+     * @phpstan-assert-if-true array{scheme: string, host: string, port?: int, path?: string} $parts
+     *
+     * @psalm-assert-if-true array{scheme: string, host: string, port?: int, path?: string} $parts
      */
     private static function base(array|false $parts): bool
     {
-        if ($parts === false) {
-            return false;
-        }
-
-        $port = $parts['port'] ?? null;
-
-        return in_array(needle: $parts['scheme'] ?? '', haystack: ['http', 'https'], strict: true)
+        return is_array($parts)
+            && in_array(needle: $parts['scheme'] ?? '', haystack: ['http', 'https'], strict: true)
             && ($parts['host'] ?? '') !== ''
             && array_diff(array_keys($parts), ['scheme', 'host', 'port', 'path']) === []
-            && ($port === null || ($port >= 1 && $port <= 65535));
+            && (!isset($parts['port']) || ($parts['port'] >= 1 && $parts['port'] <= 65535));
     }
 
     private static function checkCredentials(?string $username, string $password, string $apiKey): void
@@ -145,11 +177,8 @@ final readonly class SearchConnectionParams
     }
 
     /** Plain HTTP to a machine other than this one. */
-    private static function exposed(string $host): bool
+    private static function exposed(ServiceEndpoint $endpoint): bool
     {
-        $parts = parse_url($host);
-        $name = is_array($parts) ? strtolower($parts['host'] ?? '') : '';
-
-        return str_starts_with($host, 'http://') && !in_array(needle: $name, haystack: ['127.0.0.1', '[::1]', 'localhost'], strict: true);
+        return !$endpoint->tls && !in_array(needle: strtolower($endpoint->host), haystack: ['127.0.0.1', '::1', 'localhost'], strict: true);
     }
 }

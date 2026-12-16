@@ -1,8 +1,8 @@
-# SPEC-001: kariricode/nosql 4.1.0
+# SPEC-001: kariricode/nosql 4.2.0
 
-- **Status:** Stable for the Key-Value and Document families; the Search family is planned (§12)
-- **Version:** 4.1.0
-- **Date:** 2026-12-16 (4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
+- **Status:** Stable for the Key-Value, Document and Search families
+- **Version:** 4.2.0
+- **Date:** 2026-12-16 (4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
 - **Standards:** KaririCode Specification 4.6.0; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2 target
 - **Error codes:** NS 6200–6399 (kariricode/exception CODE-BLOCKS.md)
 
@@ -14,21 +14,23 @@ stores that are not SQL. Its design has three families with their own
 contracts (ADR-001): Key-Value (Redis, Valkey and other stores that speak
 the Redis protocol), Document (MongoDB) and Search (Elasticsearch,
 OpenSearch). 4.0.0 shipped the shared core and the Key-Value family;
-4.1.0 adds the Document family (ADR-017); the Search family is released
-when it can be verified against its server.
+4.1.0 added the Document family (ADR-017); 4.2.0 adds the Search family
+(ADR-020), so all three are released.
 
-The package depends on kariricode/contract, kariricode/exception and
-PSR-14 (`psr/event-dispatcher`). The drivers are optional: ext-redis
-(phpredis 6.1 or later) for PhpRedisConnection, predis/predis 3 for
-PredisConnection, ext-mongodb 2.5 and mongodb/mongodb 2.5 or later for
-MongoDbConnection.
+The package depends on kariricode/contract, kariricode/exception, PSR-14
+(`psr/event-dispatcher`) and the PSR-18 and PSR-17 interfaces
+(`psr/http-client`, `psr/http-factory`, `psr/http-message`). The drivers
+are optional: ext-redis (phpredis 6.1 or later) for PhpRedisConnection,
+predis/predis 3 for PredisConnection, ext-mongodb 2.5 and
+mongodb/mongodb 2.5 or later for MongoDbConnection, and any PSR-18 HTTP
+client (Guzzle, Symfony HttpClient) for HttpSearchConnection.
 
 ## 2. Components
 
 | Component | Role |
 |---|---|
 | `Contract\NoSqlConnection` | Lifecycle every store connection shares: `connect()`, `disconnect()`, `isConnected()`, `ping()` (never throws) |
-| `Contract\KeyValue\RedisConnection` | Sends one command of the Redis protocol, returns the reply normalised (§4) |
+| `Contract\KeyValue\RedisConnection` | Sends one command of the Redis protocol, returns the reply normalised (§6) |
 | `Contract\KeyValue\*Commands` | The command groups: keys, strings, hashes, lists, sets, sorted sets, streams, scripts, server |
 | `Contract\KeyValue\KeyValueClient` | All groups, plus `publish()`, `watch()`, `unwatch()`, `transaction()`, `execute()` |
 | `KeyValue\RedisKeyValueClient` | The only client implementation: builds, prefixes, sends, decodes, reports events |
@@ -42,6 +44,11 @@ MongoDbConnection.
 | `Document\GridFsBucket` | Files in chunks: upload, download, delete, rename, find |
 | `Document\Failures`, `Operations`, `Names`, `Settings` | Internal: the failure mapping, the event runner, the name rules, the option arrays |
 | `Driver\Document\MongoDbConnection` | DocumentConnection over ext-mongodb and `MongoDB\Client` |
+| `Contract\Search\SearchConnection` | Sends one HTTP request to the cluster and returns the answer (§5.2) |
+| `Contract\Search\SearchClient` | Documents, bulk, searches, scans, counts, indexes, mappings, aliases, templates, `request()` (§5) |
+| `Search\RestSearchClient` | The only SearchClient: checks names, builds the REST request, reads the answer by type, maps failures, reports events |
+| `Search\Failures`, `Operations`, `Names`, `Json`, `Reply`, `Tally` | Internal: the failure mapping, the event runner, the name rules, JSON in and out, typed reads of an answer, bulk counts |
+| `Driver\Search\HttpSearchConnection` | SearchConnection over any PSR-18 client and PSR-17 factories |
 | `Connection\ConnectionRegistry` | The application's named connections, typed access, health check, shutdown |
 | `ValueObject\KeyValueConnectionParams`, `SentinelConfig` | Address, database, credentials, timeouts, persistence, Sentinel discovery |
 | `ValueObject\Limit`, `StreamTrim`, `Consumer`, `StreamReadOptions`, `PendingRange` | Options Redis takes together |
@@ -49,10 +56,15 @@ MongoDbConnection.
 | `ValueObject\DocumentConnectionParams`, `WriteConcern` | Hosts, database, credentials, TLS, timeouts, concerns (§4.2) |
 | `ValueObject\FindOptions`, `AggregateOptions`, `FindAndModifyOptions`, `IndexOptions`, `BulkOperation` | Options MongoDB takes together; one operation of a bulk write |
 | `ValueObject\UpdateResult`, `BulkWriteResult` | What a write matched, changed, inserted, deleted and upserted |
+| `ValueObject\SearchConnectionParams` | Hosts and credentials of a search cluster (§5.2) |
+| `ValueObject\SearchRequest`, `SearchResponse` | One HTTP request before it has a host, and its answer |
+| `ValueObject\WriteOptions`, `SearchBulkAction`, `AliasAction` | Refresh and conditions of a write; one action of a bulk request or of an alias change |
+| `ValueObject\StoredDocument`, `SearchResult`, `SearchHit`, `SearchBulkResult` | A document with its version; the hits, totals and aggregations of a search; what a bulk request did |
 | `Enum\ListPosition`, `Enum\Aggregate` | Redis keywords as enums (E-003) |
 | `Enum\ReadPreference`, `Enum\ReadConcern`, `Enum\ReturnDocument` | MongoDB settings as enums |
+| `Enum\Refresh`, `Enum\WriteResult` | The `refresh` values of a write; the result a write reports |
 | `Event\CommandExecuted`, `Event\CommandFailed` | PSR-14 events, one per command sent |
-| `Exception\*` | Coded exceptions (§5) |
+| `Exception\*` | Coded exceptions (§7) |
 
 ## 3. Key-Value Family
 
@@ -224,7 +236,119 @@ The original exception is always the previous one, so its error labels
 stay readable. A reply of an unexpected shape is UnexpectedReplyException
 6228.
 
-## 5. Connections and the Registry
+## 5. Search Family
+
+### 5.1 Operations
+
+| Group | Operations | REST API |
+|---|---|---|
+| Documents | index (under an id, or a new one), create (a new id only), get, exists, mget, update (a partial document; `docAsUpsert`), delete | `_doc`, `_create`, `_mget`, `_update` |
+| Bulk | bulk: index, create, update (with upsert) and delete actions in one request | `_bulk` (NDJSON) |
+| Searches | search, scan (every hit, a page at a time), count, deleteByQuery | `_search`, `_search/scroll`, `_count`, `_delete_by_query` |
+| Indexes | createIndex (settings, mappings), deleteIndex, indexExists, refresh, putMapping, mapping | index, `_mapping`, `_refresh` |
+| Aliases and templates | updateAliases (several actions applied together), resolveAlias, putIndexTemplate, deleteIndexTemplate | `_aliases`, `_alias`, `_index_template` |
+| Others | request (any API; the decoded answer back) | — |
+
+The query DSL is the array the API takes (ADR-004). Writes take
+WriteOptions: `refresh` (`false`, `wait_for`, `true`), a sequence number
+and a primary term together for a conditional write (not on create),
+`docAsUpsert` (update only).
+
+### 5.2 Connection
+
+`HttpSearchConnection` sends each request through the PSR-18 client it
+is given, with the host of the parameters in use and the Authorization
+header (ADR-021). GET, HEAD and the POSTs the client marks safe (a
+search, a count, mget, a scan's first page) pass to the next host when
+one does not answer, and the connection stays on the host that
+answered; no host answering is 6200. Any other request goes to one host:
+when it does not answer, 6201, since the server may or may not have run
+it. `connect()` reads the root document (6200 when no host answers or
+the answer is not 200, as with refused credentials); `ping()` sends HEAD
+`/` and never throws; `disconnect()` forgets the connected state, since
+the sockets are the HTTP client's.
+
+| Parameter | Default | Rule |
+|---|---|---|
+| `hosts` | `['http://127.0.0.1:9200']` | a list of base URLs: `http` or `https`, a host, an optional port (1 to 65535) and path; no credentials, query or fragment; the trailing slash dropped |
+| `username`, `password` | none, `''` | Basic; a username of 1 to 1024 bytes without a colon or control character; a password needs a username |
+| `apiKey` | `''` | the encoded key the cluster returned, sent as `ApiKey`; not with a username |
+| — | — | credentials only with `https` on every host other than the loopback (127.0.0.1, [::1], localhost) |
+
+The password and the key are `#[\SensitiveParameter]` and masked in
+dumps. Timeouts, TLS verification, proxies and pooling are the HTTP
+client's settings.
+
+### 5.3 Types
+
+| Operation | Returns |
+|---|---|
+| index | the id, the one given or the one the server made |
+| get, mget | StoredDocument (index, id, source, version, sequence number, primary term), or null for a missing document; mget by id in the order asked |
+| exists, indexExists | bool |
+| update | WriteResult: `Updated`, `Noop`, `Created` (by the upsert) or `NotFound` |
+| delete | true when a document was deleted, false when none had the id |
+| bulk | SearchBulkResult: created, updated, deleted, not found, unchanged and failed counts, the ids by position, the time taken |
+| search | SearchResult: total and whether it is exact (false for a lower bound, and for a search that tracks no total), the highest score, the hits, the aggregations as the server returned them, the time taken |
+| scan | a generator of SearchHit (index, id, score, null when sorted, source, sort values, highlight) |
+| count, deleteByQuery | the documents counted or deleted |
+| mapping | the mappings of the index |
+| resolveAlias | the indexes behind the alias, sorted; empty when the alias does not exist |
+| request | the decoded answer; empty for an answer without a body |
+
+Sources come back as PHP arrays at every depth. A field named by a
+decimal integer becomes an integer key, so sources are typed
+`array<array-key, mixed>`.
+
+### 5.4 Searches and Scans
+
+Searches send `allow_partial_search_results=false`: a shard that fails
+fails the search (6300) instead of dropping its hits. An answer with
+`timed_out: true`, after the `timeout` of the body, throws 6303.
+`scan()` opens a scroll kept alive for one minute, sorted by `_doc`
+unless the body sorts, with pages of `pageSize` hits (1 to 10 000; the
+body takes no `size` or `from`), reads each page as the loop asks, and
+clears the scroll when the loop ends, early or not. A clear that fails
+is reported by its event only: the hits are read, and the server drops
+the scroll when its minute ends. `deleteByQuery()` refuses an empty
+query, aborts on a version conflict, and throws 6300 when the answer
+lists failures.
+
+### 5.5 Arguments checked before sending
+
+| Rule | Where |
+|---|---|
+| One index, alias or template name: lowercase, 1 to 255 bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no wildcard, comma, space or any of `\ / ? " < > \| # :` | every API that acts on one: documents, bulk actions, deleteByQuery, createIndex, deleteIndex, indexExists, putMapping, mapping, aliases, templates |
+| One name or a list of names, each by the rule above with `*` allowed | search, scan, count, refresh |
+| An id of 1 to 512 bytes of UTF-8, not `.` or `..`; percent-encoded in the path | documents, mget, bulk actions |
+| Documents, changes, bodies, mappings and templates: JSON objects (arrays with string keys); values `json_encode()` can encode | every API with a body |
+| A sequence number of 0 or more and a primary term of 1 or more, together; none on create; `docAsUpsert` on update only | WriteOptions |
+| At least one id, action or alias action, each of its type | mget, bulk, updateAliases |
+| A page size of 1 to 10 000, and no `size` or `from` in the body | scan |
+| A query clause that is not empty | deleteByQuery |
+| GET, HEAD, POST, PUT or DELETE; a path that starts with `/` and holds no `..` segment, `?`, `#`, space or control character; only a POST marked safe | request, SearchRequest |
+
+### 5.6 Failures
+
+| Answer | Package exception |
+|---|---|
+| 401 | ConnectionException 6200: the cluster refused the credentials |
+| 404 with `index_not_found_exception` | IndexNotFoundException 6305 |
+| 409 (a version conflict, an id that exists on create) | VersionConflictException 6301 |
+| 429 | RejectedException 6304, with the Retry-After seconds when the answer has them; nothing ran |
+| 408, 504, or a body with `timed_out: true` | OperationTimedOutException 6303 |
+| Any other error status | CommandFailedException 6300: `$serverCode` holds the HTTP status, `$errorType` the error's type, `$reply` its reason |
+| Actions of a bulk request that failed | SearchBulkFailedException 6302: `$result` counts what took effect, `$failures` the error types by position |
+| An answer that is not a JSON object of the expected shape | UnexpectedReplyException 6307 |
+| No host answers | ConnectionException 6200 for a read, 6201 for a write |
+
+Outcomes the APIs define are results, not failures: a missing document
+(`get()` null, `exists()` false, `delete()` false, `update()`
+NotFound), a missing alias (`resolveAlias()` empty), an index that does
+not exist for `indexExists()`. Any other API given a missing index
+throws 6305, never an empty result.
+
+## 6. Connections and the Registry
 
 `RedisConnection::execute()` returns `true` for a status, `null` for nil,
 an `int`, a `string`, or a list of these, and throws CommandFailedException
@@ -244,11 +368,11 @@ of time.
 
 ConnectionRegistry holds named connections (names of letters, digits,
 `.`, `_`, `-`, not only digits), returns them typed (`keyValue()`,
-`document()`),
-checks their health (`healthCheck()`: name → PING answered) and closes
-them (`disconnectAll()`). It is immutable.
+`document()`, `search()`), checks their health (`healthCheck()`: name →
+the store answered a ping) and closes them (`disconnectAll()`). It is
+immutable.
 
-## 6. Error Codes: NS 6200–6399
+## 7. Error Codes: NS 6200–6399
 
 | Code | Case | Exception (family) |
 |---|---|---|
@@ -271,7 +395,15 @@ them (`disconnectAll()`). It is immutable.
 | 6263 | TransactionAborted | TransactionException (Runtime) |
 | 6264 | InvalidArgument | ArgumentException (Validation) |
 | 6265 | RefusedUnderPrefix | ArgumentException (Validation) |
-| 6300–6349 | kept for the Search family | — |
+| 6300 | SearchRequestFailed | CommandFailedException (Runtime) |
+| 6301 | VersionConflict | VersionConflictException (Conflict) |
+| 6302 | SearchBulkFailed | SearchBulkFailedException (Runtime) |
+| 6303 | SearchTimedOut | OperationTimedOutException (DeadlineExceeded) |
+| 6304 | SearchRejected | RejectedException (ResourceExhausted) |
+| 6305 | IndexNotFound | IndexNotFoundException (NotFound) |
+| 6306 | InvalidSearchArgument | ArgumentException (Validation) |
+| 6307 | UnexpectedSearchReply | UnexpectedReplyException (Protocol) |
+| 6308–6349 | kept for the Search family | — |
 | 6350–6369 | not used (the tarball's serializers, ADR-014) | — |
 | 6370 | InvalidOption | ConfigurationException (Configuration) |
 | 6371 | DriverUnavailable | ConfigurationException (Configuration) |
@@ -285,10 +417,13 @@ first word when it is an upper-case code (`WRONGTYPE`); the server's
 text can repeat keys and arguments (the first arguments of a command it
 does not know, the key of a NOGROUP reply), so it stays in
 `CommandFailedException::$reply`, as is the driver's message for a
-Document failure; `CommandFailedException::$serverCode` holds MongoDB's
-error code.
+Document failure and the error's reason for a Search failure;
+`CommandFailedException::$serverCode` holds MongoDB's error code, or the
+HTTP status of a Search answer, and `$errorType` the type of a Search
+error (`parsing_exception`). Messages of the Search family never quote a
+path, which can hold ids.
 
-## 7. Events
+## 8. Events
 
 With a PSR-14 dispatcher, RedisKeyValueClient dispatches CommandExecuted
 (command, milliseconds) after each answered command and CommandFailed
@@ -298,27 +433,34 @@ MongoDocumentClient and GridFsBucket report one event per operation,
 named after it (`insertOne`, `find`, `upload`, the command name of
 `runCommand()`); `find()` and `aggregate()` report when the cursor
 opens, and a failure while iterating is thrown without an event. A
-transaction reports its operations, not the commit.
+transaction reports its operations, not the commit. RestSearchClient
+reports one event per operation, named after it (`index`, `search`,
+`bulk`); a scan reports `scan` for its first page, `scroll` for each
+page after it and `clearScroll` at its end. No event carries a body, an
+id or a query.
 
-## 8. ARFA 1.3
+## 9. ARFA 1.3
 
 Level 1 (structural). Concrete classes are final; values, the clients,
 the bucket and the registry are `final readonly`; the only mutable state
-is each driver's open client, MongoDbConnection's included (checked by
-the conformance suite). No duck typing,
+is each driver's open client, MongoDbConnection's included, and
+HttpSearchConnection's host in use and connected flag (checked by the
+conformance suite). No duck typing,
 no `object` parameters, no getters without logic, named arguments at
 call sites of three or more (Spec V4.3.3 §30), at most four parameters
-per method (§13).
+per method (Specification 4.6.0 §13; promoted constructor parameters of
+values excepted).
 
-### 8.1 Enums (E-003)
+### 9.1 Enums (E-003)
 
 Backed: `NoSqlCode` (read by kariricode/exception's ErrorCode),
 `ListPosition` and `Aggregate` (their values are the Redis keywords sent
 as they are), `ReadPreference` and `ReadConcern` (their values are
-MongoDB's option values). Pure: `ReturnDocument`, mapped to the
-library's constants.
+MongoDB's option values), `Refresh` (the values of the `refresh`
+parameter) and `WriteResult` (the `result` values a write reports).
+Pure: `ReturnDocument`, mapped to the library's constants.
 
-## 9. Ecosystem
+## 10. Ecosystem
 
 | Package | Relation |
 |---|---|
@@ -327,11 +469,13 @@ library's constants.
 | psr/event-dispatcher ^1.0 | events |
 | ext-redis, predis/predis ^3.0 | suggested Key-Value drivers |
 | ext-mongodb ^2.5, mongodb/mongodb ^2.5 | suggested Document driver and library |
+| psr/http-client ^1.0, psr/http-factory ^1.1, psr/http-message ^1.1 or ^2.0 | the interfaces HttpSearchConnection takes |
+| guzzlehttp/guzzle, symfony/http-client | suggested PSR-18 clients for the Search family |
 | kariricode/queue, kariricode/cache, kariricode/tenancy | may use the Key-Value family (streams, strings, prefixes) |
 
-## 10. Security
+## 11. Security
 
-### 10.1 Injection
+### 11.1 Injection
 
 Commands go as separate, length-prefixed bulk strings; no value is
 parsed by the server as a command, so values need no escaping (OWASP
@@ -348,7 +492,17 @@ V1.2.4). `$where`, `$function` and `$accumulator` run JavaScript on the
 server and take code, never input; servers that need none of them run
 with server-side JavaScript off.
 
-### 10.2 Isolation
+Search bodies are JSON written by `json_encode()`, never query text
+joined from strings; names and ids are checked and percent-encoded in
+paths, so a value cannot change the API a request reaches (§5.5).
+Inside the DSL, three things take more than values: `script` (Painless,
+in queries, updates and aggregations) is code, built from constants
+with values passed as `params`; `query_string` parses its text as
+Lucene query syntax, so input goes in `match`, `multi_match` or
+`simple_query_string`, not there; `request()` takes its method and path
+from the application, never from input (CWE-943, V1.2.4).
+
+### 11.2 Isolation
 
 The prefix scopes every key and channel, on both drivers (V8.4.1);
 DBSIZE and FLUSHDB are refused under a prefix. A Lua script can still
@@ -359,15 +513,24 @@ A Document connection uses one database; collection names are checked
 `$out` can name other databases or collections: what the connection may
 reach is set by the user's roles on the server.
 
-### 10.3 Credentials
+A Search connection reaches what its credentials allow. An API that acts
+on one index, alias or template takes one exact name, so
+`deleteIndex('logs-*')` is refused before it is sent: OpenSearch would
+delete every index that matches, Elasticsearch refuses it by default.
+Reads take patterns, and `request()` sends whatever path the
+application gives it.
+
+### 11.3 Credentials
 
 Passwords are `#[\SensitiveParameter]`, masked in `__debugInfo()` and
 never in messages; the endpoint (host and port, or the MongoDB
 connection string, which holds no credential) is. The server's error
 text, which can repeat keys and arguments, is kept out of messages
-(§6).
+(§7). Search credentials travel in the Authorization header only, never
+in a URL (V14.2.1), and only over https unless every host is the
+loopback (§5.2).
 
-### 10.4 Fail closed
+### 11.4 Fail closed
 
 | Case | Behaviour |
 |---|---|
@@ -387,10 +550,19 @@ text, which can repeat keys and arguments, is kept out of messages
 | Commit result unknown after the retries | TransactionException 6225 |
 | Missing GridFS file | FileNotFoundException 6227 |
 | Document of another shape | UnexpectedReplyException 6228, never cast |
+| Search error answer | the coded exception of §5.6, never false, 0 or an empty result |
+| A shard that fails during a search | the search fails (`allow_partial_search_results=false`) |
+| A search past its `timeout` | OperationTimedOutException 6303, never part of the hits |
+| A write to a document that changed since it was read | VersionConflictException 6301 |
+| Actions of a bulk request that failed | SearchBulkFailedException 6302 with what took effect |
+| A cluster at capacity (429) | RejectedException 6304, with Retry-After |
+| A write whose answer was lost | ConnectionException 6201, never sent again |
+| A pattern where one index is meant | ArgumentException 6306 before sending |
+| Credentials over plain HTTP to another machine | ConfigurationException 6370 when the parameters are built |
 
 The suites' `fail-closed` group holds these cases.
 
-### 10.5 OWASP ASVS 5.0, level 2
+### 11.5 OWASP ASVS 5.0, level 2
 
 | Control | Requirement |
 |---|---|
@@ -401,20 +573,25 @@ The suites' `fail-closed` group holds these cases.
 | Errors thrown, never turned into values | V16.5.3 |
 | BSON documents, never query text; operator injection documented | V1.2.4 |
 | TLS to MongoDB, certificate checks always on | V12.3.1 |
-| TLS to the Redis store | V12.3.1: not offered (§12) |
+| TLS to the Redis store | V12.3.1: not offered (§13) |
+| Search bodies by `json_encode()`; names and ids checked and encoded | V1.2.4 |
+| Search credentials in the Authorization header, never in a URL | V14.2.1 |
+| Search credentials over https unless the host is the loopback | V12.3.1 |
 
-## 11. Quality Gates
+## 12. Quality Gates
 
 KaririCode Specification 4.6.0 §29.1 through kcode 1.8.0 (ADR-011); the
 record is `docs/quality/QD-V460-COMPLIANCE.md`. The Document suites run
 against MongoDB 9.0.9 as a one-node replica set with test commands on,
-and the mutation gate runs one mutant at a time (ADR-017).
+and the mutation gate runs one mutant at a time (ADR-017). The Search
+suite runs against Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node
+each, through two PSR-18 clients (ADR-020).
 
-## 12. Known Limitations
+## 13. Known Limitations
 
 | # | Limitation | Until |
 |---|---|---|
-| L-1 | The Search family (Elasticsearch, OpenSearch) is not released | it is verified against its server |
+| L-1 | The Search family has no point-in-time searches, node sniffing, retries with backoff or vendor helpers; scans use scroll (ADR-020, ADR-021) | each gets its own decision |
 | L-2 | No Redis Cluster mode | per-command key routing is added |
 | L-3 | No TLS (`rediss://`) | a later release adds TLS parameters |
 | L-4 | No SUBSCRIBE/PSUBSCRIBE; PUBLISH only | a subscriber with its own connection is added |
@@ -424,10 +601,11 @@ and the mutation gate runs one mutant at a time (ADR-017).
 | L-8 | Verified end to end on Redis 7.0.15 only: Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | a run against Redis 7.4 or later and Valkey |
 | L-9 | No change streams, client-side field level encryption or Queryable Encryption, and no client-side operation timeout (`timeoutMS`) | each gets its own decision |
 | L-10 | The Document family is verified on MongoDB 9.0.9 as a one-node replica set: sharded clusters, older servers and Atlas are not tested | runs against them |
+| L-11 | The Search family is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off: clusters of several nodes, older servers, TLS and the servers' security features are not exercised (the Authorization header is checked by the unit suites) | runs against them |
 
-## 13. Errata
+## 14. Errata
 
-### 13.1 4.0.0 against the 4.0.0 tarball (2026-12-06)
+### 14.1 4.0.0 against the 4.0.0 tarball (2026-12-06)
 
 | # | Tarball | 4.0.0 |
 |---|---|---|
@@ -449,7 +627,7 @@ and the mutation gate runs one mutant at a time (ADR-017).
 | N-16 | Messages interpolated driver text and document ids | The error kind in the message; the server's text only in `CommandFailedException::$reply` (Spec V4.3.3 E-047) |
 | N-17 | `PhpRedisDriver::isConnected()` sent a PING on every call | The socket state is read |
 
-### 13.2 4.1.0 against the tarball's Document family (2026-12-16)
+### 14.2 4.1.0 against the tarball's Document family (2026-12-16)
 
 | # | Tarball | 4.1.0 |
 |---|---|---|
@@ -459,12 +637,24 @@ and the mutation gate runs one mutant at a time (ADR-017).
 | D-04 | A client, a collection class and a cursor, never run against a server | One client over the official library, verified against MongoDB 9.0.9 (ADR-017) |
 | D-05 | An aggregation builder of its own | The library's builder (ADR-007) |
 
-## 14. References
+### 14.3 4.2.0 against the tarball's Search family (2026-12-16)
+
+| # | Tarball | 4.2.0 |
+|---|---|---|
+| S-01 | Wrappers around elasticsearch-php and opensearch-php, never run against a server | One client over the REST APIs both servers share, verified against Elasticsearch 9.6.0 and OpenSearch 3.10.1 (ADR-020) |
+| S-02 | A bulk accumulator that counted two lines for every delete action, so its thresholds flushed at the wrong sizes | `bulk()` counts the items of the answer by result and reports failures by position |
+| S-03 | A fluent query builder of its own | The DSL as the arrays the APIs take (ADR-004) |
+
+## 15. References
 
 - Redis protocol specification (RESP2); Redis command reference; Redis
   documentation: "Transactions", "Redis Streams", "High availability with
   Redis Sentinel", "Sentinel clients guidelines".
 - phpredis 6 documentation; Predis 3 documentation.
+- Elasticsearch REST API reference: "Document APIs", "Bulk API", "Search
+  API", "Scroll API", "Count API", "Delete by query API", "Index APIs",
+  "Aliases", "Index templates", "Optimistic concurrency control";
+  OpenSearch API reference; PSR-7, PSR-17, PSR-18; RFC 9110; RFC 7617.
 - MongoDB Driver specifications: "CRUD", "Connection String", "URI
   Options", "Server Selection", "Retryable Writes", "Retryable Reads",
   "Transactions", "Convenient API for Transactions", "GridFS"; MongoDB

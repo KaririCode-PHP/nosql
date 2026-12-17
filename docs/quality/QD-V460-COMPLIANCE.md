@@ -1,19 +1,12 @@
 # QD-V460-COMPLIANCE: kariricode/nosql
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of `main` at `b060bb14d9dda21afe6cc2b99876bd214a5eec7d`
-(2026-12-16), [run 49918294268](https://github.com/KaririCode-PHP/nosql/actions/runs/49918294268), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of `main` at `c35be452b422871b31d6f24dbc9d5997da271af6`
+(2026-12-17), [run 50011991609](https://github.com/KaririCode-PHP/nosql/actions/runs/50011991609), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
-`ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`), the
-tools locked in `devkit.lock`, ext-mongodb 2.5.10 and MongoDB 9.0.9 (the
-official archive, SHA-256
-`4014a778b3d8a9cbfa10d442309e81fc595abd924ddeb65e55a7e7b0db4ede59`) as a
-one-node replica set with test commands on, Elasticsearch 9.6.0 (SHA-512
-`7a8f2dc3e808ec3846da9cec21a5ddcba8cbac570d5180e35efe1dc990eef2399be25edebb21362524ad40b0cf8fdc7a956dffe95c99901dd15f4df1a54e255e`)
-and the minimal distribution of OpenSearch 3.10.1 (SHA-512
-`c9d0864196d1f88f13c9aa57629ee01da3c5f5204d6fde6ba6028ca5b1846fa3bbe9c8c671836bec6d73e0d1080454cb72383e3f8106156e5da5bf7578175105`),
-one node each on 127.0.0.1. The component version is 4.2.0, released from
-this revision with this record.
+`ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
+tools locked in `devkit.lock`. The component version is 5.0.0, released
+from this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -23,15 +16,15 @@ this revision with this record.
 
 | Check | Command | Budget | Measured | Result |
 |---|---|---|---|---|
-| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 135 files to fix | pass |
+| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 137 files to fix | pass |
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 632 methods within the §13 budgets of the Specification 4.6.0; 0 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 94 file(s) in 211 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 94 file(s) in 265 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Tests | `composer test` | every suite passes; failOn* set | 860 tests, 10644 assertions; the Document suite against MongoDB 9.0.9, the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 | pass |
 | Lowest dependencies | `composer update --prefer-lowest`, `composer test` on PHP 8.5.13 | every suite passes | 860 tests, 10644 assertions on mongodb/mongodb 2.5.0, kariricode/contract 2.14.1, kariricode/exception 2.1.4, kariricode/service-client 4.2.0, psr/log 1.1.4 | pass |
-| Mutation | `composer mutation` (one mutant at a time) | MSI and covered MSI ≥ 80% | 2456 mutants: 2445 killed, 3 errors, 1 syntax error and 1 time-out (detected), 1 skipped, 5 escaped (equivalent, below); covered-code MSI 99%, mutation code coverage 100%; 8 min 6 s | pass |
-| Security | `composer security` | no advisory; secret scan clean | no advisory in either lock, secret-scan: 0 finding(s), self-test ok | pass |
+| Mutation | `composer mutation` (one mutant at a time) | MSI and covered MSI ≥ 80% | covered-code MSI 99%, mutation code coverage 100%, 5 escaped | pass |
+| Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 17 examples: 0 passed, 0 failed, 17 illustrative not run. | pass |
 | SBOM | `composer sbom` | CycloneDX 1.5 written | 119 component(s) (4 runtime, 6 development, 114 toolchain), 227 dependency edge(s), 0 unresolved requirement(s) | pass |
@@ -96,7 +89,7 @@ run.
 
 ## Reproduction
 
-CI repeats every row above on each push to `main` ([run 49918294268](https://github.com/KaririCode-PHP/nosql/actions/runs/49918294268));
+CI repeats every row above on each push to `main` ([run 50011991609](https://github.com/KaririCode-PHP/nosql/actions/runs/50011991609));
 CONTRIBUTING.md shows how to start the replica set and the search servers by
 hand.
 

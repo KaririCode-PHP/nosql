@@ -38,7 +38,7 @@
         "php": "^8.4",
         "kariricode/contract": "^2.14.1",
         "kariricode/exception": "^2.1.4",
-        "kariricode/service-client": "^4.2",
+        "kariricode/service-client": "^5.0",
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {
@@ -112,7 +112,7 @@
             "error-code-range": "NS 6200–6399"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "5.x-dev"
         }
     }
 }

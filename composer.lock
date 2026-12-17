@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b632c101ee434b338af854264515d6d4",
+    "content-hash": "0e5b47024032beff3ac4cf31ff78a4da",
     "packages": [
         {
             "name": "kariricode/contract",
-            "version": "v2.16.0",
+            "version": "v2.16.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/contract.git",
-                "reference": "b6bd6005790a77a810baa8f2f5fef16e311803ea"
+                "reference": "021b13589816d1875a963b749d2b0559704b9015"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/contract/zipball/b6bd6005790a77a810baa8f2f5fef16e311803ea",
-                "reference": "b6bd6005790a77a810baa8f2f5fef16e311803ea",
+                "url": "https://api.github.com/repos/KaririCode-PHP/contract/zipball/021b13589816d1875a963b749d2b0559704b9015",
+                "reference": "021b13589816d1875a963b749d2b0559704b9015",
                 "shasum": ""
             },
             "require": {
@@ -71,20 +71,20 @@
                 "issues": "https://github.com/KaririCode-PHP/contract/issues",
                 "source": "https://github.com/KaririCode-PHP/contract"
             },
-            "time": "2026-12-13T11:47:47+00:00"
+            "time": "2026-12-17T03:12:35+00:00"
         },
         {
             "name": "kariricode/exception",
-            "version": "v2.1.4",
+            "version": "v2.1.12",
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/exception.git",
-                "reference": "d410d386f1fc36863b1ec3f0cc7110366a5f62c6"
+                "reference": "99e3a63e71a0bad1095d5d28bc4114fb3c2cce34"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/exception/zipball/d410d386f1fc36863b1ec3f0cc7110366a5f62c6",
-                "reference": "d410d386f1fc36863b1ec3f0cc7110366a5f62c6",
+                "url": "https://api.github.com/repos/KaririCode-PHP/exception/zipball/99e3a63e71a0bad1095d5d28bc4114fb3c2cce34",
+                "reference": "99e3a63e71a0bad1095d5d28bc4114fb3c2cce34",
                 "shasum": ""
             },
             "require": {
@@ -141,20 +141,20 @@
                 "issues": "https://github.com/KaririCode-PHP/exception/issues",
                 "source": "https://github.com/KaririCode-PHP/exception"
             },
-            "time": "2026-12-16T18:25:23+00:00"
+            "time": "2026-12-17T03:12:40+00:00"
         },
         {
             "name": "kariricode/service-client",
-            "version": "v4.2.0",
+            "version": "v5.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/service-client.git",
-                "reference": "83109f8b921cab3606934be961a99a1d419bff52"
+                "reference": "d6c6a0d1e9a3fa559ef51b534ddc01c3b16b36d1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/service-client/zipball/83109f8b921cab3606934be961a99a1d419bff52",
-                "reference": "83109f8b921cab3606934be961a99a1d419bff52",
+                "url": "https://api.github.com/repos/KaririCode-PHP/service-client/zipball/d6c6a0d1e9a3fa559ef51b534ddc01c3b16b36d1",
+                "reference": "d6c6a0d1e9a3fa559ef51b534ddc01c3b16b36d1",
                 "shasum": ""
             },
             "require": {
@@ -182,7 +182,7 @@
                     "error-code-range": "SC 6400–6499"
                 },
                 "branch-alias": {
-                    "dev-main": "4.x-dev"
+                    "dev-main": "5.x-dev"
                 }
             },
             "autoload": {
@@ -220,7 +220,7 @@
                 "security": "https://github.com/KaririCode-PHP/service-client/blob/main/SECURITY.md",
                 "source": "https://github.com/KaririCode-PHP/service-client"
             },
-            "time": "2026-12-13T01:18:49+00:00"
+            "time": "2026-12-17T03:40:33+00:00"
         },
         {
             "name": "psr/event-dispatcher",

@@ -30,6 +30,8 @@ names and their code, and only their namespaces change.
 - The tests mirror the new folders.
 - Requires kariricode/service-client ^5.0, which moved its folders the
   same way.
+- The lock moves to kariricode/contract 2.16.1, kariricode/exception
+  2.1.12 and kariricode/service-client 5.0.0.
 
 ### Added
 

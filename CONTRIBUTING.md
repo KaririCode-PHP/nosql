@@ -124,8 +124,8 @@ in the QD-V460 record. The `fail-closed` group
    a line in `CommandMappingTest` and a line in the end-to-end check.
 6. Replies are decoded by the Redis command reference and never cast:
    anything else throws `UnexpectedReplyException`. Document replies go
-   through `Document\Replies`, and every driver exception through
-   `Document\Failures`, the one place that maps them to codes
+   through `Core\Document\Replies`, and every driver exception through
+   `Core\Document\Failures`, the one place that maps them to codes
    (ADR-017).
 7. Every exception carries a code from block NS 6200–6399, implements
    `Exception\NoSqlException` and belongs to one kariricode/contract

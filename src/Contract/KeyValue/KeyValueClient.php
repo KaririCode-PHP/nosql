@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Contract\KeyValue;
 
-use KaririCode\NoSql\KeyValue\Command;
+use KaririCode\NoSql\Core\KeyValue\Command;
 
 // ── Contract: KeyValueClient ─────────────────────────────────────────
 // The whole key-value API: every command group, transactions, pub/sub.

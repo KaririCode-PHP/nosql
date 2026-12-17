@@ -116,7 +116,7 @@ ADR-021).
 - PHP ^8.4
 - [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.14.1
 - [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.1.4
-- [kariricode/service-client](https://github.com/KaririCode-PHP/service-client) ^4.2
+- [kariricode/service-client](https://github.com/KaririCode-PHP/service-client) ^5.0
 - [psr/event-dispatcher](https://packagist.org/packages/psr/event-dispatcher)
   ^1.0
 
@@ -142,8 +142,8 @@ version 1, but then fails with a fatal error when it opens a connection
 
 ```php
 // illustrative — needs a Redis server
-use KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection;
-use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
+use KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection;
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 
 $connection = new PhpRedisConnection(new KeyValueConnectionParams(host: 'redis.internal', password: $secret));
@@ -172,8 +172,8 @@ included; flags are `bool`.
 ```php
 // illustrative — needs a Redis server
 use KaririCode\NoSql\Enum\Aggregate;
-use KaririCode\NoSql\ValueObject\Limit;
 use KaririCode\NoSql\Enum\ListPosition;
+use KaririCode\NoSql\ValueObject\Limit;
 
 $acquired = $redis->setNx('lock:report', $owner, ttl: 30);   // the usual way to take a lock
 $values = $redis->mget('a', 'b');                            // ['1', null]
@@ -201,7 +201,7 @@ different prefixes can share one connection:
 
 ```php
 // illustrative — needs a Redis server
-use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 
 $acme = new RedisKeyValueClient($connection, prefix: 'tenant:acme:');
 $globex = new RedisKeyValueClient($connection, prefix: 'tenant:globex:');
@@ -244,8 +244,8 @@ foreach ($redis->xPending('orders', 'billing', new PendingRange(count: 100)) as 
 
 ```php
 // illustrative — needs a Redis server
-use KaririCode\NoSql\KeyValue\Command;
-use KaririCode\NoSql\KeyValue\Key;
+use KaririCode\NoSql\Core\KeyValue\Command;
+use KaririCode\NoSql\Core\KeyValue\Key;
 
 $redis->watch('stock');
 $left = (int) $redis->get('stock');
@@ -271,11 +271,11 @@ code: build them from constants, never from input.
 
 ```php
 // illustrative — needs a Redis server
-use KaririCode\NoSql\Connection\ConnectionRegistry;
+use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
+use KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection;
+use KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection;
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
-use KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection;
-use KaririCode\NoSql\Driver\KeyValue\PredisConnection;
-use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 
 $params = new KeyValueConnectionParams(
@@ -306,8 +306,8 @@ master's address when it opens.
 
 ```php
 // illustrative — needs a MongoDB replica set
-use KaririCode\NoSql\Document\MongoDocumentClient;
-use KaririCode\NoSql\Driver\Document\MongoDbConnection;
+use KaririCode\NoSql\Core\Document\MongoDocumentClient;
+use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
 use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
 use KaririCode\NoSql\ValueObject\FindOptions;
 
@@ -404,7 +404,7 @@ a sharded cluster (ADR-019).
 
 ```php
 // illustrative — needs a MongoDB replica set
-use KaririCode\NoSql\Document\GridFsBucket;
+use KaririCode\NoSql\Core\Document\GridFsBucket;
 
 $invoices = new GridFsBucket($connection, 'invoices');
 $id = $invoices->upload('2026-12.pdf', fopen($path, 'rb'), ['customer' => 42]);
@@ -417,7 +417,7 @@ $invoices->delete($id);                          // FileNotFoundException 6227 w
 
 ```php
 // illustrative — needs a MongoDB replica set
-use KaririCode\NoSql\Connection\ConnectionRegistry;
+use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
 use KaririCode\NoSql\Enum\ReadPreference;
 use KaririCode\NoSql\ValueObject\WriteConcern;
 
@@ -453,8 +453,8 @@ failed TLS handshake fails while the application boots (6200).
 
 ```php
 // illustrative — needs Elasticsearch or OpenSearch
-use KaririCode\NoSql\Driver\Search\HttpSearchConnection;
-use KaririCode\NoSql\Search\RestSearchClient;
+use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+use KaririCode\NoSql\Core\Search\RestSearchClient;
 use KaririCode\NoSql\ValueObject\SearchConnectionParams;
 
 $connection = new HttpSearchConnection(new SearchConnectionParams(
@@ -563,8 +563,8 @@ names and patterns.
 
 ```php
 // illustrative — needs Elasticsearch or OpenSearch
-use KaririCode\NoSql\Connection\ConnectionRegistry;
-use KaririCode\ServiceClient\Transport\HttpTransport;
+use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
+use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 
 $connections = new ConnectionRegistry([
     'search' => new HttpSearchConnection(
@@ -595,8 +595,8 @@ while the application boots (6200). A write that gets no answer throws
 
 ```php
 // illustrative — needs a Redis server
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\Event\CommandExecuted;
-use KaririCode\NoSql\KeyValue\RedisKeyValueClient;
 
 $redis = new RedisKeyValueClient($connection, prefix: 'shop:', events: $dispatcher);
 
@@ -674,7 +674,7 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 ## Compatibility
 
-The 83 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 83 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -710,7 +710,7 @@ in [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
 ## Documentation
 
-- [SPEC-001: kariricode/nosql 4.2.0](docs/spec/SPEC-001-nosql.md)
+- [SPEC-001: kariricode/nosql 5.0.0](docs/spec/SPEC-001-nosql.md)
 - [Architecture decision records](docs/adr) (21)
 - [QD-V460-COMPLIANCE: kariricode/nosql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)

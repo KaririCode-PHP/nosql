@@ -32,23 +32,23 @@ mongodb/mongodb 2.5 or later for MongoDbConnection.
 | `Contract\KeyValue\RedisConnection` | Sends one command of the Redis protocol, returns the reply normalised (§6) |
 | `Contract\KeyValue\*Commands` | The command groups: keys, strings, hashes, lists, sets, sorted sets, streams, scripts, server |
 | `Contract\KeyValue\KeyValueClient` | All groups, plus `publish()`, `watch()`, `unwatch()`, `transaction()`, `execute()` |
-| `KeyValue\RedisKeyValueClient` | The only client implementation: builds, prefixes, sends, decodes, reports events |
-| `KeyValue\Command`, `KeyValue\Key` | A command in protocol order; Key marks the arguments the prefix applies to |
-| `KeyValue\Replies` | One decoder per reply type of the Redis command reference |
-| `Driver\KeyValue\PhpRedisConnection` | RedisConnection over phpredis `rawcommand()` |
-| `Driver\KeyValue\PredisConnection` | RedisConnection over Predis `RawCommand` |
+| `Core\KeyValue\RedisKeyValueClient` | The only client implementation: builds, prefixes, sends, decodes, reports events |
+| `Core\KeyValue\Command`, `Core\KeyValue\Key` | A command in protocol order; Key marks the arguments the prefix applies to |
+| `Core\KeyValue\Replies` | One decoder per reply type of the Redis command reference |
+| `Core\Driver\KeyValue\PhpRedisConnection` | RedisConnection over phpredis `rawcommand()` |
+| `Core\Driver\KeyValue\PredisConnection` | RedisConnection over Predis `RawCommand` |
 | `Contract\Document\DocumentConnection` | A MongoDB deployment: the database every operation uses, sessions |
 | `Contract\Document\DocumentClient` | The CRUD operations, indexes, collections, `runCommand()`, `transaction()` (§4) |
-| `Document\MongoDocumentClient` | The only DocumentClient: checks names, calls mongodb/mongodb, maps failures, reports events |
-| `Document\GridFsBucket` | Files in chunks: upload, download, delete, rename, find |
-| `Document\Failures`, `Operations`, `Names`, `Settings` | Internal: the failure mapping, the event runner, the name rules, the option arrays |
-| `Driver\Document\MongoDbConnection` | DocumentConnection over ext-mongodb and `MongoDB\Client` |
+| `Core\Document\MongoDocumentClient` | The only DocumentClient: checks names, calls mongodb/mongodb, maps failures, reports events |
+| `Core\Document\GridFsBucket` | Files in chunks: upload, download, delete, rename, find |
+| `Core\Document\Failures`, `Operations`, `Names`, `Settings` | Internal: the failure mapping, the event runner, the name rules, the option arrays |
+| `Core\Driver\Document\MongoDbConnection` | DocumentConnection over ext-mongodb and `MongoDB\Client` |
 | `Contract\Search\SearchConnection` | Sends one HTTP request to the cluster and returns the answer (§5.2) |
 | `Contract\Search\SearchClient` | Documents, bulk, searches, scans, counts, indexes, mappings, aliases, templates, `request()` (§5) |
-| `Search\RestSearchClient` | The only SearchClient: checks names, builds the REST request, reads the answer by type, maps failures, reports events |
-| `Search\Failures`, `Operations`, `Names`, `Json`, `Reply`, `Tally` | Internal: the failure mapping, the event runner, the name rules, JSON in and out, typed reads of an answer, bulk counts |
-| `Driver\Search\HttpSearchConnection` | SearchConnection over a Transport of kariricode/service-client, its HttpTransport by default |
-| `Connection\ConnectionRegistry` | The application's named connections, typed access, health check, shutdown |
+| `Core\Search\RestSearchClient` | The only SearchClient: checks names, builds the REST request, reads the answer by type, maps failures, reports events |
+| `Core\Search\Failures`, `Operations`, `Names`, `Json`, `Reply`, `Tally` | Internal: the failure mapping, the event runner, the name rules, JSON in and out, typed reads of an answer, bulk counts |
+| `Core\Driver\Search\HttpSearchConnection` | SearchConnection over a Transport of kariricode/service-client, its HttpTransport by default |
+| `Core\Connection\ConnectionRegistry` | The application's named connections, typed access, health check, shutdown |
 | `ValueObject\KeyValueConnectionParams`, `SentinelConfig` | Address, database, credentials, timeouts, persistence, Sentinel discovery |
 | `ValueObject\Limit`, `StreamTrim`, `Consumer`, `StreamReadOptions`, `PendingRange` | Options Redis takes together |
 | `ValueObject\PendingEntry`, `StreamInfo` | Decoded XPENDING lines and XINFO STREAM |
@@ -475,7 +475,7 @@ Pure: `ReturnDocument`, mapped to the library's constants.
 | psr/event-dispatcher ^1.0 | events |
 | ext-redis, predis/predis ^3.0 | suggested Key-Value drivers |
 | ext-mongodb ^2.5, mongodb/mongodb ^2.5 | suggested Document driver and library |
-| kariricode/service-client ^4.2 | the HTTP transport of HttpSearchConnection (`Transport`, `HttpTransport`, `ServiceEndpoint`) |
+| kariricode/service-client ^5.0 | the HTTP transport of HttpSearchConnection (`Transport`, `HttpTransport`, `ServiceEndpoint`) |
 | kariricode/queue, kariricode/cache, kariricode/tenancy | may use the Key-Value family (streams, strings, prefixes) |
 
 ## 11. Security

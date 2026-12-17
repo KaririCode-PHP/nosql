@@ -14,9 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 4.2.x | Supported; QD-V460 (`docs/quality/QD-V460-COMPLIANCE.md`) |
-| 4.1.x | Supported; the Key-Value and Document families |
-| 4.0.x | Supported; the Key-Value family only |
+| 5.x | Supported |
+| < 5.0 | Not supported |
 | The 4.0.0 tarball | Not supported; it turned error replies into values, left streams unprefixed on Predis, stored values with a TTL of 0 for ever and swallowed connection failures (see CHANGELOG, Fixed) |
 
 ## Threat Model

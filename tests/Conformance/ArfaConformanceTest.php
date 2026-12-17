@@ -61,11 +61,11 @@ final class ArfaConformanceTest extends TestCase
      * The clients, the bucket, the registry and every value are immutable.
      */
     private const array MUTABLE_STATE = [
-        'KaririCode\NoSql\Driver\Document\MongoDbConnection::$client',
-        'KaririCode\NoSql\Driver\KeyValue\PhpRedisConnection::$redis',
-        'KaririCode\NoSql\Driver\KeyValue\PredisConnection::$client',
-        'KaririCode\NoSql\Driver\Search\HttpSearchConnection::$connected',
-        'KaririCode\NoSql\Driver\Search\HttpSearchConnection::$current',
+        'KaririCode\NoSql\Core\Driver\Document\MongoDbConnection::$client',
+        'KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection::$redis',
+        'KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection::$client',
+        'KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection::$connected',
+        'KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection::$current',
     ];
 
     /** ARFA 1.3 E-003: each backed enum and the external contract that needs its values. */
@@ -98,7 +98,7 @@ final class ArfaConformanceTest extends TestCase
     /** Values: commands and keys, connection settings, options, decoded replies, results and events. */
     private const array VALUE_TYPES = [
         'Event/CommandExecuted.php', 'Event/CommandFailed.php',
-        'KeyValue/Command.php', 'KeyValue/Key.php',
+        'Core/KeyValue/Command.php', 'Core/KeyValue/Key.php',
         'ValueObject/AggregateOptions.php', 'ValueObject/BulkOperation.php', 'ValueObject/BulkWriteResult.php', 'ValueObject/Consumer.php',
         'ValueObject/DocumentConnectionParams.php', 'ValueObject/FindAndModifyOptions.php', 'ValueObject/FindOptions.php',
         'ValueObject/IndexOptions.php', 'ValueObject/KeyValueConnectionParams.php', 'ValueObject/Limit.php', 'ValueObject/PendingEntry.php',
@@ -120,10 +120,10 @@ final class ArfaConformanceTest extends TestCase
      */
     private const array IMPORTS = [
         'KaririCode\\Exception' => ['Exception/'],
-        'MongoDB' => ['Contract/Document/', 'Document/', 'Driver/Document/'],
-        'Predis' => ['Driver/KeyValue/PredisConnection.php'],
-        'Psr\\EventDispatcher' => ['KeyValue/RedisKeyValueClient.php', 'Document/GridFsBucket.php', 'Document/MongoDocumentClient.php', 'Document/Operations.php', 'Search/Operations.php', 'Search/RestSearchClient.php'],
-        'KaririCode\\ServiceClient' => ['Driver/Search/HttpSearchConnection.php', 'ValueObject/SearchConnectionParams.php'],
+        'MongoDB' => ['Contract/Document/', 'Core/Document/', 'Core/Driver/Document/'],
+        'Predis' => ['Core/Driver/KeyValue/PredisConnection.php'],
+        'Psr\\EventDispatcher' => ['Core/KeyValue/RedisKeyValueClient.php', 'Core/Document/GridFsBucket.php', 'Core/Document/MongoDocumentClient.php', 'Core/Document/Operations.php', 'Core/Search/Operations.php', 'Core/Search/RestSearchClient.php'],
+        'KaririCode\\ServiceClient' => ['Core/Driver/Search/HttpSearchConnection.php', 'ValueObject/SearchConnectionParams.php'],
     ];
 
     // ── Files ────────────────────────────────────────────────────────────
@@ -474,7 +474,7 @@ final class ArfaConformanceTest extends TestCase
         // interface the package consumes; the drivers are suggestions,
         // reached only by the connections that adapt to them (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^2.1.4', 'kariricode/service-client' => '^4.2', 'psr/event-dispatcher' => '^1.0'],
+            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^2.1.4', 'kariricode/service-client' => '^5.0', 'psr/event-dispatcher' => '^1.0'],
             self::at($composer, 'require'),
         );
         self::assertSame(['ext-mongodb', 'ext-redis', 'mongodb/mongodb', 'predis/predis'], array_keys((array) self::at($composer, 'suggest')));
@@ -523,15 +523,15 @@ final class ArfaConformanceTest extends TestCase
         $checked = 0;
 
         foreach (self::sourceFiles() as $relative => $code) {
-            if (!str_starts_with($relative, 'Driver/')) {
+            if (!str_starts_with($relative, 'Core/Driver/')) {
                 continue;
             }
 
             ++$checked;
             $type = self::reflect($relative);
             $contract = match (true) {
-                str_starts_with($relative, 'Driver/Document/') => DocumentConnection::class,
-                str_starts_with($relative, 'Driver/Search/') => SearchConnection::class,
+                str_starts_with($relative, 'Core/Driver/Document/') => DocumentConnection::class,
+                str_starts_with($relative, 'Core/Driver/Search/') => SearchConnection::class,
                 default => RedisConnection::class,
             };
             self::assertTrue($type->isFinal(), $relative);
@@ -546,19 +546,19 @@ final class ArfaConformanceTest extends TestCase
     public function onlyPhpRedisConnectionReachesPhpredis(): void
     {
         foreach (self::sourceFiles() as $relative => $code) {
-            if ($relative !== 'Driver/KeyValue/PhpRedisConnection.php') {
+            if ($relative !== 'Core/Driver/KeyValue/PhpRedisConnection.php') {
                 self::assertDoesNotMatchRegularExpression('/\\\\Redis(?:Exception|Sentinel|Cluster)?\b/', $code, $relative);
             }
         }
 
-        self::assertStringContainsString('\\Redis', self::sourceFiles()['Driver/KeyValue/PhpRedisConnection.php']);
+        self::assertStringContainsString('\\Redis', self::sourceFiles()['Core/Driver/KeyValue/PhpRedisConnection.php']);
     }
 
     /** The client and the registry serve every request of a worker: they hold no state of their own. */
     #[Test]
     public function theClientAndTheRegistryAreFinalReadonly(): void
     {
-        foreach (['KeyValue/RedisKeyValueClient.php', 'Document/MongoDocumentClient.php', 'Document/GridFsBucket.php', 'Document/Operations.php', 'Search/RestSearchClient.php', 'Search/Operations.php', 'Search/Reply.php', 'Connection/ConnectionRegistry.php'] as $relative) {
+        foreach (['Core/KeyValue/RedisKeyValueClient.php', 'Core/Document/MongoDocumentClient.php', 'Core/Document/GridFsBucket.php', 'Core/Document/Operations.php', 'Core/Search/RestSearchClient.php', 'Core/Search/Operations.php', 'Core/Search/Reply.php', 'Core/Connection/ConnectionRegistry.php'] as $relative) {
             $type = self::reflect($relative);
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }

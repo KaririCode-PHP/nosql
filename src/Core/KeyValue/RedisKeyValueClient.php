@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Core\KeyValue;
 
+use Closure;
 use KaririCode\NoSql\Contract\KeyValue\KeyValueClient;
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
 use KaririCode\NoSql\Enum\Aggregate;
 use KaririCode\NoSql\Enum\ListPosition;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Event\CommandExecuted;
 use KaririCode\NoSql\Event\CommandFailed;
-use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
+use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
 use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\TransactionException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\RefusedUnderPrefixException;
+use KaririCode\NoSql\Exception\TransactionAbortedException;
+use KaririCode\NoSql\Exception\TransactionFailedException;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\ValueObject\Consumer;
 use KaririCode\NoSql\ValueObject\Limit;
 use KaririCode\NoSql\ValueObject\PendingRange;
@@ -68,7 +74,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         private ?EventDispatcherInterface $events = null,
     ) {
         if (preg_match('/\A[^\x00-\x20\x7F]{0,256}\z/', $prefix) !== 1) {
-            throw ConfigurationException::invalidOption('prefix', 'must be at most 256 bytes, with no spaces or control characters');
+            throw InvalidOptionException::keyPrefix();
         }
     }
 
@@ -211,7 +217,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     public function setRange(string $key, int $offset, string $value): int
     {
         if ($offset < 0) {
-            throw ArgumentException::invalid('SETRANGE', 'the offset must not be negative.');
+            throw InvalidCommandArgumentException::negativeOffset('SETRANGE');
         }
 
         return $this->integer(new Command('SETRANGE', [new Key($key), $offset, $value]));
@@ -252,11 +258,11 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function hMGet(string $key, string ...$fields): array
     {
-        $fields = self::some(command: 'HMGET', values: $fields, rule: 'at least one field is required.');
+        $fields = self::some(command: 'HMGET', values: $fields, missing: InvalidCommandArgumentException::noFields(...));
         $values = Replies::nullableStrings('HMGET', $this->send(new Command('HMGET', [new Key($key), ...$fields])));
 
         if (count($values) !== count($fields)) {
-            throw UnexpectedReplyException::forCommand(command: 'HMGET', expected: 'one value per field', reply: $values);
+            throw UnexpectedKeyValueReplyException::forCommand(command: 'HMGET', expected: ReplyShape::OneValuePerField, reply: $values);
         }
 
         return array_combine($fields, $values);
@@ -265,7 +271,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function hDel(string $key, string ...$fields): int
     {
-        return $this->integer(new Command('HDEL', [new Key($key), ...self::some(command: 'HDEL', values: $fields, rule: 'at least one field is required.')]));
+        return $this->integer(new Command('HDEL', [new Key($key), ...self::some(command: 'HDEL', values: $fields, missing: InvalidCommandArgumentException::noFields(...))]));
     }
 
     #[\Override]
@@ -307,7 +313,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function hExpire(string $key, int $seconds, string ...$fields): array
     {
-        $fields = self::some(command: 'HEXPIRE', values: $fields, rule: 'at least one field is required.');
+        $fields = self::some(command: 'HEXPIRE', values: $fields, missing: InvalidCommandArgumentException::noFields(...));
 
         return $this->integers(new Command('HEXPIRE', [new Key($key), $seconds, 'FIELDS', count($fields), ...$fields]));
     }
@@ -315,7 +321,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function hTtl(string $key, string ...$fields): array
     {
-        $fields = self::some(command: 'HTTL', values: $fields, rule: 'at least one field is required.');
+        $fields = self::some(command: 'HTTL', values: $fields, missing: InvalidCommandArgumentException::noFields(...));
 
         return $this->integers(new Command('HTTL', [new Key($key), 'FIELDS', count($fields), ...$fields]));
     }
@@ -333,13 +339,13 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function lPush(string $key, string ...$values): int
     {
-        return $this->integer(new Command('LPUSH', [new Key($key), ...self::some(command: 'LPUSH', values: $values, rule: 'at least one value is required.')]));
+        return $this->integer(new Command('LPUSH', [new Key($key), ...self::some(command: 'LPUSH', values: $values, missing: InvalidCommandArgumentException::noValues(...))]));
     }
 
     #[\Override]
     public function rPush(string $key, string ...$values): int
     {
-        return $this->integer(new Command('RPUSH', [new Key($key), ...self::some(command: 'RPUSH', values: $values, rule: 'at least one value is required.')]));
+        return $this->integer(new Command('RPUSH', [new Key($key), ...self::some(command: 'RPUSH', values: $values, missing: InvalidCommandArgumentException::noValues(...))]));
     }
 
     #[\Override]
@@ -413,13 +419,13 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function sAdd(string $key, string ...$members): int
     {
-        return $this->integer(new Command('SADD', [new Key($key), ...self::some(command: 'SADD', values: $members, rule: 'at least one member is required.')]));
+        return $this->integer(new Command('SADD', [new Key($key), ...self::some(command: 'SADD', values: $members, missing: InvalidCommandArgumentException::noMembers(...))]));
     }
 
     #[\Override]
     public function sRem(string $key, string ...$members): int
     {
-        return $this->integer(new Command('SREM', [new Key($key), ...self::some(command: 'SREM', values: $members, rule: 'at least one member is required.')]));
+        return $this->integer(new Command('SREM', [new Key($key), ...self::some(command: 'SREM', values: $members, missing: InvalidCommandArgumentException::noMembers(...))]));
     }
 
     #[\Override]
@@ -486,7 +492,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     public function zAdd(string $key, array $scores): int
     {
         if ($scores === []) {
-            throw ArgumentException::invalid('ZADD', 'at least one member is required.');
+            throw InvalidCommandArgumentException::noMembers('ZADD');
         }
 
         $arguments = [new Key($key)];
@@ -502,7 +508,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function zRem(string $key, string ...$members): int
     {
-        return $this->integer(new Command('ZREM', [new Key($key), ...self::some(command: 'ZREM', values: $members, rule: 'at least one member is required.')]));
+        return $this->integer(new Command('ZREM', [new Key($key), ...self::some(command: 'ZREM', values: $members, missing: InvalidCommandArgumentException::noMembers(...))]));
     }
 
     #[\Override]
@@ -658,8 +664,8 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     {
         try {
             $this->status(new Command('XGROUP', ['CREATE', new Key($key), $group, $id, ...($mkStream ? ['MKSTREAM'] : [])]));
-        } catch (CommandFailedException $error) {
-            if (str_starts_with($error->reply, 'BUSYGROUP')) {
+        } catch (KeyValueCommandFailedException $error) {
+            if ($error->kind === 'BUSYGROUP') {
                 return false;
             }
 
@@ -693,7 +699,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function xAck(string $key, string $group, string ...$ids): int
     {
-        return $this->integer(new Command('XACK', [new Key($key), $group, ...self::some(command: 'XACK', values: $ids, rule: 'at least one id is required.')]));
+        return $this->integer(new Command('XACK', [new Key($key), $group, ...self::some(command: 'XACK', values: $ids, missing: InvalidCommandArgumentException::noIds(...))]));
     }
 
     #[\Override]
@@ -709,10 +715,10 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     public function xClaim(string $key, Consumer $consumer, int $minIdleMs, string ...$ids): array
     {
         if ($minIdleMs < 0) {
-            throw ArgumentException::invalid('XCLAIM', 'the minimum idle time must not be negative.');
+            throw InvalidCommandArgumentException::negativeMinIdleTime();
         }
 
-        $ids = self::some(command: 'XCLAIM', values: $ids, rule: 'at least one id is required.');
+        $ids = self::some(command: 'XCLAIM', values: $ids, missing: InvalidCommandArgumentException::noIds(...));
 
         return Replies::entries('XCLAIM', $this->send(new Command('XCLAIM', [new Key($key), $consumer->group, $consumer->name, $minIdleMs, ...$ids])));
     }
@@ -741,7 +747,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     public function evalSha(string $sha1, array $keys = [], array $arguments = []): bool|int|string|array|null
     {
         if (preg_match('/\A[0-9a-fA-F]{40}\z/', $sha1) !== 1) {
-            throw ArgumentException::invalid('EVALSHA', 'the script id must be a SHA1 of 40 hexadecimal digits.');
+            throw InvalidCommandArgumentException::scriptSha1();
         }
 
         return $this->send(new Command('EVALSHA', [$sha1, count($keys), ...self::keyList($keys), ...$arguments]));
@@ -753,7 +759,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         $sha1 = Replies::string('SCRIPT LOAD', $this->send(new Command('SCRIPT', ['LOAD', $script])));
 
         if (preg_match('/\A[0-9a-f]{40}\z/', $sha1) !== 1) {
-            throw UnexpectedReplyException::forCommand(command: 'SCRIPT LOAD', expected: 'a SHA1 of 40 hexadecimal digits', reply: $sha1);
+            throw UnexpectedKeyValueReplyException::forCommand(command: 'SCRIPT LOAD', expected: ReplyShape::ScriptSha1, reply: $sha1);
         }
 
         return $sha1;
@@ -762,7 +768,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     #[\Override]
     public function scriptExists(string ...$sha1s): array
     {
-        $sha1s = self::some(command: 'SCRIPT EXISTS', values: $sha1s, rule: 'at least one SHA1 is required.');
+        $sha1s = self::some(command: 'SCRIPT EXISTS', values: $sha1s, missing: InvalidCommandArgumentException::noSha1s(...));
         $flags = Replies::values('SCRIPT EXISTS', $this->send(new Command('SCRIPT', ['EXISTS', ...$sha1s])));
 
         return array_map(static fn(mixed $flag): bool => Replies::boolean('SCRIPT EXISTS', $flag), $flags);
@@ -786,7 +792,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     public function info(?string $section = null): array
     {
         if ($section !== null && preg_match('/\A[A-Za-z0-9_]+\z/', $section) !== 1) {
-            throw ArgumentException::invalid('INFO', 'the section name must hold only letters, digits and "_".');
+            throw InvalidCommandArgumentException::infoSection();
         }
 
         return Replies::info('INFO', $this->send(new Command('INFO', $section === null ? [] : [$section])));
@@ -837,14 +843,14 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     public function transaction(Command ...$commands): array
     {
         if ($commands === []) {
-            throw ArgumentException::invalid('MULTI', 'a transaction needs at least one command.');
+            throw InvalidCommandArgumentException::emptyTransaction();
         }
 
         $this->status(new Command('MULTI'));
 
         try {
             foreach ($commands as $command) {
-                Replies::status(command: $command->name, reply: $this->send($command), text: 'QUEUED');
+                Replies::queued(command: $command->name, reply: $this->send($command));
             }
         } catch (NoSqlException $error) {
             // A command the server refused to queue: leave MULTI before reporting it.
@@ -898,10 +904,10 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         try {
             $replies = $this->send(new Command('EXEC'));
         } catch (CommandFailedException $error) {
-            throw TransactionException::commandFailed($queued, $error);
+            throw TransactionFailedException::queuedCommandFailed($queued, $error);
         }
 
-        return $replies === null ? throw TransactionException::aborted() : Replies::values('EXEC', $replies);
+        return $replies === null ? throw TransactionAbortedException::watchedKeyChanged() : Replies::values('EXEC', $replies);
     }
 
     private function discard(): void
@@ -916,7 +922,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     private function refuseUnderPrefix(string $command): void
     {
         if ($this->prefix !== '') {
-            throw ArgumentException::refusedUnderPrefix($command, $this->prefix);
+            throw RefusedUnderPrefixException::forCommand($command, $this->prefix);
         }
     }
 
@@ -979,7 +985,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     private function blockingPop(string $command, array $keys, float $timeout): ?array
     {
         if (!is_finite($timeout) || $timeout < 0.0) {
-            throw ArgumentException::invalid($command, 'the timeout must be 0 or more seconds.');
+            throw InvalidCommandArgumentException::negativeTimeout($command);
         }
 
         // A whole number of seconds is written without a fraction, which Redis before 6.0 requires.
@@ -992,7 +998,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         $pair = Replies::strings($command, $reply);
 
         if (count($pair) !== 2) {
-            throw UnexpectedReplyException::forCommand(command: $command, expected: 'a key and an element', reply: $pair);
+            throw UnexpectedKeyValueReplyException::forCommand(command: $command, expected: ReplyShape::KeyAndElement, reply: $pair);
         }
 
         return [$this->strip(command: $command, key: $pair[0]), $pair[1]];
@@ -1001,7 +1007,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     private function strip(string $command, string $key): string
     {
         if (!str_starts_with($key, $this->prefix)) {
-            throw UnexpectedReplyException::forCommand(command: $command, expected: 'a key under the client\'s prefix', reply: $key);
+            throw UnexpectedKeyValueReplyException::forCommand(command: $command, expected: ReplyShape::KeyUnderPrefix, reply: $key);
         }
 
         return substr($key, strlen($this->prefix));
@@ -1070,7 +1076,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         $keys = self::keyList($names);
 
         if ($keys === []) {
-            throw ArgumentException::invalid($command, 'at least one key is required.');
+            throw InvalidCommandArgumentException::noKeys($command);
         }
 
         return $keys;
@@ -1093,14 +1099,15 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     }
 
     /**
-     * @param array<array-key, string> $values
+     * @param array<array-key, string>                            $values
+     * @param Closure(string): InvalidCommandArgumentException $missing the rule an empty list breaks
      *
      * @return non-empty-list<string>
      */
-    private static function some(string $command, array $values, string $rule): array
+    private static function some(string $command, array $values, Closure $missing): array
     {
         if ($values === []) {
-            throw ArgumentException::invalid($command, $rule);
+            throw $missing($command);
         }
 
         return array_values($values);
@@ -1114,7 +1121,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     private static function pairs(string $command, array $pairs, bool $keyed): array
     {
         if ($pairs === []) {
-            throw ArgumentException::invalid($command, 'at least one pair is required.');
+            throw InvalidCommandArgumentException::noPairs($command);
         }
 
         $arguments = [];
@@ -1135,7 +1142,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     private static function streamArguments(string $command, array $streams): array
     {
         if ($streams === []) {
-            throw ArgumentException::invalid($command, 'at least one stream is required.');
+            throw InvalidCommandArgumentException::noStreams($command);
         }
 
         return ['STREAMS', ...self::keyList(array_keys($streams)), ...array_values($streams)];
@@ -1165,7 +1172,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         }
 
         if (count($weights) !== $keys) {
-            throw ArgumentException::invalid($command, 'give one weight per source key.');
+            throw InvalidCommandArgumentException::weightPerKey($command);
         }
 
         return ['WEIGHTS', ...$weights];
@@ -1185,7 +1192,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         }
 
         if ($ttl < 1) {
-            throw ArgumentException::invalid('SET', 'the TTL must be at least 1 second.');
+            throw InvalidCommandArgumentException::ttlBelowOneSecond();
         }
 
         return ['EX', $ttl];
@@ -1223,7 +1230,7 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         }
 
         if ($blockMs < 0) {
-            throw ArgumentException::invalid($command, 'the time to block must not be negative.');
+            throw InvalidCommandArgumentException::negativeBlock($command);
         }
 
         return ['BLOCK', $blockMs];
@@ -1232,14 +1239,14 @@ final readonly class RedisKeyValueClient implements KeyValueClient
     private static function count(string $command, int $count): void
     {
         if ($count < 1) {
-            throw ArgumentException::invalid($command, 'the count must be at least 1.');
+            throw InvalidCommandArgumentException::countBelowOne($command);
         }
     }
 
     private static function bound(string $command, string $bound): string
     {
         if (preg_match('/\A\(?(?:[+-]?inf|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\z/i', $bound) !== 1) {
-            throw ArgumentException::invalid($command, 'a score bound is -inf, +inf or a number, with "(" before it to exclude it.');
+            throw InvalidCommandArgumentException::scoreBound($command);
         }
 
         return $bound;

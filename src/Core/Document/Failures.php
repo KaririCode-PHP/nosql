@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Core\Document;
 
-use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\BulkWriteFailedException;
-use KaririCode\NoSql\Exception\CommandFailedException;
-use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
+use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\DocumentCommandFailedException;
+use KaririCode\NoSql\Exception\DocumentTimedOutException;
 use KaririCode\NoSql\Exception\DuplicateKeyException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\OperationTimedOutException;
-use KaririCode\NoSql\Exception\TransactionException;
+use KaririCode\NoSql\Exception\TransactionCommitUnknownException;
 use KaririCode\NoSql\Exception\WriteConcernException;
 use KaririCode\NoSql\ValueObject\BulkWriteResult;
 use MongoDB\Driver\Exception\AuthenticationException;
@@ -72,9 +73,9 @@ final class Failures
         return match (true) {
             $error instanceof NoSqlException => $error,
             $error instanceof BulkWriteException => self::write(command: $command, error: $error, bulk: $bulk),
-            $error instanceof ExecutionTimeoutException => OperationTimedOutException::forCommand($command, $error),
+            $error instanceof ExecutionTimeoutException => DocumentTimedOutException::forCommand($command, $error),
             $error instanceof CommandException => self::command($command, $error),
-            $error instanceof ServerException => CommandFailedException::forServerError(command: $command, codeName: '', previous: $error),
+            $error instanceof ServerException => DocumentCommandFailedException::serverError(command: $command, codeName: '', previous: $error),
             default => self::client($command, $error),
         };
     }
@@ -83,7 +84,7 @@ final class Failures
     public static function ofTransaction(Throwable $error): NoSqlException
     {
         return $error instanceof RuntimeException && $error->hasErrorLabel('UnknownTransactionCommitResult')
-            ? TransactionException::commitUnknown($error)
+            ? TransactionCommitUnknownException::afterRetries($error)
             : self::of(command: 'transaction', error: $error, bulk: false);
     }
 
@@ -101,13 +102,13 @@ final class Failures
         if ($first !== null) {
             return in_array(needle: $first->getCode(), haystack: self::DUPLICATE_KEY, strict: true)
                 ? DuplicateKeyException::forCommand(command: $command, reply: $first->getMessage(), previous: $error)
-                : CommandFailedException::forServerError(command: $command, codeName: '', previous: $error);
+                : DocumentCommandFailedException::serverError(command: $command, codeName: '', previous: $error);
         }
 
         $concern = $result->getWriteConcernError();
 
         return $concern === null
-            ? CommandFailedException::forServerError(command: $command, codeName: '', previous: $error)
+            ? DocumentCommandFailedException::serverError(command: $command, codeName: '', previous: $error)
             : WriteConcernException::forCommand(command: $command, serverCode: $concern->getCode(), reply: $concern->getMessage(), previous: $error);
     }
 
@@ -139,7 +140,7 @@ final class Failures
 
     private static function command(string $command, CommandException $error): NoSqlException
     {
-        return CommandFailedException::forServerError(command: $command, codeName: self::codeName($error), previous: $error);
+        return DocumentCommandFailedException::serverError(command: $command, codeName: self::codeName($error), previous: $error);
     }
 
     /** The name the server gave its error code, when the reply carries one. */
@@ -155,16 +156,12 @@ final class Failures
     {
         return match (true) {
             $error instanceof AuthenticationException,
-            $error instanceof ConnectionTimeoutException && $error->getCode() === self::SERVER_SELECTION_FAILURE => ConnectionException::documentUnreachable($command, $error),
-            $error instanceof DriverConnectionException => ConnectionException::documentConnectionLost($command, $error),
+            $error instanceof ConnectionTimeoutException && $error->getCode() === self::SERVER_SELECTION_FAILURE => ConnectionFailedException::documentUnreachable($command, $error),
+            $error instanceof DriverConnectionException => ConnectionLostException::documentCommand($command, $error),
             $error instanceof InvalidArgumentException,
             $error instanceof UnexpectedValueException,
-            $error instanceof UnsupportedException => ArgumentException::invalidDocument(
-                command: $command,
-                rule: 'the MongoDB library refused an argument before sending it; the previous exception says which.',
-                previous: $error,
-            ),
-            default => CommandFailedException::forDriverError($command, $error),
+            $error instanceof UnsupportedException => InvalidDocumentArgumentException::refusedByLibrary(command: $command, previous: $error),
+            default => DocumentCommandFailedException::driverError($command, $error),
         };
     }
 

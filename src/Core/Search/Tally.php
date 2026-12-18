@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Core\Search;
 
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Enum\WriteResult;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\UnexpectedSearchReplyException;
 use KaririCode\NoSql\ValueObject\SearchBulkResult;
 
 // ── Search: Tally ────────────────────────────────────────────────────
@@ -55,7 +56,7 @@ final class Tally
                 continue;
             }
 
-            $result = WriteResult::tryFrom($outcome->string('result')) ?? throw UnexpectedReplyException::forSearch(command: 'bulk', expected: 'a known result', reply: $outcome->string('result'));
+            $result = WriteResult::tryFrom($outcome->string('result')) ?? throw UnexpectedSearchReplyException::forRequest(command: 'bulk', expected: ReplyShape::KnownResult, reply: $outcome->string('result'));
             ++$counts[$result->value];
         }
 

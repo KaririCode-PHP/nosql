@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Core\Search;
 
-use KaririCode\NoSql\Exception\CommandFailedException;
-use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
 use KaririCode\NoSql\Exception\IndexNotFoundException;
 use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\OperationTimedOutException;
 use KaririCode\NoSql\Exception\RejectedException;
+use KaririCode\NoSql\Exception\SearchRequestFailedException;
+use KaririCode\NoSql\Exception\SearchTimedOutException;
 use KaririCode\NoSql\Exception\VersionConflictException;
 use KaririCode\NoSql\ValueObject\SearchResponse;
 
@@ -51,12 +51,12 @@ final class Failures
         $reason = self::reason($body);
 
         return match (true) {
-            $response->status === 401 => ConnectionException::searchRefused($command),
+            $response->status === 401 => ConnectionFailedException::credentialsRefused($command),
             $type === 'index_not_found_exception' => IndexNotFoundException::forRequest($command, $reason),
             $response->status === 409 => VersionConflictException::forRequest($command, $reason),
             $response->status === 429 => RejectedException::forRequest(command: $command, errorType: $type, retryAfterSeconds: $response->retryAfterSeconds),
-            $response->status === 408, $response->status === 504 => OperationTimedOutException::forSearch($command),
-            default => CommandFailedException::forSearchError(command: $command, status: $response->status, errorType: $type, reply: $reason),
+            $response->status === 408, $response->status === 504 => SearchTimedOutException::forRequest($command),
+            default => SearchRequestFailedException::serverError(command: $command, status: $response->status, errorType: $type, reply: $reason),
         };
     }
 

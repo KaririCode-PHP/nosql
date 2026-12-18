@@ -8,13 +8,14 @@ use Generator;
 use KaririCode\NoSql\Contract\Search\SearchClient;
 use KaririCode\NoSql\Contract\Search\SearchConnection;
 use KaririCode\NoSql\Enum\Refresh;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Enum\WriteResult;
-use KaririCode\NoSql\Exception\ArgumentException;
-use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\OperationTimedOutException;
 use KaririCode\NoSql\Exception\SearchBulkFailedException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\SearchRequestFailedException;
+use KaririCode\NoSql\Exception\SearchTimedOutException;
+use KaririCode\NoSql\Exception\UnexpectedSearchReplyException;
 use KaririCode\NoSql\ValueObject\AliasAction;
 use KaririCode\NoSql\ValueObject\SearchBulkAction;
 use KaririCode\NoSql\ValueObject\SearchBulkResult;
@@ -130,7 +131,7 @@ final readonly class RestSearchClient implements SearchClient
         $path = '/' . Names::index('mget', $index) . '/_mget';
 
         if ($ids === [] || !array_is_list($ids) || array_filter($ids, is_string(...)) !== $ids) {
-            throw ArgumentException::invalidSearch('mget', 'the ids must be a list of at least one string.');
+            throw InvalidSearchArgumentException::noIds();
         }
 
         array_map(static fn(string $id): string => Names::id('mget', $id), $ids);
@@ -188,7 +189,7 @@ final readonly class RestSearchClient implements SearchClient
     public function bulk(array $actions, Refresh $refresh = Refresh::No): SearchBulkResult
     {
         if ($actions === [] || !array_is_list($actions)) {
-            throw ArgumentException::invalidSearch('bulk', 'the actions must be a list of at least one.');
+            throw InvalidSearchArgumentException::noBulkActions();
         }
 
         $request = new SearchRequest(
@@ -230,11 +231,11 @@ final readonly class RestSearchClient implements SearchClient
         $path = '/' . Names::target('scan', $target) . '/_search';
 
         if ($body !== [] && array_is_list($body)) {
-            throw ArgumentException::invalidSearch('scan', 'a body must be a JSON object: an array with string keys.');
+            throw InvalidSearchArgumentException::bodyNotAnObject('scan');
         }
 
         if ($pageSize < 1 || $pageSize > 10_000 || array_key_exists('size', $body) || array_key_exists('from', $body)) {
-            throw ArgumentException::invalidSearch('scan', 'the page size is 1 to 10000 and takes the place of size and from in the body.');
+            throw InvalidSearchArgumentException::pageSize();
         }
 
         $first = new SearchRequest(
@@ -269,7 +270,7 @@ final readonly class RestSearchClient implements SearchClient
         $path = '/' . Names::index('deleteByQuery', $index) . '/_delete_by_query';
 
         if ($query === []) {
-            throw ArgumentException::invalidSearch('deleteByQuery', 'the query must not be empty; to delete every document, ask for match_all.');
+            throw InvalidSearchArgumentException::emptyQuery();
         }
 
         $request = new SearchRequest(
@@ -338,7 +339,7 @@ final readonly class RestSearchClient implements SearchClient
 
             return count($indexes) === 1 && isset($indexes[0]) && is_array($indexes[0])
                 ? $reply->reply((string) array_key_first($reply->body))->map('mappings')
-                : throw UnexpectedReplyException::forSearch(command: 'mapping', expected: 'the mappings of one index', reply: $indexes);
+                : throw UnexpectedSearchReplyException::forRequest(command: 'mapping', expected: ReplyShape::IndexMappings, reply: $indexes);
         });
     }
 
@@ -346,7 +347,7 @@ final readonly class RestSearchClient implements SearchClient
     public function updateAliases(array $actions): void
     {
         if ($actions === [] || !array_is_list($actions)) {
-            throw ArgumentException::invalidSearch('updateAliases', 'the actions must be a list of at least one.');
+            throw InvalidSearchArgumentException::noAliasActions();
         }
 
         $request = new SearchRequest(
@@ -396,7 +397,7 @@ final readonly class RestSearchClient implements SearchClient
     public function request(string $method, string $path, array $query = [], ?array $body = null): array
     {
         if (array_filter($query, is_string(...)) !== $query) {
-            throw ArgumentException::invalidSearch('request', 'the query parameters must be strings.');
+            throw InvalidSearchArgumentException::queryParameterNotString();
         }
 
         $request = new SearchRequest(method: $method, path: $path, query: $query, body: $body === null ? null : Json::object('request', $body));
@@ -486,11 +487,11 @@ final readonly class RestSearchClient implements SearchClient
         }
 
         if ($options->docAsUpsert && $command !== 'update') {
-            throw ArgumentException::invalidSearch($command, 'docAsUpsert applies to update only.');
+            throw InvalidSearchArgumentException::docAsUpsertOutsideUpdate($command);
         }
 
         if ($options->ifSeqNo !== null && !$conditional) {
-            throw ArgumentException::invalidSearch($command, 'a sequence number names a version of an existing document: create takes none.');
+            throw InvalidSearchArgumentException::sequenceNumberOnCreate($command);
         }
 
         $query = $options->refresh === Refresh::No ? [] : ['refresh' => $options->refresh->value];
@@ -508,7 +509,7 @@ final readonly class RestSearchClient implements SearchClient
     private static function changes(string $command, array $part): array|stdClass
     {
         if ($part !== [] && array_is_list($part)) {
-            throw ArgumentException::invalidSearch($command, 'the document, changes, mappings or template must be a JSON object: an array with string keys.');
+            throw InvalidSearchArgumentException::documentNotAnObject($command);
         }
 
         return $part === [] ? new stdClass() : $part;
@@ -528,13 +529,13 @@ final readonly class RestSearchClient implements SearchClient
 
     private static function written(string $command, Reply $reply): WriteResult
     {
-        return WriteResult::tryFrom($reply->string('result')) ?? throw UnexpectedReplyException::forSearch(command: $command, expected: 'a known result', reply: $reply->string('result'));
+        return WriteResult::tryFrom($reply->string('result')) ?? throw UnexpectedSearchReplyException::forRequest(command: $command, expected: ReplyShape::KnownResult, reply: $reply->string('result'));
     }
 
     private static function result(string $command, Reply $reply): SearchResult
     {
         if ($reply->bool('timed_out')) {
-            throw OperationTimedOutException::forSearch($command);
+            throw SearchTimedOutException::forRequest($command);
         }
 
         $hits = $reply->reply('hits');
@@ -565,21 +566,21 @@ final readonly class RestSearchClient implements SearchClient
     private static function deleted(Reply $reply): int
     {
         if ($reply->bool('timed_out')) {
-            throw OperationTimedOutException::forSearch('deleteByQuery');
+            throw SearchTimedOutException::forRequest('deleteByQuery');
         }
 
         $failures = $reply->replies('failures');
 
         return $failures === []
             ? $reply->int('deleted')
-            : throw CommandFailedException::forSearchError(command: 'deleteByQuery', status: $failures[0]->int('status'), errorType: Failures::type(['error' => $failures[0]->map('cause')]), reply: '');
+            : throw SearchRequestFailedException::serverError(command: 'deleteByQuery', status: $failures[0]->int('status'), errorType: Failures::type(['error' => $failures[0]->map('cause')]), reply: '');
     }
 
     /** The two lines of an action (one for a delete), each a JSON object, ending in a newline. */
     private static function bulkLines(mixed $action): string
     {
         if (!$action instanceof SearchBulkAction) {
-            throw ArgumentException::invalidSearch('bulk', 'each action must be a SearchBulkAction.');
+            throw InvalidSearchArgumentException::notABulkAction();
         }
 
         $meta = ['_index' => Names::index('bulk', $action->index)];
@@ -602,7 +603,7 @@ final readonly class RestSearchClient implements SearchClient
     private static function aliasAction(mixed $action): array
     {
         if (!$action instanceof AliasAction) {
-            throw ArgumentException::invalidSearch('updateAliases', 'each action must be an AliasAction.');
+            throw InvalidSearchArgumentException::notAnAliasAction();
         }
 
         return [$action->action => ['index' => Names::index('updateAliases', $action->index), 'alias' => Names::index('updateAliases', $action->alias)]];

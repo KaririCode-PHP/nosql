@@ -6,6 +6,7 @@ namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Enum\Refresh;
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 
 // ── ValueObject: WriteOptions ────────────────────────────────────────
 // Visibility and optimistic concurrency of one search write.
@@ -46,11 +47,11 @@ final readonly class WriteOptions
         public bool $docAsUpsert = false,
     ) {
         if (($ifSeqNo === null) !== ($ifPrimaryTerm === null)) {
-            throw ArgumentException::invalidSearch('write', 'ifSeqNo and ifPrimaryTerm go together.');
+            throw InvalidSearchArgumentException::seqNoWithoutPrimaryTerm();
         }
 
         if (($ifSeqNo !== null && $ifSeqNo < 0) || ($ifPrimaryTerm !== null && $ifPrimaryTerm < 1)) {
-            throw ArgumentException::invalidSearch('write', 'ifSeqNo must be 0 or more and ifPrimaryTerm 1 or more.');
+            throw InvalidSearchArgumentException::invalidSeqNoOrPrimaryTerm();
         }
     }
 }

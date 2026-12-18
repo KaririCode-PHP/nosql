@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Document;
 
 use IteratorIterator;
+use KaririCode\NoSql\Enum\ReplyShape;
+use KaririCode\NoSql\Exception\UnexpectedDocumentReplyException;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use Traversable;
 
@@ -41,7 +43,7 @@ final class Replies
      */
     public static function document(string $command, mixed $document): array
     {
-        return is_array($document) ? $document : throw UnexpectedReplyException::forDocument(command: $command, expected: 'a document', reply: $document);
+        return is_array($document) ? $document : throw UnexpectedDocumentReplyException::forCommand(command: $command, expected: ReplyShape::Document, reply: $document);
     }
 
     /**

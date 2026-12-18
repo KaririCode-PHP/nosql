@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Tests\Unit\Core\Connection;
 
-use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
 use KaririCode\NoSql\Contract\NoSqlConnection;
+use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
 use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\Exception\ConnectionNotFoundException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 use KaririCode\NoSql\Exception\NoSqlCode;
+use KaririCode\NoSql\Exception\WrongConnectionTypeException;
 use KaririCode\NoSql\Tests\Support\RecordingConnection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -103,7 +105,7 @@ final class ConnectionRegistryTest extends TestCase
     #[Test]
     #[Group('fail-closed')]
     #[DataProvider('malformedMaps')]
-    public function aMalformedMapIsRefused(array $connections, ConfigurationException $expected): void
+    public function aMalformedMapIsRefused(array $connections, InvalidOptionException|WrongConnectionTypeException $expected): void
     {
         $this->expectExceptionObject($expected);
 
@@ -111,17 +113,17 @@ final class ConnectionRegistryTest extends TestCase
         new ConnectionRegistry($connections);
     }
 
-    /** @return iterable<string, array{array<array-key, mixed>, ConfigurationException}> */
+    /** @return iterable<string, array{array<array-key, mixed>, InvalidOptionException|WrongConnectionTypeException}> */
     public static function malformedMaps(): iterable
     {
-        $name = ConfigurationException::invalidOption('connections', 'must be keyed by names of letters, digits, ".", "_" or "-", not only digits');
+        $name = InvalidOptionException::connectionNames();
 
         yield 'a list' => [[new RecordingConnection()], $name];
         yield 'a decimal name' => [['7' => new RecordingConnection()], $name];
         yield 'an empty name' => [['' => new RecordingConnection()], $name];
         yield 'a name with a space' => [['main cache' => new RecordingConnection()], $name];
         yield 'a name with a newline' => [["cache\n" => new RecordingConnection()], $name];
-        yield 'a value that is not a connection' => [['cache' => new stdClass()], ConfigurationException::wrongConnectionType(name: 'cache', expected: 'a ' . NoSqlConnection::class, actual: 'stdClass')];
+        yield 'a value that is not a connection' => [['cache' => new stdClass()], WrongConnectionTypeException::notAConnection(name: 'cache', actual: 'stdClass')];
     }
 
     #[Test]

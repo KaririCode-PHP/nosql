@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
 
 // ── ValueObject: StreamTrim ──────────────────────────────────────────
 // How long a stream may grow: MAXLEN, exact or about.
@@ -39,7 +40,7 @@ final readonly class StreamTrim
         public bool $approximate = false,
     ) {
         if ($maxLen < 0) {
-            throw ArgumentException::invalid('MAXLEN', 'the maximum length must not be negative.');
+            throw InvalidCommandArgumentException::negativeMaxLength();
         }
     }
 }

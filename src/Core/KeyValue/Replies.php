@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Core\KeyValue;
 
+use KaririCode\NoSql\Enum\ReplyShape;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\ValueObject\PendingEntry;
 use KaririCode\NoSql\ValueObject\StreamInfo;
@@ -41,7 +43,7 @@ final class Replies
 {
     public static function integer(string $command, mixed $reply): int
     {
-        return is_int($reply) ? $reply : self::unexpected(command: $command, expected: 'an integer', reply: $reply);
+        return is_int($reply) ? $reply : self::unexpected(command: $command, expected: ReplyShape::Integer, reply: $reply);
     }
 
     public static function boolean(string $command, mixed $reply): bool
@@ -49,43 +51,51 @@ final class Replies
         return match ($reply) {
             1 => true,
             0 => false,
-            default => self::unexpected(command: $command, expected: 'the integer 0 or 1', reply: $reply),
+            default => self::unexpected(command: $command, expected: ReplyShape::ZeroOrOne, reply: $reply),
         };
     }
 
-    public static function status(string $command, mixed $reply, string $text = 'OK'): void
+    public static function status(string $command, mixed $reply): void
     {
         // phpredis reports every status reply as true; Predis keeps the text.
-        if ($reply !== true && $reply !== $text) {
-            self::unexpected(command: $command, expected: "the status {$text}", reply: $reply);
+        if ($reply !== true && $reply !== 'OK') {
+            self::unexpected(command: $command, expected: ReplyShape::StatusOk, reply: $reply);
+        }
+    }
+
+    /** The reply of a command queued in a transaction. */
+    public static function queued(string $command, mixed $reply): void
+    {
+        if ($reply !== true && $reply !== 'QUEUED') {
+            self::unexpected(command: $command, expected: ReplyShape::StatusQueued, reply: $reply);
         }
     }
 
     public static function string(string $command, mixed $reply): string
     {
-        return is_string($reply) ? $reply : self::unexpected(command: $command, expected: 'a string', reply: $reply);
+        return is_string($reply) ? $reply : self::unexpected(command: $command, expected: ReplyShape::String, reply: $reply);
     }
 
     public static function nullableString(string $command, mixed $reply): ?string
     {
-        return $reply === null || is_string($reply) ? $reply : self::unexpected(command: $command, expected: 'a string or nil', reply: $reply);
+        return $reply === null || is_string($reply) ? $reply : self::unexpected(command: $command, expected: ReplyShape::NullableString, reply: $reply);
     }
 
     public static function nullableInteger(string $command, mixed $reply): ?int
     {
-        return $reply === null || is_int($reply) ? $reply : self::unexpected(command: $command, expected: 'an integer or nil', reply: $reply);
+        return $reply === null || is_int($reply) ? $reply : self::unexpected(command: $command, expected: ReplyShape::NullableInteger, reply: $reply);
     }
 
     public static function float(string $command, mixed $reply): float
     {
         if (!is_string($reply)) {
-            self::unexpected(command: $command, expected: 'a number', reply: $reply);
+            self::unexpected(command: $command, expected: ReplyShape::Number, reply: $reply);
         }
 
         return match (strtolower($reply)) {
             'inf', '+inf' => INF,
             '-inf' => -INF,
-            default => is_numeric($reply) ? (float) $reply : self::unexpected(command: $command, expected: 'a number', reply: $reply),
+            default => is_numeric($reply) ? (float) $reply : self::unexpected(command: $command, expected: ReplyShape::Number, reply: $reply),
         };
     }
 
@@ -97,51 +107,51 @@ final class Replies
     /** @return list<mixed> the elements of an array reply, each in the connection's shape */
     public static function values(string $command, mixed $reply): array
     {
-        return self::list(command: $command, reply: $reply, expected: 'a list');
+        return self::list(command: $command, reply: $reply, expected: ReplyShape::List);
     }
 
     /** @return list<string> */
     public static function strings(string $command, mixed $reply): array
     {
-        $list = self::list(command: $command, reply: $reply, expected: 'a list of strings');
+        $list = self::list(command: $command, reply: $reply, expected: ReplyShape::Strings);
 
         foreach ($list as $item) {
             if (!is_string($item)) {
-                self::unexpected(command: $command, expected: 'a list of strings', reply: $reply);
+                self::unexpected(command: $command, expected: ReplyShape::Strings, reply: $reply);
             }
         }
 
-        /** @var list<string> $list */
+        /** @var list<string> $list PHPStan and Psalm do not narrow a list that a loop checked element by element; one that is not a string threw above (E-077). */
         return $list;
     }
 
     /** @return list<?string> */
     public static function nullableStrings(string $command, mixed $reply): array
     {
-        $list = self::list(command: $command, reply: $reply, expected: 'a list of strings and nils');
+        $list = self::list(command: $command, reply: $reply, expected: ReplyShape::NullableStrings);
 
         foreach ($list as $item) {
             if ($item !== null && !is_string($item)) {
-                self::unexpected(command: $command, expected: 'a list of strings and nils', reply: $reply);
+                self::unexpected(command: $command, expected: ReplyShape::NullableStrings, reply: $reply);
             }
         }
 
-        /** @var list<?string> $list */
+        /** @var list<?string> $list PHPStan and Psalm do not narrow a list that a loop checked element by element; one that is neither nil nor a string threw above (E-077). */
         return $list;
     }
 
     /** @return list<int> */
     public static function integers(string $command, mixed $reply): array
     {
-        $list = self::list(command: $command, reply: $reply, expected: 'a list of integers');
+        $list = self::list(command: $command, reply: $reply, expected: ReplyShape::Integers);
 
         foreach ($list as $item) {
             if (!is_int($item)) {
-                self::unexpected(command: $command, expected: 'a list of integers', reply: $reply);
+                self::unexpected(command: $command, expected: ReplyShape::Integers, reply: $reply);
             }
         }
 
-        /** @var list<int> $list */
+        /** @var list<int> $list PHPStan and Psalm do not narrow a list that a loop checked element by element; one that is not an integer threw above (E-077). */
         return $list;
     }
 
@@ -174,16 +184,16 @@ final class Replies
     {
         $entries = [];
 
-        foreach (self::list(command: $command, reply: $reply, expected: 'a list of stream entries') as $entry) {
+        foreach (self::list(command: $command, reply: $reply, expected: ReplyShape::StreamEntries) as $entry) {
             if (!is_array($entry) || !array_is_list($entry) || count($entry) !== 2 || !is_string($entry[0])) {
-                self::unexpected(command: $command, expected: 'a list of stream entries', reply: $reply);
+                self::unexpected(command: $command, expected: ReplyShape::StreamEntries, reply: $reply);
             }
 
             // An entry deleted while pending comes back with nil fields.
             $entries[$entry[0]] = $entry[1] === null ? [] : self::map($command, $entry[1]);
         }
 
-        /** @var array<string, array<array-key, string>> $entries */
+        /** @var array<string, array<array-key, string>> $entries PHPStan and Psalm type a key from a checked string as array-key; each entry's id is a string by the check above (E-077). */
         return $entries;
     }
 
@@ -196,9 +206,9 @@ final class Replies
 
         $streams = [];
 
-        foreach (self::list(command: $command, reply: $reply, expected: 'a list of streams') as $stream) {
+        foreach (self::list(command: $command, reply: $reply, expected: ReplyShape::Streams) as $stream) {
             if (!is_array($stream) || !array_is_list($stream) || count($stream) !== 2 || !is_string($stream[0])) {
-                self::unexpected(command: $command, expected: 'a list of streams', reply: $reply);
+                self::unexpected(command: $command, expected: ReplyShape::Streams, reply: $reply);
             }
 
             $streams[] = [$stream[0], self::entries($command, $stream[1])];
@@ -210,10 +220,10 @@ final class Replies
     /** @return array{string, list<string>} the next cursor, "0" at the end, and the page */
     public static function scanPage(string $command, mixed $reply): array
     {
-        $page = self::list(command: $command, reply: $reply, expected: 'a cursor and a page');
+        $page = self::list(command: $command, reply: $reply, expected: ReplyShape::CursorAndPage);
 
         if (count($page) !== 2 || !is_string($page[0]) || !ctype_digit($page[0])) {
-            self::unexpected(command: $command, expected: 'a cursor and a page', reply: $reply);
+            self::unexpected(command: $command, expected: ReplyShape::CursorAndPage, reply: $reply);
         }
 
         return [$page[0], self::strings($command, $page[1])];
@@ -224,9 +234,9 @@ final class Replies
     {
         $entries = [];
 
-        foreach (self::list(command: $command, reply: $reply, expected: 'a list of pending entries') as $line) {
+        foreach (self::list(command: $command, reply: $reply, expected: ReplyShape::PendingEntries) as $line) {
             if (!is_array($line) || !array_is_list($line) || count($line) !== 4 || !is_string($line[0]) || !is_string($line[1]) || !is_int($line[2]) || !is_int($line[3])) {
-                self::unexpected(command: $command, expected: 'a list of pending entries', reply: $reply);
+                self::unexpected(command: $command, expected: ReplyShape::PendingEntries, reply: $reply);
             }
 
             $entries[] = new PendingEntry(id: $line[0], consumer: $line[1], idleMs: $line[2], deliveries: $line[3]);
@@ -237,7 +247,7 @@ final class Replies
 
     public static function streamInfo(string $command, mixed $reply): StreamInfo
     {
-        $fields = self::list(command: $command, reply: $reply, expected: 'the fields of a stream');
+        $fields = self::list(command: $command, reply: $reply, expected: ReplyShape::StreamFields);
 
         return new StreamInfo(
             length: self::integer($command, self::field($fields, 'length')),
@@ -273,7 +283,7 @@ final class Replies
         $time = self::strings($command, $reply);
 
         if (count($time) !== 2 || !ctype_digit($time[0]) || !ctype_digit($time[1])) {
-            self::unexpected(command: $command, expected: 'seconds and microseconds', reply: $reply);
+            self::unexpected(command: $command, expected: ReplyShape::SecondsAndMicroseconds, reply: $reply);
         }
 
         return [(int) $time[0], (int) $time[1]];
@@ -282,7 +292,7 @@ final class Replies
     // ── Shapes ───────────────────────────────────────────────────────────
 
     /** @return list<mixed> */
-    private static function list(string $command, mixed $reply, string $expected): array
+    private static function list(string $command, mixed $reply, ReplyShape $expected): array
     {
         return is_array($reply) && array_is_list($reply) ? $reply : self::unexpected(command: $command, expected: $expected, reply: $reply);
     }
@@ -293,7 +303,7 @@ final class Replies
         $flat = self::strings($command, $reply);
 
         if (count($flat) % 2 !== 0) {
-            self::unexpected(command: $command, expected: 'a list of pairs', reply: $reply);
+            self::unexpected(command: $command, expected: ReplyShape::Pairs, reply: $reply);
         }
 
         $pairs = [];
@@ -331,8 +341,8 @@ final class Replies
         return self::string($command, is_array($entry) && array_key_exists(0, $entry) ? $entry[0] : null);
     }
 
-    private static function unexpected(string $command, string $expected, mixed $reply): never
+    private static function unexpected(string $command, ReplyShape $expected, mixed $reply): never
     {
-        throw UnexpectedReplyException::forCommand(command: $command, expected: $expected, reply: $reply);
+        throw UnexpectedKeyValueReplyException::forCommand(command: $command, expected: $expected, reply: $reply);
     }
 }

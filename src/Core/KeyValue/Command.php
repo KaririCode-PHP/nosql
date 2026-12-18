@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\KeyValue;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
 
 // ── KeyValue: Command ────────────────────────────────────────────────
 // One command of the Redis protocol, with its keys marked.
@@ -48,13 +49,13 @@ final readonly class Command
     public function __construct(public string $name, public array $arguments = [])
     {
         if (preg_match('/\A[A-Za-z][A-Za-z0-9_-]*\z/', $name) !== 1) {
-            throw ArgumentException::invalid('Command', 'the name must start with a letter and hold only letters, digits, "_" or "-".');
+            throw InvalidCommandArgumentException::commandName();
         }
 
         // Checked at run time: a Command is often built from data the
         // static types never saw (configuration, a queue message).
         if (!array_is_list($arguments)) {
-            throw ArgumentException::invalid($name, 'the arguments must be a list, in protocol order.');
+            throw InvalidCommandArgumentException::argumentsNotAList($name);
         }
 
         foreach ($arguments as $argument) {
@@ -65,11 +66,11 @@ final readonly class Command
     private static function check(string $name, mixed $argument): void
     {
         if (is_float($argument) && is_nan($argument)) {
-            throw ArgumentException::invalid($name, 'NaN is not a number Redis accepts.');
+            throw InvalidCommandArgumentException::notANumber($name);
         }
 
         if (!is_string($argument) && !is_int($argument) && !is_float($argument) && !$argument instanceof Key) {
-            throw ArgumentException::invalid($name, 'an argument must be a string, an integer, a float or a Key; got ' . get_debug_type($argument) . '.');
+            throw InvalidCommandArgumentException::unsupportedArgument($name, get_debug_type($argument));
         }
     }
 }

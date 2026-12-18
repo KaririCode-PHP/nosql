@@ -9,6 +9,7 @@ use KaririCode\NoSql\Core\Document\Operations;
 use KaririCode\NoSql\Event\CommandExecuted;
 use KaririCode\NoSql\Event\CommandFailed;
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 use KaririCode\NoSql\Exception\OperationTimedOutException;
 use KaririCode\NoSql\Tests\Support\RecordingDispatcher;
 use MongoDB\Driver\Exception\ExecutionTimeoutException;
@@ -64,7 +65,7 @@ final class OperationsTest extends TestCase
     public function aFailureOfThePackageIsReportedAsItIs(): void
     {
         $events = new RecordingDispatcher();
-        $failure = ArgumentException::invalidDocument('bulkWrite', 'x');
+        $failure = InvalidDocumentArgumentException::noBulkOperations();
 
         try {
             (new Operations($events))->run('bulkWrite', static fn(): never => throw $failure, bulk: true);

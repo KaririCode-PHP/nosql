@@ -8,18 +8,20 @@ use KaririCode\Exception\ConflictException;
 use Throwable;
 
 // ── Exception: DuplicateKeyException ─────────────────────────────────
-// A MongoDB write would repeat a value of a unique index (6221).
+// A write that would repeat a unique value (code 6221).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when MongoDB refuses an insert, an update, an upsert or a
- * replacement with error 11000: the document would give a unique index a
- * value it already holds. The family is Conflict, as for a version that
- * changed underneath: the request is sound, the data disagrees. The
- * server's text, which quotes the repeated value, stays in `$reply` and
- * out of the message.
+ * A MongoDB write that would repeat a value of a unique index; the server
+ * text that quotes the value stays in `$reply`.
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract Conflict failure, code NS_6221
+ * (NoSqlCode::DuplicateKey). Its private constructor fixes the code; each
+ * named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value it was given (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -27,32 +29,32 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $mongo->insertOne('users', ['email' => 'ana@example.com']);
- *     } catch (DuplicateKeyException $e) {
- *         // [NS_6221] insertOne failed: the write would repeat a value of a unique index.
- *     }
+ *     $documents->insertOne('users', ['email' => 'a@example.com']);   // DuplicateKeyException NS_6221 the second time
  *
- * References: ADR-006; ADR-017; MongoDB error code 11000 (DuplicateKey).
+ * References: ADR-017; MongoDB error code 11000; KaririCode Specification
+ * 4.8.1 §8.4; ADR-006, ADR-022.
  *
  * @api
  */
 final class DuplicateKeyException extends ConflictException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
     public private(set) string $command = '';
 
+    /** The server's text, which can repeat keys, ids and arguments; never part of the message. */
     public private(set) string $reply = '';
+
+    private function __construct(string $message, ?Throwable $previous = null)
+    {
+        parent::__construct(errorCode: NoSqlCode::DuplicateKey, message: $message, previous: $previous);
+    }
 
     public static function forCommand(string $command, string $reply, Throwable $previous): self
     {
-        $error = new self(
-            errorCode: NoSqlCode::DuplicateKey,
-            message: "{$command} failed: the write would repeat a value of a unique index.",
-            previous: $previous,
-        );
-        $error->command = $command;
-        $error->reply = $reply;
+        $failure = new self($command . ' failed: the write would repeat a value of a unique index.', $previous);
+        $failure->command = $command;
+        $failure->reply = $reply;
 
-        return $error;
+        return $failure;
     }
 }

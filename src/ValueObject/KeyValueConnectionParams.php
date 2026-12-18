@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 
 // ── ValueObject: KeyValueConnectionParams ────────────────────────────
 // Where a Redis connection goes and how long it waits.
@@ -55,19 +56,19 @@ final readonly class KeyValueConnectionParams
         public ?SentinelConfig $sentinel = null,
     ) {
         if (preg_match('/\A[^\s\x00-\x1F\x7F]{1,255}\z/', $host) !== 1) {
-            throw ConfigurationException::invalidOption('host', 'must be 1 to 255 characters, with no spaces or control characters');
+            throw InvalidOptionException::keyValueHost();
         }
 
         if ($port < 1 || $port > 65535) {
-            throw ConfigurationException::invalidOption('port', 'must be between 1 and 65535');
+            throw InvalidOptionException::port();
         }
 
         if ($database < 0) {
-            throw ConfigurationException::invalidOption('database', 'must not be negative');
+            throw InvalidOptionException::negativeDatabase();
         }
 
         if ($username !== null && preg_match('/\A[^\s\x00-\x1F\x7F]+\z/', $username) !== 1) {
-            throw ConfigurationException::invalidOption('username', 'must not be empty or hold spaces or control characters');
+            throw InvalidOptionException::keyValueUsername();
         }
 
         self::positive('timeout', $timeout);
@@ -114,7 +115,7 @@ final readonly class KeyValueConnectionParams
     private static function positive(string $option, float $seconds): void
     {
         if (!is_finite($seconds) || $seconds <= 0.0) {
-            throw ConfigurationException::invalidOption($option, 'must be a number of seconds above zero');
+            throw InvalidOptionException::secondsNotPositive($option);
         }
     }
 }

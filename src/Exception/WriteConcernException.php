@@ -8,17 +8,20 @@ use KaririCode\Exception\RuntimeException;
 use Throwable;
 
 // ── Exception: WriteConcernException ─────────────────────────────────
-// A MongoDB write ran on the primary, but its write concern failed (6222).
+// A write concern the members did not acknowledge (code 6222).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when the primary applied a write but could not satisfy its
- * write concern: too few members to acknowledge it, or the time limit
- * passed first. The write is not rolled back and may still replicate, so
- * the caller must not assume it failed; reading again tells. The
- * server's error code and name go in the message, its text in `$reply`.
+ * A write that took effect on the primary, but whose write concern the
+ * members did not acknowledge in time.
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract Runtime failure, code NS_6222
+ * (NoSqlCode::WriteConcernFailed). Its private constructor fixes the code;
+ * each named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value it was given (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -26,35 +29,36 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $mongo->insertOne('orders', $order);
- *     } catch (WriteConcernException $e) {
- *         // the order may exist: look it up before inserting it again
- *     }
+ *     $documents->insertOne('orders', $order, new WriteOptions(writeConcern: new WriteConcern('majority', 50)));   // WriteConcernException NS_6222
  *
- * References: ADR-006; ADR-018; MongoDB manual, "Write Concern".
+ * References: ADR-018; MongoDB write concern; KaririCode Specification
+ * 4.8.1 §8.4; ADR-006, ADR-022.
  *
  * @api
  */
 final class WriteConcernException extends RuntimeException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
     public private(set) string $command = '';
 
+    /** The server's text, which can repeat keys, ids and arguments; never part of the message. */
     public private(set) string $reply = '';
 
+    /** The server's error code of the write concern error. */
     public private(set) int $serverCode = 0;
+
+    private function __construct(string $message, ?Throwable $previous = null)
+    {
+        parent::__construct(errorCode: NoSqlCode::WriteConcernFailed, message: $message, previous: $previous);
+    }
 
     public static function forCommand(string $command, int $serverCode, string $reply, Throwable $previous): self
     {
-        $error = new self(
-            errorCode: NoSqlCode::WriteConcernFailed,
-            message: "{$command} ran on the primary, but its write concern failed with error {$serverCode}; the write may still replicate.",
-            previous: $previous,
-        );
-        $error->command = $command;
-        $error->reply = $reply;
-        $error->serverCode = $serverCode;
+        $failure = new self($command . ' ran on the primary, but its write concern failed with error ' . $serverCode . '; the write may still replicate.', $previous);
+        $failure->command = $command;
+        $failure->serverCode = $serverCode;
+        $failure->reply = $reply;
 
-        return $error;
+        return $failure;
     }
 }

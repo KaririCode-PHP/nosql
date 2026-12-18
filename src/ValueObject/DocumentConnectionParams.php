@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\ValueObject;
 
+use Closure;
 use KaririCode\NoSql\Enum\ReadConcern;
 use KaririCode\NoSql\Enum\ReadPreference;
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 
 // ── ValueObject: DocumentConnectionParams ────────────────────────────
 // Where a MongoDB deployment is, which database to use and how to talk.
@@ -75,13 +77,13 @@ final readonly class DocumentConnectionParams
         public ReadPreference $readPreference = ReadPreference::Primary,
         public ?ReadConcern $readConcern = null,
     ) {
-        self::check(option: 'database', value: $database, pattern: self::DATABASE, rule: 'must be 1 to 63 characters, none of them a space, a control character or one of /\\."$*<>:|?');
-        self::check(option: 'authSource', value: $authSource, pattern: '/\A(?:\$external|[^\x00-\x20\/\\\\."$*<>:|?]{1,63})\z/', rule: 'must be a database name or "$external"');
+        self::check(value: $database, pattern: self::DATABASE, refused: InvalidOptionException::databaseName(...));
+        self::check(value: $authSource, pattern: '/\A(?:\$external|[^\x00-\x20\/\\\\."$*<>:|?]{1,63})\z/', refused: InvalidOptionException::authSource(...));
         self::checkHosts(hosts: $hosts, srv: $srv, direct: $directConnection);
         self::checkNames(replicaSet: $replicaSet, username: $username, appName: $appName);
 
         if ($tlsCaFile !== null && (!$tls || preg_match('/\A[^\x00]{1,4096}\z/', $tlsCaFile) !== 1)) {
-            throw ConfigurationException::invalidOption('tlsCaFile', 'must be a file path, and needs tls');
+            throw InvalidOptionException::tlsCaFile();
         }
 
         self::positive('serverSelectionTimeout', $serverSelectionTimeout);
@@ -184,25 +186,25 @@ final readonly class DocumentConnectionParams
     private static function checkHosts(array $hosts, bool $srv, bool $direct): void
     {
         if ($hosts === [] || !array_is_list($hosts)) {
-            throw ConfigurationException::invalidOption('hosts', 'must be a list of at least one host');
+            throw InvalidOptionException::noDocumentHosts();
         }
 
         self::checkTopology(hosts: count($hosts), srv: $srv, direct: $direct);
         $ports = array_map(self::port(...), $hosts);
 
         if (in_array(needle: null, haystack: $ports, strict: true) || ($srv && $ports !== [0])) {
-            throw ConfigurationException::invalidOption('hosts', 'must hold "host" or "host:port" entries, with a port from 1 to 65535 and none with srv');
+            throw InvalidOptionException::documentHost();
         }
     }
 
     private static function checkTopology(int $hosts, bool $srv, bool $direct): void
     {
         if (($srv || $direct) && $hosts > 1) {
-            throw ConfigurationException::invalidOption('hosts', 'must hold exactly one host with srv or directConnection');
+            throw InvalidOptionException::oneHostForSrvOrDirect();
         }
 
         if ($srv && $direct) {
-            throw ConfigurationException::invalidOption('directConnection', 'cannot be used with srv');
+            throw InvalidOptionException::directConnectionWithSrv();
         }
     }
 
@@ -221,32 +223,33 @@ final readonly class DocumentConnectionParams
     private static function checkNames(?string $replicaSet, ?string $username, ?string $appName): void
     {
         if ($replicaSet !== null) {
-            self::check(option: 'replicaSet', value: $replicaSet, pattern: '/\A[A-Za-z0-9_.-]{1,64}\z/', rule: 'must be 1 to 64 letters, digits, ".", "_" or "-"');
+            self::check(value: $replicaSet, pattern: '/\A[A-Za-z0-9_.-]{1,64}\z/', refused: InvalidOptionException::replicaSet(...));
         }
 
         if ($username !== null) {
-            self::check(option: 'username', value: $username, pattern: '/\A[^\x00-\x1F\x7F]{1,1024}\z/', rule: 'must not be empty or hold control characters');
+            self::check(value: $username, pattern: '/\A[^\x00-\x1F\x7F]{1,1024}\z/', refused: InvalidOptionException::documentUsername(...));
         }
 
         if ($appName !== null) {
-            self::check(option: 'appName', value: $appName, pattern: '/\A[\x20-\x7E]{1,128}\z/', rule: 'must be 1 to 128 printable ASCII characters');
+            self::check(value: $appName, pattern: '/\A[\x20-\x7E]{1,128}\z/', refused: InvalidOptionException::appName(...));
         }
     }
 
     /**
-     * @param non-empty-string $pattern
+     * @param non-empty-string                     $pattern
+     * @param Closure(): InvalidOptionException $refused the rule of the option
      */
-    private static function check(string $option, string $value, string $pattern, string $rule): void
+    private static function check(string $value, string $pattern, Closure $refused): void
     {
         if (preg_match($pattern, $value) !== 1) {
-            throw ConfigurationException::invalidOption($option, $rule);
+            throw $refused();
         }
     }
 
     private static function positive(string $option, float $seconds): void
     {
         if (!is_finite($seconds) || $seconds <= 0.0) {
-            throw ConfigurationException::invalidOption($option, 'must be a number of seconds above zero');
+            throw InvalidOptionException::secondsNotPositive($option);
         }
     }
 

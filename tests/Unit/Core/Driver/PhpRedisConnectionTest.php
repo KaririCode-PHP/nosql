@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Tests\Unit\Core\Driver;
 
 use KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
 use KaririCode\NoSql\Exception\NoSqlCode;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -97,7 +99,7 @@ final class PhpRedisConnectionTest extends TestCase
         $redis = $this->redis();
         $redis->method('connect')->willReturn(false);
 
-        $this->expectExceptionObject(ConnectionException::connectionFailed(driver: 'phpredis', endpoint: '127.0.0.1:6379'));
+        $this->expectExceptionObject(ConnectionFailedException::toKeyValueStore(driver: 'phpredis', endpoint: '127.0.0.1:6379'));
 
         $this->connection(new KeyValueConnectionParams(), $redis)->connect();
     }
@@ -131,7 +133,7 @@ final class PhpRedisConnectionTest extends TestCase
         $redis->method('auth')->willReturn(false);
         $redis->expects(self::never())->method('select');
 
-        $this->expectExceptionObject(ConnectionException::connectionFailed(driver: 'phpredis', endpoint: '127.0.0.1:6379'));
+        $this->expectExceptionObject(ConnectionFailedException::toKeyValueStore(driver: 'phpredis', endpoint: '127.0.0.1:6379'));
 
         $this->connection(new KeyValueConnectionParams(database: 1, password: 'x'), $redis)->connect();
     }
@@ -144,7 +146,7 @@ final class PhpRedisConnectionTest extends TestCase
         $redis->method('connect')->willReturn(true);
         $redis->method('select')->willReturn(false);
 
-        $this->expectExceptionObject(ConnectionException::connectionFailed(driver: 'phpredis', endpoint: '127.0.0.1:6379'));
+        $this->expectExceptionObject(ConnectionFailedException::toKeyValueStore(driver: 'phpredis', endpoint: '127.0.0.1:6379'));
 
         $this->connection(new KeyValueConnectionParams(database: 99), $redis)->connect();
     }
@@ -234,7 +236,7 @@ final class PhpRedisConnectionTest extends TestCase
         $redis->method('rawcommand')->willReturn([1.5]);
         $redis->method('getLastError')->willReturn(null);
 
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'X', expected: 'a Redis reply', reply: 1.5));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'X', expected: ReplyShape::RedisReply, reply: 1.5));
 
         $this->connection(new KeyValueConnectionParams(), $redis)->execute('X', []);
     }
@@ -484,7 +486,7 @@ final class PhpRedisConnectionTest extends TestCase
         $master = $this->redis();
         $master->method('connect')->willThrowException(new RedisException('Connection refused'));
 
-        $this->expectExceptionObject(ConnectionException::connectionFailed(driver: 'phpredis', endpoint: '10.0.0.9:6390'));
+        $this->expectExceptionObject(ConnectionFailedException::toKeyValueStore(driver: 'phpredis', endpoint: '10.0.0.9:6390'));
 
         $this->connection(new KeyValueConnectionParams(sentinel: new SentinelConfig(['s1:1'], 'mymaster')), $sentinel, $master)->connect();
     }

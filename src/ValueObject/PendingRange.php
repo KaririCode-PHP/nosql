@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
 
 // ── ValueObject: PendingRange ────────────────────────────────────────
 // Which pending entries XPENDING lists: ids, how many, whose.
@@ -41,7 +42,7 @@ final readonly class PendingRange
         public ?string $consumer = null,
     ) {
         if ($count < 1) {
-            throw ArgumentException::invalid('XPENDING', 'the count must be at least 1.');
+            throw InvalidCommandArgumentException::countBelowOne('XPENDING');
         }
     }
 }

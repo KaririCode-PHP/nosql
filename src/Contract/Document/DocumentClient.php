@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Contract\Document;
 
+use KaririCode\NoSql\Exception\NoSqlException;
 use KaririCode\NoSql\ValueObject\AggregateOptions;
 use KaririCode\NoSql\ValueObject\BulkOperation;
 use KaririCode\NoSql\ValueObject\BulkWriteResult;

@@ -1,7 +1,7 @@
 # Contributing to KaririCode NoSQL
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification 4.6.0**. A pull request is mergeable only
+and the **KaririCode Specification 4.8.1**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -14,8 +14,8 @@ when `composer check` passes.
 - Elasticsearch and OpenSearch, one node each, for the Search suite
   (below)
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.8.0, checked against its published SHA-256; pcov or Xdebug for mutation
-  testing
+  1.9.0, checked against its published SHA-256; pcov or Xdebug for mutation
+  testing; Valgrind for the instruction lanes
 
 There is no QA tool in `require-dev`, no Docker and no Makefile: kcode
 installs the toolchain pinned in `devkit.php` into `.kcode/` and runs it
@@ -29,6 +29,7 @@ composer install     # the runtime and Predis, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
+composer perf-cachegrind  # the instruction lanes, under Valgrind
 ```
 
 ### The MongoDB replica set of the Document suite
@@ -101,9 +102,10 @@ that exact name afterwards.
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
 | Security | `composer security` (`kcode secret:scan`) | valid manifest and lock, no advisories in either lock, no secrets |
 | SBOM | `composer sbom` (`kcode sbom`) | CycloneDX 1.5 written to `sbom.cdx.json` |
+| Instruction lanes (§13.4) | `composer perf-cachegrind` (`kcode perf:cachegrind`) | `nosql-keyvalue` and `nosql-search` within 1% of `tools/quality/devkit-instructions.json`, in the `opcache` and `jit` modes (ADR-023) |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V460 record. The `fail-closed` group
+in the QD-V480 record. The `fail-closed` group
 (`kcode test --group=fail-closed`) holds the cases of SPEC-001 §11.4.
 
 ## Code Standards
@@ -115,7 +117,7 @@ in the QD-V460 record. The `fail-closed` group
 3. No `toArray()`/`fromArray()`/`jsonSerialize()`, no getters without logic
    (public readonly properties instead), no Manager/Helper/Util names, no
    duck typing (`method_exists()` and its kin), no `object` parameters.
-4. No shared mutable state (Specification 4.6.0 §12): the only mutable
+4. No shared mutable state (Specification 4.8.1 §12): the only mutable
    state is each driver's open client and the search connection's host
    in use, and the conformance suite lists it.
 5. A command is built in protocol order as a `Command`; keys are `Key`
@@ -123,13 +125,17 @@ in the QD-V460 record. The `fail-closed` group
    method in its group, a decoder in `Replies` when its reply type is new,
    a line in `CommandMappingTest` and a line in the end-to-end check.
 6. Replies are decoded by the Redis command reference and never cast:
-   anything else throws `UnexpectedReplyException`. Document replies go
+   anything else throws an `UnexpectedReplyException`, with the
+   `ReplyShape` the reply should have had. Document replies go
    through `Core\Document\Replies`, and every driver exception through
    `Core\Document\Failures`, the one place that maps them to codes
    (ADR-017).
 7. Every exception carries a code from block NS 6200–6399, implements
    `Exception\NoSqlException` and belongs to one kariricode/contract
-   family through its kariricode/exception base (ADR-006); `src` throws no
+   family through its kariricode/exception base (ADR-006). Each code has
+   its own final class with a private constructor, and each rule its own
+   named constructor, which takes no text from its caller (Specification
+   4.8.1 §8.4; ADR-022); `ExceptionShapeTest` checks it. `src` throws no
    SPL exception, and messages never contain values, keys or credentials.
 8. Only the drivers reach phpredis and Predis; only the Document
    classes reach mongodb/mongodb; only HttpSearchConnection and
@@ -138,14 +144,14 @@ in the QD-V460 record. The `fail-closed` group
    from outside the ecosystem is required: the Search family's HTTP is
    kariricode/service-client's.
 9. Patterns anchor with `\A` and `\z`; comparisons are strict.
-10. Calls with three or more arguments name them (Specification 4.6.0
+10. Calls with three or more arguments name them (Specification 4.8.1
     §30); methods take at most four parameters, with option values where
     Redis or MongoDB take options together.
 
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Specification 4.6.0 §17).
+  side effects, an example and references (Specification 4.8.1 §17).
 - No tautological docs ("Gets the…", "Represents a…") and no
   `{@inheritDoc}`.
 

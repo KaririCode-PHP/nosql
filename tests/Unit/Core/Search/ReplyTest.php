@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Tests\Unit\Core\Search;
 
 use Closure;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\Core\Search\Reply;
+use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;

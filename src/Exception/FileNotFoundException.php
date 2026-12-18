@@ -8,15 +8,19 @@ use KaririCode\Exception\NotFoundException;
 use Throwable;
 
 // ── Exception: FileNotFoundException ─────────────────────────────────
-// No GridFS file has the id that was asked for (6227).
+// No GridFS file with that id (code 6227).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised by GridFsBucket when downloading, deleting or renaming a file
- * whose id the bucket does not hold. The message names the bucket and
- * the command; the id, which the caller already has, stays out of it.
+ * A GridFS bucket that holds no file with the id asked for.
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract NotFound failure, code NS_6227
+ * (NoSqlCode::FileNotFound). Its private constructor fixes the code; each
+ * named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value it was given (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -24,24 +28,32 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $files->download($id, $destination);
- *     } catch (FileNotFoundException $e) {
- *         // [NS_6227] download: the bucket "files" holds no file with that id.
- *     }
+ *     $bucket->download($id);   // FileNotFoundException NS_6227
  *
- * References: ADR-006; ADR-010; GridFS specification.
+ * References: ADR-010; GridFS; KaririCode Specification 4.8.1 §8.4;
+ * ADR-006, ADR-022.
  *
  * @api
  */
 final class FileNotFoundException extends NotFoundException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
+    public private(set) string $command = '';
+
+    /** The bucket that holds no such file. */
+    public private(set) string $bucket = '';
+
+    private function __construct(string $message, ?Throwable $previous = null)
+    {
+        parent::__construct(errorCode: NoSqlCode::FileNotFound, message: $message, previous: $previous);
+    }
+
     public static function inBucket(string $command, string $bucket, Throwable $previous): self
     {
-        return new self(
-            errorCode: NoSqlCode::FileNotFound,
-            message: "{$command}: the bucket " . self::quote($bucket) . ' holds no file with that id.',
-            previous: $previous,
-        );
+        $failure = new self($command . ': the bucket ' . self::quote($bucket) . ' holds no file with that id.', $previous);
+        $failure->command = $command;
+        $failure->bucket = $bucket;
+
+        return $failure;
     }
 }

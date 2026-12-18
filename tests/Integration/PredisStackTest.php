@@ -6,15 +6,15 @@ namespace KaririCode\NoSql\Tests\Integration;
 
 use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
 use KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection;
+use KaririCode\NoSql\Core\KeyValue\Command;
+use KaririCode\NoSql\Core\KeyValue\Key;
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\Event\CommandExecuted;
 use KaririCode\NoSql\Event\CommandFailed;
 use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConnectionException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\TransactionException;
-use KaririCode\NoSql\Core\KeyValue\Command;
-use KaririCode\NoSql\Core\KeyValue\Key;
-use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\Tests\Support\RecordingDispatcher;
 use KaririCode\NoSql\Tests\Support\ScriptedPredisNode;
 use KaririCode\NoSql\ValueObject\Consumer;

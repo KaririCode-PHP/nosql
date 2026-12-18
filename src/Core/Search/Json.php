@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Search;
 
 use JsonException;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\UnexpectedSearchReplyException;
 
 // ── Search: Json ─────────────────────────────────────────────────────
 // Bodies in, answers out: JSON objects as PHP arrays, both ways.
@@ -44,13 +47,13 @@ final class Json
     public static function object(string $command, array $body): string
     {
         if ($body !== [] && array_is_list($body)) {
-            throw ArgumentException::invalidSearch($command, 'a body must be a JSON object: an array with string keys.');
+            throw InvalidSearchArgumentException::bodyNotAnObject($command);
         }
 
         try {
             return $body === [] ? '{}' : json_encode(value: $body, flags: self::FLAGS);
         } catch (JsonException $error) {
-            throw ArgumentException::invalidSearch(command: $command, rule: 'the body must encode as JSON: valid UTF-8, no resource, no NaN or infinity.', previous: $error);
+            throw InvalidSearchArgumentException::bodyNotEncodable(command: $command, previous: $error);
         }
     }
 
@@ -66,14 +69,14 @@ final class Json
         }
 
         if (!str_starts_with(ltrim($body), '{')) {
-            throw UnexpectedReplyException::forSearch(command: $command, expected: 'a JSON object', reply: $body);
+            throw UnexpectedSearchReplyException::forRequest(command: $command, expected: ReplyShape::JsonObject, reply: $body);
         }
 
         try {
             // A body that opens with "{" and decodes is an object, so an array.
             return (array) json_decode(json: $body, associative: true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            throw UnexpectedReplyException::forSearch(command: $command, expected: 'a JSON object', reply: $body);
+            throw UnexpectedSearchReplyException::forRequest(command: $command, expected: ReplyShape::JsonObject, reply: $body);
         }
     }
 

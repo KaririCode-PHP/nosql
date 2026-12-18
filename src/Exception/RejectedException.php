@@ -7,17 +7,20 @@ namespace KaririCode\NoSql\Exception;
 use KaririCode\Exception\ResourceExhaustedException;
 
 // ── Exception: RejectedException ─────────────────────────────────────
-// The search cluster refused a request it had no capacity for (6304).
+// A request the cluster had no capacity for (code 6304).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when Elasticsearch or OpenSearch answers 429: a thread pool
- * queue is full (`es_rejected_execution_exception`) or a circuit breaker
- * tripped (`circuit_breaking_exception`). Nothing ran, so the request can
- * be sent again later; `$retryAfterSeconds` holds the server's
- * Retry-After when it sent one. The family is ResourceExhausted.
+ * A search request the cluster refused for lack of capacity (429): nothing
+ * ran; `$retryAfterSeconds` says when to try again when the cluster said.
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract ResourceExhausted failure, code NS_6304
+ * (NoSqlCode::SearchRejected). Its private constructor fixes the code;
+ * each named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value it was given (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -25,32 +28,32 @@ use KaririCode\Exception\ResourceExhaustedException;
  *
  * Example:
  *
- *     try {
- *         $search->bulk($actions);
- *     } catch (RejectedException $e) {
- *         sleep($e->retryAfterSeconds ?? 1); // then send the same actions again
- *     }
+ *     $search->bulk($actions);   // RejectedException NS_6304
  *
- * References: ADR-006; ADR-020; Elasticsearch, "Thread pools" and "Circuit breaker errors".
+ * References: ADR-020; RFC 9110 §10.2.3; KaririCode Specification 4.8.1
+ * §8.4; ADR-006, ADR-022.
  *
  * @api
  */
 final class RejectedException extends ResourceExhaustedException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
     public private(set) string $command = '';
 
+    /** The type of the search error (`es_rejected_execution_exception`), when it has the form of one. */
     public private(set) string $errorType = '';
+
+    private function __construct(string $message, ?int $retryAfterSeconds)
+    {
+        parent::__construct(errorCode: NoSqlCode::SearchRejected, message: $message, retryAfterSeconds: $retryAfterSeconds);
+    }
 
     public static function forRequest(string $command, string $errorType, ?int $retryAfterSeconds): self
     {
-        $error = new self(
-            errorCode: NoSqlCode::SearchRejected,
-            message: "{$command} was refused: the search cluster has no capacity for it now; nothing ran.",
-            retryAfterSeconds: $retryAfterSeconds,
-        );
-        $error->command = $command;
-        $error->errorType = preg_match('/\A[a-z][a-z0-9_]{0,99}\z/', $errorType) === 1 ? $errorType : '';
+        $failure = new self("{$command} was refused: the search cluster has no capacity for it now; nothing ran.", $retryAfterSeconds);
+        $failure->command = $command;
+        $failure->errorType = preg_match('/\A[a-z][a-z0-9_]{0,99}\z/', $errorType) === 1 ? $errorType : '';
 
-        return $error;
+        return $failure;
     }
 }

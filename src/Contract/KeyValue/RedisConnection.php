@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Contract\KeyValue;
 
 use KaririCode\NoSql\Contract\NoSqlConnection;
+use KaririCode\NoSql\Exception\CommandFailedException;
 
 // ── Contract: RedisConnection ────────────────────────────────────────
 // Sends one command of the Redis protocol and returns its reply.

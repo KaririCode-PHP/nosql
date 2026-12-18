@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
@@ -67,7 +68,7 @@ final readonly class SearchConnectionParams
         public string $apiKey = '',
     ) {
         if ($hosts === [] || !array_is_list($hosts)) {
-            throw ConfigurationException::invalidOption('hosts', 'must be a list of at least one base URL');
+            throw InvalidOptionException::noSearchHosts();
         }
 
         $this->endpoints = array_map(self::endpointOf(...), $hosts);
@@ -75,7 +76,7 @@ final readonly class SearchConnectionParams
         self::checkCredentials(username: $username, password: $password, apiKey: $apiKey);
 
         if (($username !== null || $apiKey !== '') && array_filter($this->endpoints, self::exposed(...)) !== []) {
-            throw ConfigurationException::invalidOption('hosts', 'must use https to send credentials, unless the host is the loopback');
+            throw InvalidOptionException::credentialsOverHttp();
         }
     }
 
@@ -110,13 +111,13 @@ final readonly class SearchConnectionParams
     private static function endpointOf(mixed $url): ServiceEndpoint
     {
         if (!is_string($url) || preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) !== 1) {
-            throw self::badHost();
+            throw InvalidOptionException::searchHostUrl();
         }
 
         $parts = parse_url($url);
 
         if (!self::base($parts)) {
-            throw self::badHost();
+            throw InvalidOptionException::searchHostUrl();
         }
 
         $tls = $parts['scheme'] === 'https';
@@ -130,13 +131,8 @@ final readonly class SearchConnectionParams
                 basePath: rtrim($parts['path'] ?? '', '/'),
             );
         } catch (ServiceClientException $error) {
-            throw ConfigurationException::invalidOption(option: 'hosts', rule: 'must name each host by a host name or an IP address', previous: $error);
+            throw InvalidOptionException::searchHostName($error);
         }
-    }
-
-    private static function badHost(): ConfigurationException
-    {
-        return ConfigurationException::invalidOption('hosts', 'must hold http or https URLs with a host, an optional port and path, and no credentials, query or fragment');
     }
 
     /**
@@ -160,19 +156,19 @@ final readonly class SearchConnectionParams
     private static function checkCredentials(?string $username, string $password, string $apiKey): void
     {
         if ($username !== null && $apiKey !== '') {
-            throw ConfigurationException::invalidOption('apiKey', 'cannot be used with a username');
+            throw InvalidOptionException::apiKeyWithUsername();
         }
 
         if ($username !== null && preg_match('/\A[^\x00-\x1F\x7F:]{1,1024}\z/', $username) !== 1) {
-            throw ConfigurationException::invalidOption('username', 'must not be empty or hold a colon or a control character');
+            throw InvalidOptionException::searchUsername();
         }
 
         if ($username === null && $password !== '') {
-            throw ConfigurationException::invalidOption('password', 'needs a username');
+            throw InvalidOptionException::passwordWithoutUsername();
         }
 
         if ($apiKey !== '' && preg_match('/\A[A-Za-z0-9+\/=_.:-]{1,4096}\z/', $apiKey) !== 1) {
-            throw ConfigurationException::invalidOption('apiKey', 'must be the encoded key the cluster returned');
+            throw InvalidOptionException::apiKeyEncoding();
         }
     }
 

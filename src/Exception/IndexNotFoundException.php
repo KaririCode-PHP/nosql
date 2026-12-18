@@ -7,18 +7,19 @@ namespace KaririCode\NoSql\Exception;
 use KaririCode\Exception\NotFoundException;
 
 // ── Exception: IndexNotFoundException ────────────────────────────────
-// A search request named an index or alias that does not exist (6305).
+// An index or alias that does not exist (code 6305).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when Elasticsearch or OpenSearch answers 404 with
- * `index_not_found_exception`: the request named an index or an alias
- * the cluster does not have. A missing document is not this: `get()`
- * answers null, `delete()` false and `update()` WriteResult::NotFound.
- * The message names no index, since index names can carry tenant or
- * user data; the server's reason, which does, stays in `$reply`.
+ * A search request on an index or alias that does not exist.
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract NotFound failure, code NS_6305
+ * (NoSqlCode::IndexNotFound). Its private constructor fixes the code; each
+ * named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value it was given (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -26,31 +27,32 @@ use KaririCode\Exception\NotFoundException;
  *
  * Example:
  *
- *     try {
- *         $search->search('orders-2026', ['query' => ['match_all' => (object) []]]);
- *     } catch (IndexNotFoundException $e) {
- *         // [NS_6305] search failed: the index or alias does not exist.
- *     }
+ *     $search->get('nope', '1');   // IndexNotFoundException NS_6305
  *
- * References: ADR-006; ADR-020.
+ * References: ADR-020; KaririCode Specification 4.8.1 §8.4; ADR-006,
+ * ADR-022.
  *
  * @api
  */
 final class IndexNotFoundException extends NotFoundException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
     public private(set) string $command = '';
 
+    /** The server's text, which can repeat keys, ids and arguments; never part of the message. */
     public private(set) string $reply = '';
+
+    private function __construct(string $message)
+    {
+        parent::__construct(errorCode: NoSqlCode::IndexNotFound, message: $message);
+    }
 
     public static function forRequest(string $command, string $reply): self
     {
-        $error = new self(
-            errorCode: NoSqlCode::IndexNotFound,
-            message: "{$command} failed: the index or alias does not exist.",
-        );
-        $error->command = $command;
-        $error->reply = $reply;
+        $failure = new self($command . ' failed: the index or alias does not exist.');
+        $failure->command = $command;
+        $failure->reply = $reply;
 
-        return $error;
+        return $failure;
     }
 }

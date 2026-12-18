@@ -6,18 +6,18 @@ namespace KaririCode\NoSql\Tests\Integration\Core\Search;
 
 use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
 use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+use KaririCode\NoSql\Core\Search\RestSearchClient;
 use KaririCode\NoSql\Enum\Refresh;
 use KaririCode\NoSql\Enum\WriteResult;
 use KaririCode\NoSql\Event\CommandExecuted;
 use KaririCode\NoSql\Event\CommandFailed;
 use KaririCode\NoSql\Exception\ArgumentException;
-use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConnectionException;
 use KaririCode\NoSql\Exception\IndexNotFoundException;
 use KaririCode\NoSql\Exception\NoSqlException;
 use KaririCode\NoSql\Exception\SearchBulkFailedException;
+use KaririCode\NoSql\Exception\SearchRequestFailedException;
 use KaririCode\NoSql\Exception\VersionConflictException;
-use KaririCode\NoSql\Core\Search\RestSearchClient;
 use KaririCode\NoSql\Tests\Support\RecordingDispatcher;
 use KaririCode\NoSql\ValueObject\AliasAction;
 use KaririCode\NoSql\ValueObject\SearchBulkAction;
@@ -25,10 +25,10 @@ use KaririCode\NoSql\ValueObject\SearchConnectionParams;
 use KaririCode\NoSql\ValueObject\SearchHit;
 use KaririCode\NoSql\ValueObject\StoredDocument;
 use KaririCode\NoSql\ValueObject\WriteOptions;
+use KaririCode\ServiceClient\Contract\Transport;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use KaririCode\ServiceClient\Contract\Transport;
 
 /**
  * The Search family against a real server, the same tests for each one:
@@ -340,7 +340,7 @@ abstract class SearchTestCase extends TestCase
         try {
             $this->search->search($index, ['query' => ['no_such_query' => (object) []]]);
             self::fail('The bad query was accepted.');
-        } catch (CommandFailedException $error) {
+        } catch (SearchRequestFailedException $error) {
             self::assertSame([400, 'parsing_exception'], [$error->serverCode, $error->errorType]);
             self::assertSame('[NS_6300] search failed: the server answered 400 (parsing_exception).', $error->getMessage());
             self::assertStringContainsString('no_such_query', $error->reply);
@@ -377,7 +377,7 @@ abstract class SearchTestCase extends TestCase
         try {
             $this->search->createIndex($index);
             self::fail('The index was created twice.');
-        } catch (CommandFailedException $error) {
+        } catch (SearchRequestFailedException $error) {
             self::assertSame([400, 'resource_already_exists_exception'], [$error->serverCode, $error->errorType]);
         }
 

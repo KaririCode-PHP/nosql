@@ -11,6 +11,7 @@ use KaririCode\NoSql\Core\Document\MongoDocumentClient;
 use KaririCode\NoSql\Enum\ReturnDocument;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\DocumentCommandFailedException;
 use KaririCode\NoSql\Exception\DuplicateKeyException;
 use KaririCode\NoSql\ValueObject\BulkOperation;
 use KaririCode\NoSql\ValueObject\FindAndModifyOptions;
@@ -274,7 +275,7 @@ final class TransactionTest extends MongoDbTestCase
                 $tx->insertOne('orders', ['_id' => 1]);
             });
             self::fail('The commit was accepted.');
-        } catch (CommandFailedException $error) {
+        } catch (DocumentCommandFailedException $error) {
             self::assertSame('[NS_6220] transaction failed: the server answered with error 2 (BadValue).', $error->getMessage());
             self::assertSame(2, $error->serverCode);
         }

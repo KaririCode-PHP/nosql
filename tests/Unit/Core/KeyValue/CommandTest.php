@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Tests\Unit\Core\KeyValue;
 
-use KaririCode\NoSql\Exception\ArgumentException;
-use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Core\KeyValue\Command;
 use KaririCode\NoSql\Core\KeyValue\Key;
+use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
+use KaririCode\NoSql\Exception\NoSqlCode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -52,7 +53,7 @@ final class CommandTest extends TestCase
     #[DataProvider('invalidNames')]
     public function refusesAMalformedName(string $name): void
     {
-        $this->expectExceptionObject(ArgumentException::invalid('Command', 'the name must start with a letter and hold only letters, digits, "_" or "-".'));
+        $this->expectExceptionObject(InvalidCommandArgumentException::commandName());
 
         new Command($name);
     }
@@ -71,7 +72,7 @@ final class CommandTest extends TestCase
     #[Test]
     public function refusesArgumentsThatAreNotAList(): void
     {
-        $this->expectExceptionObject(ArgumentException::invalid('SET', 'the arguments must be a list, in protocol order.'));
+        $this->expectExceptionObject(InvalidCommandArgumentException::argumentsNotAList('SET'));
 
         /** @phpstan-ignore argument.type (the run-time check is the point) */
         new Command('SET', ['key' => new Key('a'), 'value' => 'v']);
@@ -93,7 +94,7 @@ final class CommandTest extends TestCase
     #[DataProvider('foreignArguments')]
     public function refusesAnArgumentOfAnotherType(mixed $argument, string $type): void
     {
-        $this->expectExceptionObject(ArgumentException::invalid('SET', "an argument must be a string, an integer, a float or a Key; got {$type}."));
+        $this->expectExceptionObject(InvalidCommandArgumentException::unsupportedArgument('SET', $type));
 
         /** @phpstan-ignore argument.type (the run-time check is the point) */
         new Command('SET', [new Key('a'), $argument]);

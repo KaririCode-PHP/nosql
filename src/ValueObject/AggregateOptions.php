@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 
 // ── ValueObject: AggregateOptions ────────────────────────────────────
 // Whether an aggregation may spill to disk, and for how long it runs.
@@ -41,7 +42,7 @@ final readonly class AggregateOptions
         public ?int $maxTimeMs = null,
     ) {
         if ($maxTimeMs !== null && $maxTimeMs < 1) {
-            throw ArgumentException::invalidDocument('aggregate', 'the time limit must be at least 1 millisecond.');
+            throw InvalidDocumentArgumentException::timeLimitBelowOneMillisecond('aggregate');
         }
     }
 }

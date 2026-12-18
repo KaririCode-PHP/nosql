@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 
 // ── ValueObject: SentinelConfig ──────────────────────────────────────
 // The Sentinels to ask, and the master they watch.
@@ -54,15 +55,15 @@ final readonly class SentinelConfig
         public string $password = '',
     ) {
         if ($sentinels === [] || !array_is_list($sentinels)) {
-            throw ConfigurationException::invalidOption('sentinel.sentinels', 'must list at least one Sentinel address');
+            throw InvalidOptionException::noSentinels();
         }
 
         if (preg_match('/\A[A-Za-z0-9._-]+\z/', $service) !== 1) {
-            throw ConfigurationException::invalidOption('sentinel.service', 'must hold only letters, digits, ".", "_" or "-"');
+            throw InvalidOptionException::sentinelService();
         }
 
         if ($username !== null && preg_match('/\A[^\s\x00-\x1F\x7F]+\z/', $username) !== 1) {
-            throw ConfigurationException::invalidOption('sentinel.username', 'must not be empty or hold spaces or control characters');
+            throw InvalidOptionException::sentinelUsername();
         }
 
         $this->addresses = array_map(self::address(...), $sentinels);
@@ -82,7 +83,7 @@ final readonly class SentinelConfig
             : false;
 
         if ($port === false) {
-            throw ConfigurationException::invalidOption('sentinel.sentinels', 'must hold "host:port" addresses, with ports from 1 to 65535');
+            throw InvalidOptionException::sentinelAddress();
         }
 
         return [$match[1], $port];

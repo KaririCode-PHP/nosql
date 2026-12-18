@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 
 // ── ValueObject: SearchRequest ───────────────────────────────────────
 // One HTTP request to Elasticsearch or OpenSearch, before it has a host.
@@ -58,23 +59,23 @@ final readonly class SearchRequest
         public bool $safe = false,
     ) {
         if (!in_array(needle: $method, haystack: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'], strict: true)) {
-            throw ArgumentException::invalidSearch('request', 'the method must be GET, HEAD, POST, PUT or DELETE.');
+            throw InvalidSearchArgumentException::requestMethod();
         }
 
         if (preg_match('#\A(?!.*/\.\.?(?:/|\z))/[^?\#\x00-\x20\x7F]*\z#', $path) !== 1) {
-            throw ArgumentException::invalidSearch('request', 'the path must start with "/" and hold no "..", "?", "#", space or control character.');
+            throw InvalidSearchArgumentException::requestPath();
         }
 
         if ($contentType !== self::JSON && $contentType !== self::NDJSON) {
-            throw ArgumentException::invalidSearch('request', 'the content type must be application/json or application/x-ndjson.');
+            throw InvalidSearchArgumentException::requestContentType();
         }
 
         if (preg_match('/\A[A-Za-z][A-Za-z0-9_]{0,63}\z/', $operation) !== 1) {
-            throw ArgumentException::invalidSearch('request', 'the operation must be a name of letters, digits and "_".');
+            throw InvalidSearchArgumentException::requestOperation();
         }
 
         if ($safe && $method !== 'POST') {
-            throw ArgumentException::invalidSearch('request', 'only a POST is marked safe: GET and HEAD are safe already, PUT and DELETE change the cluster.');
+            throw InvalidSearchArgumentException::safeOnlyForPost();
         }
     }
 

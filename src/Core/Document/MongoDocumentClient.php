@@ -9,10 +9,11 @@ use Generator;
 use IteratorIterator;
 use KaririCode\NoSql\Contract\Document\DocumentClient;
 use KaririCode\NoSql\Contract\Document\DocumentConnection;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Enum\ReturnDocument;
-use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\UnexpectedDocumentReplyException;
 use KaririCode\NoSql\ValueObject\AggregateOptions;
 use KaririCode\NoSql\ValueObject\BulkOperation;
 use KaririCode\NoSql\ValueObject\BulkWriteResult;
@@ -94,7 +95,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('insertMany', $collection);
 
         if ($documents === [] || !array_is_list($documents)) {
-            throw ArgumentException::invalidDocument('insertMany', 'the documents must be a list of at least one.');
+            throw InvalidDocumentArgumentException::noDocuments();
         }
 
         $ids = $this->operations->run(
@@ -222,7 +223,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('aggregate', $collection);
 
         if (is_array($pipeline) && (!array_is_list($pipeline) || array_filter($pipeline, is_array(...)) !== $pipeline)) {
-            throw ArgumentException::invalidDocument('aggregate', 'the pipeline must be a list of stages, each an array.');
+            throw InvalidDocumentArgumentException::pipelineNotStages();
         }
 
         $settings = [...$this->options(), ...Settings::aggregate($options)];
@@ -256,7 +257,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('findOneAndDelete', $collection);
 
         if ($options !== null && ($options->upsert || $options->returnDocument === ReturnDocument::After)) {
-            throw ArgumentException::invalidDocument('findOneAndDelete', 'it returns the deleted document: After and an upsert do not apply.');
+            throw InvalidDocumentArgumentException::afterOrUpsertOnDelete();
         }
 
         $settings = [...$this->options(), ...Settings::selection($options)];
@@ -272,7 +273,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('createIndex', $collection);
 
         if ($keys === []) {
-            throw ArgumentException::invalidDocument('createIndex', 'an index needs at least one key.');
+            throw InvalidDocumentArgumentException::indexWithoutKeys();
         }
 
         $settings = [...$this->options(), ...Settings::index($options)];
@@ -286,7 +287,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $handle = $this->collection('dropIndex', $collection);
 
         if (preg_match('/\A[^\x00]{1,127}\z/', $name) !== 1 || $name === '*' || $name === '_id_') {
-            throw ArgumentException::invalidDocument('dropIndex', 'the name must be one index other than "_id_"; "*" would drop them all.');
+            throw InvalidDocumentArgumentException::indexNotDroppable();
         }
 
         $this->operations->run('dropIndex', function () use ($handle, $name): void {
@@ -348,7 +349,7 @@ final readonly class MongoDocumentClient implements DocumentClient
         $name = array_key_first($command);
 
         if (!is_string($name) || preg_match('/\A[A-Za-z][A-Za-z0-9_]{0,63}\z/', $name) !== 1) {
-            throw ArgumentException::invalidDocument('runCommand', 'the command must start with its name, a key of letters, digits and "_".');
+            throw InvalidDocumentArgumentException::commandWithoutName();
         }
 
         $database = $this->connection->database();
@@ -360,7 +361,7 @@ final readonly class MongoDocumentClient implements DocumentClient
     public function transaction(callable $work): mixed
     {
         if ($this->session !== null) {
-            throw ArgumentException::invalidDocument('transaction', 'transactions do not nest: this client already runs in one.');
+            throw InvalidDocumentArgumentException::nestedTransaction();
         }
 
         $session = $this->connection->startSession();
@@ -377,7 +378,7 @@ final readonly class MongoDocumentClient implements DocumentClient
             $session->endSession();
         }
 
-        return $results === [] ? throw UnexpectedReplyException::forDocument(command: 'transaction', expected: 'the result of the work', reply: null) : $results[0];
+        return $results === [] ? throw UnexpectedDocumentReplyException::forCommand(command: 'transaction', expected: ReplyShape::WorkResult, reply: null) : $results[0];
     }
 
     // ── Internals ────────────────────────────────────────────────────────
@@ -469,12 +470,12 @@ final readonly class MongoDocumentClient implements DocumentClient
     private static function models(array $operations): array
     {
         if ($operations === [] || !array_is_list($operations)) {
-            throw ArgumentException::invalidDocument('bulkWrite', 'the operations must be a list of at least one.');
+            throw InvalidDocumentArgumentException::noBulkOperations();
         }
 
         return array_map(static function (mixed $operation): array {
             if (!$operation instanceof BulkOperation) {
-                throw ArgumentException::invalidDocument('bulkWrite', 'each operation must be a BulkOperation.');
+                throw InvalidDocumentArgumentException::notABulkOperation();
             }
 
             $options = ['upsert' => $operation->upsert];

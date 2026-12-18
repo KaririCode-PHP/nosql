@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\NoSql\Contract\Document\DocumentConnection;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\FileNotFoundException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 use KaririCode\NoSql\ValueObject\FindOptions;
 use MongoDB\GridFS\Bucket;
 use MongoDB\GridFS\Exception\FileNotFoundException as LibraryFileNotFoundException;
@@ -153,6 +154,6 @@ final readonly class GridFsBucket
     {
         return is_resource($stream) && get_resource_type($stream) === 'stream'
             ? $stream
-            : throw ArgumentException::invalidDocument($command, 'the file must be an open stream.');
+            : throw InvalidDocumentArgumentException::notAStream($command);
     }
 }

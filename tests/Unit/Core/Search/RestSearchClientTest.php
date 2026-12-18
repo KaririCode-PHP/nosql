@@ -4,18 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Tests\Unit\Core\Search;
 
-use KaririCode\NoSql\Enum\Refresh;
-use KaririCode\NoSql\Enum\WriteResult;
-use KaririCode\NoSql\Event\CommandExecuted;
-use KaririCode\NoSql\Event\CommandFailed;
-use KaririCode\NoSql\Exception\ArgumentException;
-use KaririCode\NoSql\Exception\CommandFailedException;
-use KaririCode\NoSql\Exception\ConnectionException;
-use KaririCode\NoSql\Exception\IndexNotFoundException;
-use KaririCode\NoSql\Exception\OperationTimedOutException;
-use KaririCode\NoSql\Exception\SearchBulkFailedException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
-use KaririCode\NoSql\Exception\VersionConflictException;
 use KaririCode\NoSql\Core\Search\Failures;
 use KaririCode\NoSql\Core\Search\Json;
 use KaririCode\NoSql\Core\Search\Names;
@@ -23,6 +11,19 @@ use KaririCode\NoSql\Core\Search\Operations;
 use KaririCode\NoSql\Core\Search\Reply;
 use KaririCode\NoSql\Core\Search\RestSearchClient;
 use KaririCode\NoSql\Core\Search\Tally;
+use KaririCode\NoSql\Enum\Refresh;
+use KaririCode\NoSql\Enum\WriteResult;
+use KaririCode\NoSql\Event\CommandExecuted;
+use KaririCode\NoSql\Event\CommandFailed;
+use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\IndexNotFoundException;
+use KaririCode\NoSql\Exception\OperationTimedOutException;
+use KaririCode\NoSql\Exception\SearchBulkFailedException;
+use KaririCode\NoSql\Exception\SearchRequestFailedException;
+use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\VersionConflictException;
 use KaririCode\NoSql\Tests\Support\RecordingDispatcher;
 use KaririCode\NoSql\Tests\Support\ScriptedSearchConnection;
 use KaririCode\NoSql\ValueObject\AliasAction;
@@ -473,7 +474,7 @@ final class RestSearchClientTest extends TestCase
         $events = new RecordingDispatcher();
         $connection = new ScriptedSearchConnection(
             ScriptedSearchConnection::json(200, ['_scroll_id' => 's1', 'took' => 1, 'timed_out' => false, 'hits' => ['hits' => []]]),
-            ConnectionException::searchConnectionLost('clearScroll'),
+            ConnectionLostException::searchWrite('clearScroll'),
         );
 
         self::assertSame([], iterator_to_array((new RestSearchClient($connection, $events))->scan('o'), false));
@@ -699,7 +700,7 @@ final class RestSearchClientTest extends TestCase
         try {
             $search->search('o', ['query' => ['nope' => (object) []]]);
             self::fail('The error answer was not reported.');
-        } catch (CommandFailedException $error) {
+        } catch (SearchRequestFailedException $error) {
             self::assertSame([400, 'parsing_exception', 'unknown query [nope]'], [$error->serverCode, $error->errorType, $error->reply]);
             self::assertSame('[NS_6300] search failed: the server answered 400 (parsing_exception).', $error->getMessage());
         }

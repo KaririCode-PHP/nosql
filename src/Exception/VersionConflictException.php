@@ -7,19 +7,20 @@ namespace KaririCode\NoSql\Exception;
 use KaririCode\Exception\ConflictException;
 
 // ── Exception: VersionConflictException ──────────────────────────────
-// A search write met a document that exists or that changed (6301).
+// A document that changed since it was read (code 6301).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when Elasticsearch or OpenSearch answers 409 with
- * `version_conflict_engine_exception`: `create()` met a document that
- * already has the id, a write asked for a sequence number and primary
- * term that no longer match, or a delete by query met documents that
- * changed while it ran. The family is Conflict: the request is sound, the
- * data disagrees, so the caller reads again and decides. The server's
- * reason, which quotes the id, stays in `$reply`.
+ * A search write whose document already exists, or changed since it was
+ * read (409).
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract Conflict failure, code NS_6301
+ * (NoSqlCode::VersionConflict). Its private constructor fixes the code;
+ * each named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value it was given (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -27,31 +28,32 @@ use KaririCode\Exception\ConflictException;
  *
  * Example:
  *
- *     try {
- *         $search->create('orders', '1042', $order);
- *     } catch (VersionConflictException $e) {
- *         // [NS_6301] create failed: the document already exists or changed since it was read.
- *     }
+ *     $search->create('orders', '7', $order);   // VersionConflictException NS_6301 when 7 exists
  *
- * References: ADR-006; ADR-020; Elasticsearch, "Optimistic concurrency control".
+ * References: ADR-020; optimistic concurrency control; KaririCode
+ * Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *
  * @api
  */
 final class VersionConflictException extends ConflictException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
     public private(set) string $command = '';
 
+    /** The server's text, which can repeat keys, ids and arguments; never part of the message. */
     public private(set) string $reply = '';
+
+    private function __construct(string $message)
+    {
+        parent::__construct(errorCode: NoSqlCode::VersionConflict, message: $message);
+    }
 
     public static function forRequest(string $command, string $reply): self
     {
-        $error = new self(
-            errorCode: NoSqlCode::VersionConflict,
-            message: "{$command} failed: the document already exists or changed since it was read.",
-        );
-        $error->command = $command;
-        $error->reply = $reply;
+        $failure = new self($command . ' failed: the document already exists or changed since it was read.');
+        $failure->command = $command;
+        $failure->reply = $reply;
 
-        return $error;
+        return $failure;
     }
 }

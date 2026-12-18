@@ -19,7 +19,7 @@ use KaririCode\Exception\NotFoundException;
  * code; each named constructor states one rule.
  *
  * Preconditions: built only by its named constructors; a message states
- * the rule and never repeats a value it was given (E-047).
+ * the rule and never repeats a value a client supplied (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *

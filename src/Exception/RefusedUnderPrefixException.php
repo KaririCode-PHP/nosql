@@ -21,7 +21,7 @@ use KaririCode\Exception\ValidationException;
  * so a catch of that name takes it with the other failures of its block.
  *
  * Preconditions: built only by its named constructors; a message states
- * the rule and never repeats a value it was given (E-047).
+ * the rule and never repeats a value a client supplied (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *

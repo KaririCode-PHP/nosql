@@ -31,8 +31,8 @@ one node each on 127.0.0.1, as `.github/workflows/ci.yml` starts them.
 | Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 116 file(s) in 171 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `composer perf-cachegrind` | every lane within 1% of the baseline (§13.4) | nosql-keyvalue 9,890,418 (opcache) and 7,521,130 (jit), nosql-search 66,173,706 (opcache) and 58,047,529 (jit) instructions per steady pass, PHP 8.4.28, with `opcache.file_update_protection=0`; a pass serves 100 requests of six commands under a key prefix, and 100 requests of a search of 20 hits, a GET and an index (local run; ADR-023) | pass |
 | Tests | `composer test` | every suite passes; failOn* set | 990 tests, 15002 assertions; the Document suite against MongoDB 9.0.9, the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 | pass |
-| Lowest dependencies | `composer update --prefer-lowest`, `composer test` on PHP 8.5.13 | every suite passes | 863 tests, 10650 assertions on mongodb/mongodb 2.5.0, kariricode/contract 2.14.1, kariricode/exception 2.1.4, kariricode/service-client 5.0.0, psr/log 1.1.4 | pass |
-| Mutation | `composer mutation` (one mutant at a time) | MSI and covered MSI ≥ 80% | covered-code MSI 99%, mutation code coverage 100%, 5 escaped | pass |
+| Lowest dependencies | `composer update --prefer-lowest`, `composer test` on PHP 8.5.14 | every suite passes | 990 tests, 14990 assertions on mongodb/mongodb 2.5.0, kariricode/contract 2.14.1, kariricode/exception 2.1.4, kariricode/service-client 5.0.0, psr/log 1.1.4 | pass |
+| Mutation | `composer mutation` (one mutant at a time) | MSI and covered MSI ≥ 80% | 2837 mutants: 2827 killed, 3 errors, 1 syntax error and 1 time-out (detected), 5 escaped (equivalent, below); covered-code MSI 99%, mutation code coverage 100%; 7 min 34 s | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 17 examples: 0 passed, 0 failed, 17 illustrative not run. | pass |
@@ -86,15 +86,15 @@ same versions:
 | Mutant | Why no test can kill it |
 |---|---|
 | `Failures.php:150`, `&&` to `\|\|` in the name of the server's error | Every reply of the server carries `codeName` as a string; the driver's `CommandException` cannot be built with a reply outside the driver |
-| `MongoDocumentClient.php:380`, the `throw` of an empty result removed | Unreachable: `with_transaction()` either runs the work, which stores its result, or throws |
-| `MongoDbConnection.php:65`, `ping: 1` to 0 and to 2 (two mutants) | The server answers a ping whatever its value |
-| `MongoDbConnection.php:125`, `\|\|` to `&&` in the check for the extension | The suites run with ext-mongodb loaded; the check guards a deployment without it |
+| `MongoDocumentClient.php:381`, the `throw` of an empty result removed | Unreachable: `with_transaction()` either runs the work, which stores its result, or throws |
+| `MongoDbConnection.php:67`, `ping: 1` to 0 and to 2 (two mutants) | The server answers a ping whatever its value |
+| `MongoDbConnection.php:127`, `\|\|` to `&&` in the check for the extension | The suites run with ext-mongodb loaded; the check guards a deployment without it |
 
 The 3 errors, the syntax error and the time-out are detected mutants: they
 break the suite, or PHP refuses to load them (the time-out is an endless loop
-in `KeyValue\Replies`). The skipped mutant is one whose quickest covering
-test takes longer than Infection's time limit of 15 seconds, so it is not
-run.
+in `KeyValue\Replies`). The run lists the escaped mutants by count only
+(`--show-mutations=0`); they are the five of this table, whose code 6.0.0
+did not change.
 
 ## Reproduction
 

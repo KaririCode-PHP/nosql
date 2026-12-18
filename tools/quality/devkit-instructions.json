@@ -1,0 +1,22 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "nosql-keyvalue/jit": {
+            "instructions": 7521130,
+            "ratio": null
+        },
+        "nosql-keyvalue/opcache": {
+            "instructions": 9890418,
+            "ratio": null
+        },
+        "nosql-search/jit": {
+            "instructions": 58047529,
+            "ratio": null
+        },
+        "nosql-search/opcache": {
+            "instructions": 66173706,
+            "ratio": null
+        }
+    }
+}

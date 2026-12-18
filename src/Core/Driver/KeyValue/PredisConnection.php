@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Driver\KeyValue;
 
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
-use KaririCode\NoSql\Exception\CommandFailedException;
-use KaririCode\NoSql\Exception\ConfigurationException;
-use KaririCode\NoSql\Exception\ConnectionException;
-use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\Core\KeyValue\Replies;
+use KaririCode\NoSql\Enum\ReplyShape;
+use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
+use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\DriverUnavailableException;
+use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
+use KaririCode\NoSql\Exception\MasterNotResolvedException;
+use KaririCode\NoSql\Exception\NoSqlException;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 use Predis\Client;
@@ -106,11 +110,11 @@ final class PredisConnection implements RedisConnection
         try {
             $reply = self::normalise($command, $client->executeCommand(new RawCommand($command, $arguments)));
         } catch (ServerException $error) {
-            throw CommandFailedException::forReply($command, $error->getMessage());
+            throw KeyValueCommandFailedException::errorReply($command, $error->getMessage());
         } catch (PredisException $error) {
             $this->client = null;
 
-            throw ConnectionException::connectionLost(driver: self::DRIVER, command: $command, previous: $error);
+            throw ConnectionLostException::whileRunning(driver: self::DRIVER, command: $command, previous: $error);
         }
 
         return $reply;
@@ -132,7 +136,7 @@ final class PredisConnection implements RedisConnection
     private function open(): ClientInterface
     {
         if (!class_exists(Client::class)) {
-            throw ConfigurationException::driverUnavailable(self::DRIVER, 'predis/predis 3.0 or later');
+            throw DriverUnavailableException::predis();
         }
 
         $params = $this->params->sentinel === null ? $this->params : $this->master($this->params->sentinel);
@@ -142,7 +146,7 @@ final class PredisConnection implements RedisConnection
             // Opening the socket also sends AUTH and SELECT.
             $client->connect();
         } catch (PredisException $error) {
-            throw ConnectionException::connectionFailed(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
+            throw ConnectionFailedException::toKeyValueStore(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
         }
 
         return $client;
@@ -191,7 +195,7 @@ final class PredisConnection implements RedisConnection
             }
         }
 
-        throw ConnectionException::masterNotResolved(service: $sentinel->service, sentinels: count($sentinel->addresses), previous: $failure);
+        throw MasterNotResolvedException::bySentinels(service: $sentinel->service, sentinels: count($sentinel->addresses), previous: $failure);
     }
 
     /** @return array{string, int}|null the master's address, or null when this Sentinel does not know it */
@@ -233,13 +237,13 @@ final class PredisConnection implements RedisConnection
     private static function normalise(string $command, mixed $reply): bool|int|string|array|null
     {
         return match (true) {
-            $reply instanceof ErrorInterface => throw CommandFailedException::forReply($command, $reply->getMessage()),
+            $reply instanceof ErrorInterface => throw KeyValueCommandFailedException::errorReply($command, $reply->getMessage()),
             $reply instanceof ResponseInterface => true,
             $reply === null => null,
             is_int($reply) => $reply,
             is_string($reply) => $reply,
             is_array($reply) => array_values(array_map(static fn(mixed $item): bool|int|string|array|null => self::normalise($command, $item), $reply)),
-            default => throw UnexpectedReplyException::forCommand(command: $command, expected: 'a Redis reply', reply: $reply),
+            default => throw UnexpectedKeyValueReplyException::forCommand(command: $command, expected: ReplyShape::RedisReply, reply: $reply),
         };
     }
 }

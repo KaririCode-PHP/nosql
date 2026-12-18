@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Driver\Search;
 
 use KaririCode\NoSql\Contract\Search\SearchConnection;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
+use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 use KaririCode\NoSql\Exception\NoSqlException;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\UnexpectedSearchReplyException;
 use KaririCode\NoSql\ValueObject\SearchConnectionParams;
 use KaririCode\NoSql\ValueObject\SearchRequest;
 use KaririCode\NoSql\ValueObject\SearchResponse;
 use KaririCode\ServiceClient\Contract\Transport;
+use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ScCode;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -75,13 +80,13 @@ final class HttpSearchConnection implements SearchConnection
         try {
             $response = $this->send(new SearchRequest(method: 'GET', path: '/', operation: 'connect'));
         } catch (ConnectionException $error) {
-            throw ConnectionException::searchConnectionFailed($this->params->endpoint(), $error);
+            throw ConnectionFailedException::toSearchCluster($this->params->endpoint(), $error);
         }
 
         if ($response->status !== 200) {
             $this->connected = false;
 
-            throw ConnectionException::searchConnectionFailed($this->params->endpoint());
+            throw ConnectionFailedException::toSearchCluster($this->params->endpoint());
         }
     }
 
@@ -126,13 +131,13 @@ final class HttpSearchConnection implements SearchConnection
                 $this->connected = false;
                 $this->current = ($this->current + 1) % count($this->params->endpoints);
             } catch (ServiceClientException $error) {
-                throw ArgumentException::invalidSearch(command: $request->operation, rule: 'the HTTP transport refused to send the request; the previous exception says why.', previous: $error);
+                throw InvalidSearchArgumentException::refusedByTransport(command: $request->operation, previous: $error);
             }
         }
 
         throw $request->reads()
-            ? ConnectionException::searchUnreachable($request->operation, $failure)
-            : ConnectionException::searchConnectionLost($request->operation, $failure);
+            ? ConnectionFailedException::searchUnreachable($request->operation, $failure)
+            : ConnectionLostException::searchWrite($request->operation, $failure);
     }
 
     /**
@@ -147,7 +152,7 @@ final class HttpSearchConnection implements SearchConnection
 
         return new SearchResponse(
             status: self::status($request, $response),
-            body: is_string($response->body) ? $response->body : throw UnexpectedReplyException::forSearch(command: $request->operation, expected: 'a body of text', reply: $response->body),
+            body: is_string($response->body) ? $response->body : throw UnexpectedSearchReplyException::forRequest(command: $request->operation, expected: ReplyShape::TextBody, reply: $response->body),
             retryAfterSeconds: preg_match('/\A\d{1,9}\z/', $retryAfter) === 1 ? (int) $retryAfter : null,
         );
     }
@@ -182,7 +187,7 @@ final class HttpSearchConnection implements SearchConnection
     {
         return $response->statusCode >= 100 && $response->statusCode <= 599
             ? $response->statusCode
-            : throw UnexpectedReplyException::forSearch(command: $request->operation, expected: 'an HTTP status', reply: $response->statusCode);
+            : throw UnexpectedSearchReplyException::forRequest(command: $request->operation, expected: ReplyShape::HttpStatus, reply: $response->statusCode);
     }
 
     /**
@@ -195,7 +200,7 @@ final class HttpSearchConnection implements SearchConnection
     private static function unanswered(SearchRequest $request, TransportException $error): TransportException
     {
         return $error->errorCode === ScCode::ResponseTooLarge
-            ? throw UnexpectedReplyException::forSearch(command: $request->operation, expected: 'an answer within the size limit of the transport', reply: null, previous: $error)
+            ? throw UnexpectedSearchReplyException::forRequest(command: $request->operation, expected: ReplyShape::WithinSizeLimit, reply: null, previous: $error)
             : $error;
     }
 }

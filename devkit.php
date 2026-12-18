@@ -18,4 +18,15 @@ return [
         'infection/infection' => '0.35.10',
         'tomasvotruba/cognitive-complexity' => '1.2.0',
     ],
+    // §13.4 (E-078): the speed of the clients a request uses, kept by
+    // instruction lanes run under Valgrind (ADR-023).
+    'performance' => [
+        'benchmarks' => [
+            'nosql-keyvalue' => ['script' => 'tools/quality/lane-keyvalue.php'],
+            'nosql-search' => ['script' => 'tools/quality/lane-search.php'],
+        ],
+        'modes' => ['opcache', 'jit'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
 ];

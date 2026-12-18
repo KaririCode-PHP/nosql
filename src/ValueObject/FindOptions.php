@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 
 // ── ValueObject: FindOptions ─────────────────────────────────────────
 // Which fields, in which order, how many and for how long a find runs.
@@ -49,15 +50,15 @@ final readonly class FindOptions
         public ?string $hint = null,
     ) {
         if ($limit < 0 || $skip < 0) {
-            throw ArgumentException::invalidDocument('find', 'the limit and the skip must be 0 or more.');
+            throw InvalidDocumentArgumentException::negativeLimitOrSkip();
         }
 
         if ($maxTimeMs !== null && $maxTimeMs < 1) {
-            throw ArgumentException::invalidDocument('find', 'the time limit must be at least 1 millisecond.');
+            throw InvalidDocumentArgumentException::timeLimitBelowOneMillisecond('find');
         }
 
         if ($hint === '') {
-            throw ArgumentException::invalidDocument('find', 'the hint must name an index.');
+            throw InvalidDocumentArgumentException::emptyHint();
         }
     }
 }

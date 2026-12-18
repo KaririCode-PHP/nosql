@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 
 // ── ValueObject: IndexOptions ────────────────────────────────────────
 // The name and the behaviour of an index createIndex builds.
@@ -48,11 +49,11 @@ final readonly class IndexOptions
         public array $partialFilterExpression = [],
     ) {
         if ($name !== null && preg_match('/\A[^\x00]{1,127}\z/', $name) !== 1) {
-            throw ArgumentException::invalidDocument('createIndex', 'the index name must be 1 to 127 bytes, with no NUL.');
+            throw InvalidDocumentArgumentException::indexName();
         }
 
         if ($expireAfterSeconds !== null && $expireAfterSeconds < 0) {
-            throw ArgumentException::invalidDocument('createIndex', 'the expiry must be 0 or more seconds.');
+            throw InvalidDocumentArgumentException::negativeExpiry();
         }
     }
 }

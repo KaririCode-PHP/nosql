@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Redis, Valkey, MongoDB, Elasticsearch and OpenSearch for PHP 8.4 through typed clients, with coded exceptions and PSR-14 events.
 
@@ -57,6 +58,7 @@ ADR-021).
 - [Events](#events)
 - [Limits](#limits)
 - [Errors](#errors)
+- [Upgrading from 5.x](#upgrading-from-5x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -624,61 +626,110 @@ query, ids or documents.
 
 ## Errors
 
-| Code | Exception | When |
-|---|---|---|
-| 6200 | ConnectionException | the store refused the connection, the credentials or the database; no MongoDB server was selected in time; no search host answered a read |
-| 6201 | ConnectionException | the connection broke while a command ran, or a search write got no answer; the store may or may not have run it |
-| 6202 | ConnectionException | no Sentinel named a master |
-| 6220 | CommandFailedException | MongoDB answered with an error (`$e->serverCode`, `$e->reply`), or the driver failed |
-| 6221 | DuplicateKeyException | a write would repeat a value of a unique index |
-| 6222 | WriteConcernException | the write took effect on the primary, but the members did not acknowledge it in time |
-| 6223 | BulkWriteFailedException | operations of `insertMany()` or `bulkWrite()` were refused; `$e->result` counts what took effect |
-| 6224 | OperationTimedOutException | a query ran past its time limit |
-| 6225 | TransactionException | a commit was not confirmed after the retries |
-| 6226 | ArgumentException | a name, document or option MongoDB would refuse, caught before sending |
-| 6227 | FileNotFoundException | no GridFS file has that id |
-| 6228 | UnexpectedReplyException | a MongoDB reply of a shape it should not have |
-| 6260 | CommandFailedException | the server answered with an error (`$e->reply` holds its text) |
-| 6261 | UnexpectedReplyException | a reply does not have the shape of its command |
-| 6262 | TransactionException | a command failed inside EXEC; the others ran |
-| 6263 | TransactionException | a watched key changed; nothing ran |
-| 6264 | ArgumentException | an argument the command cannot take |
-| 6265 | ArgumentException | DBSIZE or FLUSHDB under a prefix |
-| 6300 | CommandFailedException | the search cluster answered with an error (`$e->serverCode` is the HTTP status, `$e->errorType` the error's type) |
-| 6301 | VersionConflictException | the document changed since it was read, or create found the id taken |
-| 6302 | SearchBulkFailedException | actions of a bulk request failed; `$e->result` counts what took effect, `$e->failures` the types by position |
-| 6303 | OperationTimedOutException | a search or request ran past its time limit; its results would be partial |
-| 6304 | RejectedException | the cluster had no capacity (429); nothing ran; `$e->retryAfterSeconds` when it said |
-| 6305 | IndexNotFoundException | the index or alias does not exist |
-| 6306 | ArgumentException | a name, id, body or option the cluster would refuse or read as a pattern, caught before sending |
-| 6307 | UnexpectedReplyException | an answer that is not JSON of the shape of its API, or one past the transport's size limit |
-| 6370–6373 | ConfigurationException, ConnectionNotFoundException | parameters out of range, a missing driver, a registry name or kind |
+Each code of block 6200–6399 (prefix NS) has its own final class on a
+kariricode/exception family base, built only by its named constructors,
+one per rule; every exception implements `NoSqlException` and carries its
+`NoSqlCode` in `$errorCode` ([ADR-006](docs/adr/ADR-006-coded-exceptions.md),
+[ADR-022](docs/adr/ADR-022-one-class-per-failure.md)). The interfaces
+`ConnectionException`, `CommandFailedException`, `ArgumentException`,
+`TransactionException`, `OperationTimedOutException`,
+`UnexpectedReplyException` and `ConfigurationException` take the failures
+of their codes, so one `catch` still takes them all.
 
-Every exception implements `NoSqlException` and carries a `NoSqlCode`
-in `$errorCode`; messages never hold values, keys, documents or
-credentials. The driver's exception is always the previous one. An
-error reply is named by its kind (`WRONGTYPE`), a search error by its
-status and type; the server's text can repeat keys, ids and arguments,
-so it is only in `$e->reply`.
+| Code | Class | Interface | Family | Named constructors |
+|---|---|---|---|---|
+| 6200 | `ConnectionFailedException` | `ConnectionException` | Runtime | `toKeyValueStore()`, `toSearchCluster()`, `searchUnreachable()`, `credentialsRefused()`, `toDocumentStore()`, `documentUnreachable()` |
+| 6201 | `ConnectionLostException` | `ConnectionException` | Runtime | `whileRunning()`, `searchWrite()`, `documentCommand()` |
+| 6202 | `MasterNotResolvedException` | `ConnectionException` | Runtime | `bySentinels()` |
+| 6220 | `DocumentCommandFailedException` | `CommandFailedException` | Runtime | `serverError()`, `driverError()` |
+| 6221 | `DuplicateKeyException` | — | Conflict | `forCommand()` |
+| 6222 | `WriteConcernException` | — | Runtime | `forCommand()` |
+| 6223 | `BulkWriteFailedException` | — | Runtime | `forFailures()` |
+| 6224 | `DocumentTimedOutException` | `OperationTimedOutException` | DeadlineExceeded | `forCommand()` |
+| 6225 | `TransactionCommitUnknownException` | `TransactionException` | Runtime | `afterRetries()` |
+| 6226 | `InvalidDocumentArgumentException` | `ArgumentException` | Validation | `timeLimitBelowOneMillisecond()`, `negativeLimitOrSkip()`, `emptyHint()`, `indexName()`, `negativeExpiry()`, `noDocuments()`, `pipelineNotStages()`, `afterOrUpsertOnDelete()`, `indexWithoutKeys()`, `indexNotDroppable()`, `commandWithoutName()`, `nestedTransaction()`, `noBulkOperations()`, `notABulkOperation()`, `notAStream()`, `collectionName()`, `fieldPath()`, `bucketName()`, `refusedByLibrary()` |
+| 6227 | `FileNotFoundException` | — | NotFound | `inBucket()` |
+| 6228 | `UnexpectedDocumentReplyException` | `UnexpectedReplyException` | Runtime | `forCommand()` |
+| 6260 | `KeyValueCommandFailedException` | `CommandFailedException` | Runtime | `errorReply()` |
+| 6261 | `UnexpectedKeyValueReplyException` | `UnexpectedReplyException` | Runtime | `forCommand()` |
+| 6262 | `TransactionFailedException` | `TransactionException` | Runtime | `queuedCommandFailed()` |
+| 6263 | `TransactionAbortedException` | `TransactionException` | Runtime | `watchedKeyChanged()` |
+| 6264 | `InvalidCommandArgumentException` | `ArgumentException` | Validation | `negativeMaxLength()`, `countBelowOne()`, `negativeBlock()`, `negativeOffset()`, `commandName()`, `argumentsNotAList()`, `notANumber()`, `unsupportedArgument()`, `negativeMinIdleTime()`, `scriptSha1()`, `infoSection()`, `emptyTransaction()`, `negativeTimeout()`, `noKeys()`, `noFields()`, `noValues()`, `noMembers()`, `noIds()`, `noSha1s()`, `noPairs()`, `noStreams()`, `weightPerKey()`, `ttlBelowOneSecond()`, `scoreBound()` |
+| 6265 | `RefusedUnderPrefixException` | `ArgumentException` | Validation | `forCommand()` |
+| 6300 | `SearchRequestFailedException` | `CommandFailedException` | Runtime | `serverError()` |
+| 6301 | `VersionConflictException` | — | Conflict | `forRequest()` |
+| 6302 | `SearchBulkFailedException` | — | Runtime | `forFailures()` |
+| 6303 | `SearchTimedOutException` | `OperationTimedOutException` | DeadlineExceeded | `forRequest()` |
+| 6304 | `RejectedException` | — | ResourceExhausted | `forRequest()` |
+| 6305 | `IndexNotFoundException` | — | NotFound | `forRequest()` |
+| 6306 | `InvalidSearchArgumentException` | `ArgumentException` | Validation | `refusedByTransport()`, `seqNoWithoutPrimaryTerm()`, `invalidSeqNoOrPrimaryTerm()`, `requestMethod()`, `requestPath()`, `requestContentType()`, `requestOperation()`, `safeOnlyForPost()`, `queryParameterNotString()`, `indexName()`, `documentId()`, `target()`, `noIds()`, `noBulkActions()`, `notABulkAction()`, `bodyNotAnObject()`, `bodyNotEncodable()`, `pageSize()`, `emptyQuery()`, `noAliasActions()`, `notAnAliasAction()`, `docAsUpsertOutsideUpdate()`, `sequenceNumberOnCreate()`, `documentNotAnObject()` |
+| 6307 | `UnexpectedSearchReplyException` | `UnexpectedReplyException` | Runtime | `forRequest()`, `atField()` |
+| 6370 | `InvalidOptionException` | `ConfigurationException` | Configuration | `noSentinels()`, `sentinelAddress()`, `sentinelService()`, `sentinelUsername()`, `unacknowledgedWrite()`, `writeConcernTag()`, `negativeWriteTimeout()`, `connectionStringRefused()`, `tlsCaFile()`, `noDocumentHosts()`, `documentHost()`, `oneHostForSrvOrDirect()`, `directConnectionWithSrv()`, `databaseName()`, `authSource()`, `replicaSet()`, `documentUsername()`, `appName()`, `secondsNotPositive()`, `noSearchHosts()`, `credentialsOverHttp()`, `searchHostUrl()`, `searchHostName()`, `apiKeyWithUsername()`, `searchUsername()`, `passwordWithoutUsername()`, `apiKeyEncoding()`, `keyValueHost()`, `port()`, `negativeDatabase()`, `keyValueUsername()`, `connectionNames()`, `keyPrefix()` |
+| 6371 | `DriverUnavailableException` | `ConfigurationException` | Configuration | `phpRedis()`, `predis()`, `mongoDb()` |
+| 6372 | `ConnectionNotFoundException` | — | NotFound | `forName()` |
+| 6373 | `WrongConnectionTypeException` | `ConfigurationException` | Configuration | `notAConnection()`, `notKeyValue()`, `notDocument()`, `notSearch()` |
+
+Messages never hold values, keys, documents or credentials. The driver's
+exception is always the previous one. An error reply is named by its kind
+(`$e->kind`, such as `WRONGTYPE`), a MongoDB error by its code and name
+(`$e->serverCode`, `$e->codeName`), a search error by its status and type
+(`$e->serverCode`, `$e->errorType`); the server's text can repeat keys, ids
+and arguments, so it is only in `$e->reply`. An unexpected reply keeps the
+shape it should have had as a `ReplyShape` in `$e->expected`. What else
+varies is typed data on the failure: `$command`, `$option`, `$endpoint`,
+`$result` and `$failures` of a bulk request, `$retryAfterSeconds` of a
+rejected one.
+
+## Upgrading from 5.x
+
+6.0.0 gives each failure its own final class (ADR-022). The codes keep
+their values.
+
+| 5.x | 6.0 |
+|---|---|
+| `ConnectionException::connectionFailed()`, `searchConnectionFailed()`, `searchUnreachable()`, `searchRefused()`, `documentConnectionFailed()`, `documentUnreachable()` | `ConnectionFailedException::toKeyValueStore()`, `toSearchCluster()`, `searchUnreachable()`, `credentialsRefused()`, `toDocumentStore()`, `documentUnreachable()` |
+| `ConnectionException::connectionLost()`, `searchConnectionLost()`, `documentConnectionLost()` | `ConnectionLostException::whileRunning()`, `searchWrite()`, `documentCommand()` |
+| `ConnectionException::masterNotResolved()` | `MasterNotResolvedException::bySentinels()` |
+| `CommandFailedException::forReply()` | `KeyValueCommandFailedException::errorReply()`, with `$kind` |
+| `CommandFailedException::forServerError()`, `forDriverError()` | `DocumentCommandFailedException::serverError()`, `driverError()`, with `$codeName` |
+| `CommandFailedException::forSearchError()` | `SearchRequestFailedException::serverError()` |
+| `ArgumentException::invalid($command, $rule)` | the 24 rules of `InvalidCommandArgumentException`, such as `noKeys($command)` |
+| `ArgumentException::invalidDocument($command, $rule)` | the 19 rules of `InvalidDocumentArgumentException`, such as `collectionName($command)` |
+| `ArgumentException::invalidSearch($command, $rule)` | the 24 rules of `InvalidSearchArgumentException`, such as `indexName($command)` |
+| `ArgumentException::refusedUnderPrefix()` | `RefusedUnderPrefixException::forCommand()` |
+| `ConfigurationException::invalidOption($option, $rule)` | the 33 rules of `InvalidOptionException`, such as `port()` |
+| `ConfigurationException::driverUnavailable($driver, $requirement)` | `DriverUnavailableException::phpRedis()`, `predis()`, `mongoDb()` |
+| `ConfigurationException::wrongConnectionType($name, $expected, $actual)` | `WrongConnectionTypeException::notAConnection()`, `notKeyValue()`, `notDocument()`, `notSearch()` |
+| `UnexpectedReplyException::forCommand()`, `forDocument()`, `forSearch()` | `UnexpectedKeyValueReplyException::forCommand()`, `UnexpectedDocumentReplyException::forCommand()`, `UnexpectedSearchReplyException::forRequest()` and `atField()`, with a `ReplyShape` |
+| `OperationTimedOutException::forCommand()`, `forSearch()` | `DocumentTimedOutException::forCommand()`, `SearchTimedOutException::forRequest()` |
+| `TransactionException::commitUnknown()`, `commandFailed()`, `aborted()` | `TransactionCommitUnknownException::afterRetries()`, `TransactionFailedException::queuedCommandFailed()`, `TransactionAbortedException::watchedKeyChanged()` |
+
+- The interfaces keep the 5.x names, so a `catch` of them keeps working;
+  `CommandFailedException` still exposes `$command` and `$reply`, and
+  `OperationTimedOutException` `$command`. Read `$serverCode` and
+  `$errorType` on the classes.
+- An unexpected reply (6228, 6261, 6307) is a Runtime failure, no longer a
+  Protocol one: a `catch` of `KaririCode\Contract\Exception\Protocol` no
+  longer takes it.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | NS 6200–6399 |
 
 ## Compatibility
 
-The 83 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 105 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
-The quality gates run through KaririCode Devkit (`kcode` 1.8.0), with
+The quality gates run through KaririCode Devkit (`kcode` 1.9.0), with
 the configs committed at the root; there is no QA tool in `require-dev`
 (only predis/predis and mongodb/mongodb, which the suites run against),
 no Docker and no Makefile. PhpRedisConnection's suite needs the redis
@@ -695,13 +746,15 @@ kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
+composer perf-cachegrind  # the instruction lanes of §13.4, under Valgrind
 ```
 
 | Gate | Result |
 |---|---|
 | Tests | unit, integration and conformance suites; the Document suite against MongoDB 9.0.9; the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
-| Mutation testing | MSI recorded in [QD-V460](docs/quality/QD-V460-COMPLIANCE.md) |
+| Mutation testing | MSI recorded in [QD-V480](docs/quality/QD-V480-COMPLIANCE.md) |
+| Instruction counts | the lanes `nosql-keyvalue` and `nosql-search`, within 1% of their baseline (§13.4, [ADR-023](docs/adr/ADR-023-instruction-lanes.md)) |
 | Complexity | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4, cognitive ≤ 15 |
 | End to end | every command on Redis 7.0 through both drivers (HEXPIRE and HTTL, which need Redis 7.4, as the server's error), Sentinel, ACL users (QD-V433 §2); every Document operation, failure and retry on MongoDB 9.0.9, fail points included; every Search operation and failure on Elasticsearch 9.6.0 and OpenSearch 3.10.1 (QD-V460) |
 
@@ -710,8 +763,9 @@ in [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
 ## Documentation
 
-- [SPEC-001: kariricode/nosql 5.0.0](docs/spec/SPEC-001-nosql.md)
-- [Architecture decision records](docs/adr) (21)
+- [SPEC-001: kariricode/nosql 6.0.0](docs/spec/SPEC-001-nosql.md)
+- [Architecture decision records](docs/adr) (23)
+- [QD-V480-COMPLIANCE: kariricode/nosql](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/nosql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 

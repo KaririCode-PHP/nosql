@@ -6,6 +6,9 @@ namespace KaririCode\NoSql\Contract\Search;
 
 use KaririCode\NoSql\Enum\Refresh;
 use KaririCode\NoSql\Enum\WriteResult;
+use KaririCode\NoSql\Exception\NoSqlException;
+use KaririCode\NoSql\Exception\SearchBulkFailedException;
+use KaririCode\NoSql\Exception\VersionConflictException;
 use KaririCode\NoSql\ValueObject\AliasAction;
 use KaririCode\NoSql\ValueObject\SearchBulkAction;
 use KaririCode\NoSql\ValueObject\SearchBulkResult;

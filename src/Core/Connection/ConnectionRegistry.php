@@ -10,6 +10,8 @@ use KaririCode\NoSql\Contract\NoSqlConnection;
 use KaririCode\NoSql\Contract\Search\SearchConnection;
 use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\Exception\ConnectionNotFoundException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
+use KaririCode\NoSql\Exception\WrongConnectionTypeException;
 
 // ── Connection: ConnectionRegistry ───────────────────────────────────
 // The application's named store connections, and their health.
@@ -65,11 +67,11 @@ final readonly class ConnectionRegistry
             // Checked at run time: the map usually comes from configuration,
             // and a decimal name would turn into an integer key.
             if (!is_string($name) || preg_match('/\A[A-Za-z0-9._-]+\z/', $name) !== 1) {
-                throw ConfigurationException::invalidOption('connections', 'must be keyed by names of letters, digits, ".", "_" or "-", not only digits');
+                throw InvalidOptionException::connectionNames();
             }
 
             if (!$connection instanceof NoSqlConnection) {
-                throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a ' . NoSqlConnection::class, actual: get_debug_type($connection));
+                throw WrongConnectionTypeException::notAConnection(name: $name, actual: get_debug_type($connection));
             }
 
             $named[$name] = $connection;
@@ -101,7 +103,7 @@ final readonly class ConnectionRegistry
 
         return $connection instanceof RedisConnection
             ? $connection
-            : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a key-value connection', actual: get_debug_type($connection));
+            : throw WrongConnectionTypeException::notKeyValue(name: $name, actual: get_debug_type($connection));
     }
 
     /**
@@ -114,7 +116,7 @@ final readonly class ConnectionRegistry
 
         return $connection instanceof DocumentConnection
             ? $connection
-            : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a document connection', actual: get_debug_type($connection));
+            : throw WrongConnectionTypeException::notDocument(name: $name, actual: get_debug_type($connection));
     }
 
     /**
@@ -127,7 +129,7 @@ final readonly class ConnectionRegistry
 
         return $connection instanceof SearchConnection
             ? $connection
-            : throw ConfigurationException::wrongConnectionType(name: $name, expected: 'a search connection', actual: get_debug_type($connection));
+            : throw WrongConnectionTypeException::notSearch(name: $name, actual: get_debug_type($connection));
     }
 
     /** @return list<string> */

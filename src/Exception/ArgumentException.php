@@ -4,64 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Exception;
 
-use KaririCode\Exception\ValidationException;
-use Throwable;
-
 // ── Exception: ArgumentException ─────────────────────────────────────
-// A command was called with an argument it cannot take (6226, 6264, 6265).
+// An argument a command cannot take, caught before sending (codes 6226, 6264, 6265, 6306).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised before anything is sent: an expiry of less than a second, an
- * empty list of keys, a score that is not a number, a count below one,
- * or a command that would reach past the client's key prefix; for
- * MongoDB (6226), a collection name the server refuses, an update with no
- * operator, a replacement that starts with one, or a value BSON cannot
- * encode. The 4.0.0 tarball sent some of these anyway (a TTL of 0 stored
- * the value with no expiry); here they fail with the rule that was
- * broken.
+ * An argument a command cannot take, caught before it is sent: a MongoDB
+ * name, document or option, a Redis argument, a command that reaches every
+ * key under a prefix, a search name, id or body.
  *
- * Preconditions: built only through the named constructors.
+ * Implemented by the final failures InvalidCommandArgumentException
+ * (NS_6264), InvalidDocumentArgumentException (NS_6226),
+ * InvalidSearchArgumentException (NS_6306), RefusedUnderPrefixException
+ * (NS_6265). Since 6.0.0 it is an interface: each failure is its own final
+ * class (ADR-022), and a catch of this name keeps working.
  *
- * Thread-safety: an exception, created per failure.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     try {
- *         $redis->set('token', $token, ttl: 0);
- *     } catch (ArgumentException $e) {
- *         // [NS_6264] SET: the TTL must be at least 1 second.
- *     }
+ *     try { $client->setRange('k', $offset, 'x'); } catch (ArgumentException $e) { $log->warning($e->getMessage()); }
  *
- * References: ADR-006; ADR-015.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *
  * @api
  */
-final class ArgumentException extends ValidationException implements NoSqlException
-{
-    public static function invalid(string $command, string $rule): self
-    {
-        return new self(NoSqlCode::InvalidArgument, "{$command}: {$rule}");
-    }
-
-    public static function invalidDocument(string $command, string $rule, ?Throwable $previous = null): self
-    {
-        return new self(errorCode: NoSqlCode::InvalidDocumentArgument, message: "{$command}: {$rule}", previous: $previous);
-    }
-
-    /** A search argument the server would refuse, or one that must not reach it (a wildcard where a name is needed). */
-    public static function invalidSearch(string $command, string $rule, ?Throwable $previous = null): self
-    {
-        return new self(errorCode: NoSqlCode::InvalidSearchArgument, message: "{$command}: {$rule}", previous: $previous);
-    }
-
-    public static function refusedUnderPrefix(string $command, string $prefix): self
-    {
-        return new self(
-            NoSqlCode::RefusedUnderPrefix,
-            "{$command} is refused while the client works under the key prefix " . self::quote($prefix) . ': it reaches every key of the database, not only the prefixed ones.',
-        );
-    }
-}
+interface ArgumentException extends NoSqlException {}

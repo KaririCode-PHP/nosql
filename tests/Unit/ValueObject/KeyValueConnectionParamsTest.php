@@ -6,6 +6,7 @@ namespace KaririCode\NoSql\Tests\Unit\ValueObject;
 
 use Closure;
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
@@ -178,7 +179,7 @@ final class KeyValueConnectionParamsTest extends TestCase
     #[Test]
     public function sentinelAddressesMustBeAList(): void
     {
-        $this->expectExceptionObject(ConfigurationException::invalidOption('sentinel.sentinels', 'must list at least one Sentinel address'));
+        $this->expectExceptionObject(InvalidOptionException::noSentinels());
 
         /** @phpstan-ignore argument.type (the run-time check is the point) */
         new SentinelConfig(['a' => 's1:26379'], 'mymaster');

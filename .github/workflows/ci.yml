@@ -1,4 +1,4 @@
-# Quality gates of the KaririCode Specification 4.6 (§13.3, §29.1) and the
+# Quality gates of the KaririCode Specification 4.8 (§13.3, §29.1) and the
 # supply chain of §32, through
 # KaririCode Devkit with the root configs (ADR-011). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
@@ -25,8 +25,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: 1.8.0
-  KCODE_SHA256: ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d
+  KCODE_VERSION: 1.9.0
+  KCODE_SHA256: a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b
   MONGODB_VERSION: 9.0.9
   MONGODB_SHA256: 4014a778b3d8a9cbfa10d442309e81fc595abd924ddeb65e55a7e7b0db4ede59
   NOSQL_MONGODB_HOSTS: 127.0.0.1:27017

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Tests\Unit\Core\Driver;
 
 use KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConnectionException;
 use KaririCode\NoSql\Exception\NoSqlCode;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
@@ -197,7 +199,7 @@ final class PredisConnectionTest extends TestCase
                 $connection->execute('X', []);
                 self::fail('Accepted ' . $case);
             } catch (UnexpectedReplyException $error) {
-                self::assertSame(UnexpectedReplyException::forCommand(command: 'X', expected: 'a Redis reply', reply: $reply)->getMessage(), $error->getMessage());
+                self::assertSame(UnexpectedKeyValueReplyException::forCommand(command: 'X', expected: ReplyShape::RedisReply, reply: $reply)->getMessage(), $error->getMessage());
             }
         }
     }

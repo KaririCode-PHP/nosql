@@ -6,6 +6,7 @@ namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Enum\ReturnDocument;
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 
 // ── ValueObject: FindAndModifyOptions ────────────────────────────────
 // The options of findOneAndUpdate, findOneAndReplace and findOneAndDelete.
@@ -50,7 +51,7 @@ final readonly class FindAndModifyOptions
         public ?int $maxTimeMs = null,
     ) {
         if ($maxTimeMs !== null && $maxTimeMs < 1) {
-            throw ArgumentException::invalidDocument('findOneAndModify', 'the time limit must be at least 1 millisecond.');
+            throw InvalidDocumentArgumentException::timeLimitBelowOneMillisecond('findOneAndModify');
         }
     }
 }

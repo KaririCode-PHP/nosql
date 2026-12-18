@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
 
 // ── ValueObject: Limit ───────────────────────────────────────────────
 // The page of a range by score: where it starts and how long it is.
@@ -40,7 +41,7 @@ final readonly class Limit
         public int $count,
     ) {
         if ($offset < 0) {
-            throw ArgumentException::invalid('LIMIT', 'the offset must not be negative.');
+            throw InvalidCommandArgumentException::negativeOffset('LIMIT');
         }
     }
 }

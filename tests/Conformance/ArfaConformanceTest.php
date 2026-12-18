@@ -17,8 +17,24 @@ use KaririCode\Contract\Exception\Validation;
 use KaririCode\NoSql\Contract\Document\DocumentConnection;
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
 use KaririCode\NoSql\Contract\Search\SearchConnection;
+use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\BulkWriteFailedException;
+use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionNotFoundException;
+use KaririCode\NoSql\Exception\DuplicateKeyException;
+use KaririCode\NoSql\Exception\FileNotFoundException;
+use KaririCode\NoSql\Exception\IndexNotFoundException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\NoSqlException;
+use KaririCode\NoSql\Exception\OperationTimedOutException;
+use KaririCode\NoSql\Exception\RejectedException;
+use KaririCode\NoSql\Exception\SearchBulkFailedException;
+use KaririCode\NoSql\Exception\TransactionException;
+use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\VersionConflictException;
+use KaririCode\NoSql\Exception\WriteConcernException;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
@@ -46,11 +62,16 @@ final class ArfaConformanceTest extends TestCase
     private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Conflict::class, DeadlineExceeded::class, ResourceExhausted::class, Runtime::class];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
+    /** One final class per code (ADR-022). */
     private const array EXCEPTIONS = [
-        'ArgumentException', 'BulkWriteFailedException', 'CommandFailedException', 'ConfigurationException', 'ConnectionException',
-        'ConnectionNotFoundException', 'DuplicateKeyException', 'FileNotFoundException', 'IndexNotFoundException', 'OperationTimedOutException',
-        'RejectedException', 'SearchBulkFailedException', 'TransactionException', 'UnexpectedReplyException', 'VersionConflictException',
-        'WriteConcernException',
+        'BulkWriteFailedException', 'ConnectionFailedException', 'ConnectionLostException', 'ConnectionNotFoundException',
+        'DocumentCommandFailedException', 'DocumentTimedOutException', 'DriverUnavailableException', 'DuplicateKeyException',
+        'FileNotFoundException', 'IndexNotFoundException', 'InvalidCommandArgumentException', 'InvalidDocumentArgumentException',
+        'InvalidOptionException', 'InvalidSearchArgumentException', 'KeyValueCommandFailedException', 'MasterNotResolvedException',
+        'RefusedUnderPrefixException', 'RejectedException', 'SearchBulkFailedException', 'SearchRequestFailedException',
+        'SearchTimedOutException', 'TransactionAbortedException', 'TransactionCommitUnknownException', 'TransactionFailedException',
+        'UnexpectedDocumentReplyException', 'UnexpectedKeyValueReplyException', 'UnexpectedSearchReplyException',
+        'VersionConflictException', 'WriteConcernException', 'WrongConnectionTypeException',
     ];
 
     /**
@@ -71,8 +92,8 @@ final class ArfaConformanceTest extends TestCase
     /** ARFA 1.3 E-003: each backed enum and the external contract that needs its values. */
     private const array BACKED_ENUMS = ['Enum/Aggregate.php', 'Enum/ListPosition.php', 'Enum/ReadConcern.php', 'Enum/ReadPreference.php', 'Enum/Refresh.php', 'Enum/WriteResult.php', 'Exception/NoSqlCode.php'];
 
-    /** The enums no external contract reads: the client turns each case into the library's own value. */
-    private const array PURE_ENUMS = ['Enum/ReturnDocument.php'];
+    /** The enums no external contract reads: the client turns each case into the library's own value, or a failure names it. */
+    private const array PURE_ENUMS = ['Enum/ReplyShape.php', 'Enum/ReturnDocument.php'];
 
     private const int MARKER_WIDTH = 72;
 
@@ -465,7 +486,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.6.0', 'error-code-range' => 'NS 6200–6399'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'NS 6200–6399'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -694,7 +715,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(21, $adrs);
+        self::assertCount(23, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Tests\Unit\Core\KeyValue;
 
 use Closure;
+use KaririCode\NoSql\Core\KeyValue\Command;
+use KaririCode\NoSql\Core\KeyValue\Key;
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Event\CommandExecuted;
 use KaririCode\NoSql\Event\CommandFailed;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\CommandFailedException;
-use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
+use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
+use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\TransactionException;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
-use KaririCode\NoSql\Core\KeyValue\Command;
-use KaririCode\NoSql\Core\KeyValue\Key;
-use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\Tests\Support\RecordingConnection;
 use KaririCode\NoSql\Tests\Support\RecordingDispatcher;
 use KaririCode\NoSql\ValueObject\Consumer;
@@ -58,7 +63,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[DataProvider('malformedPrefixes')]
     public function aPrefixThatCannotNameKeysSafelyIsRefused(string $prefix): void
     {
-        $this->expectExceptionObject(ConfigurationException::invalidOption('prefix', 'must be at most 256 bytes, with no spaces or control characters'));
+        $this->expectExceptionObject(InvalidOptionException::keyPrefix());
 
         new RedisKeyValueClient(new RecordingConnection(), prefix: $prefix);
     }
@@ -224,7 +229,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function setNxRefusesAStatusOtherThanOk(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'SET', expected: 'the status OK', reply: 'QUEUED'));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'SET', expected: ReplyShape::StatusOk, reply: 'QUEUED'));
 
         (new RedisKeyValueClient(new RecordingConnection('QUEUED')))->setNx('a', 'v');
     }
@@ -232,7 +237,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function hMGetRefusesAReplyWithAValueMissing(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'HMGET', expected: 'one value per field', reply: ['v']));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'HMGET', expected: ReplyShape::OneValuePerField, reply: ['v']));
 
         (new RedisKeyValueClient(new RecordingConnection(['v'])))->hMGet('h', 'f', 'g');
     }
@@ -240,7 +245,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function aBlockingPopRefusesAReplyThatIsNotAKeyAndAnElement(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'BLPOP', expected: 'a key and an element', reply: ['l']));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'BLPOP', expected: ReplyShape::KeyAndElement, reply: ['l']));
 
         (new RedisKeyValueClient(new RecordingConnection(['l'])))->blPop(['l'], 1.0);
     }
@@ -249,7 +254,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Group('fail-closed')]
     public function aKeyOutsideThePrefixInAReplyIsReported(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'BRPOP', expected: "a key under the client's prefix", reply: 'other:l'));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'BRPOP', expected: ReplyShape::KeyUnderPrefix, reply: 'other:l'));
 
         (new RedisKeyValueClient(new RecordingConnection(['other:l', 'x']), prefix: 'p:'))->brPop(['l'], 1.0);
     }
@@ -265,7 +270,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function scriptLoadRefusesAnIdThatIsNotASha1(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'SCRIPT LOAD', expected: 'a SHA1 of 40 hexadecimal digits', reply: str_repeat('A', 40)));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'SCRIPT LOAD', expected: ReplyShape::ScriptSha1, reply: str_repeat('A', 40)));
 
         (new RedisKeyValueClient(new RecordingConnection(str_repeat('A', 40))))->scriptLoad('return 1');
     }
@@ -273,7 +278,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function scriptExistsRefusesAFlagThatIsNotZeroOrOne(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'SCRIPT EXISTS', expected: 'the integer 0 or 1', reply: 2));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'SCRIPT EXISTS', expected: ReplyShape::ZeroOrOne, reply: 2));
 
         (new RedisKeyValueClient(new RecordingConnection([1, 2])))->scriptExists('a', 'b');
     }
@@ -283,7 +288,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function anErrorReplyReachesTheCaller(): void
     {
-        $failure = CommandFailedException::forReply('INCR', 'ERR value is not an integer or out of range');
+        $failure = KeyValueCommandFailedException::errorReply('INCR', 'ERR value is not an integer or out of range');
 
         try {
             (new RedisKeyValueClient(new RecordingConnection($failure)))->incr('a');
@@ -297,8 +302,8 @@ final class RedisKeyValueClientTest extends TestCase
     public function pingIsFalseWhenTheStoreFailsAndNeverThrows(): void
     {
         $redis = new RedisKeyValueClient(new RecordingConnection(
-            ConnectionException::connectionFailed(driver: 'phpredis', endpoint: '127.0.0.1:6379'),
-            CommandFailedException::forReply('PING', 'NOAUTH Authentication required.'),
+            ConnectionFailedException::toKeyValueStore(driver: 'phpredis', endpoint: '127.0.0.1:6379'),
+            KeyValueCommandFailedException::errorReply('PING', 'NOAUTH Authentication required.'),
         ));
 
         self::assertFalse($redis->ping());
@@ -316,7 +321,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function xGroupCreateIsFalseWhenTheGroupExists(): void
     {
-        $connection = new RecordingConnection(CommandFailedException::forReply('XGROUP', 'BUSYGROUP Consumer Group name already exists'));
+        $connection = new RecordingConnection(KeyValueCommandFailedException::errorReply('XGROUP', 'BUSYGROUP Consumer Group name already exists'));
 
         self::assertFalse((new RedisKeyValueClient($connection))->xGroupCreate('s', 'g'));
     }
@@ -325,7 +330,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Group('fail-closed')]
     public function xGroupCreateThrowsEveryOtherFailure(): void
     {
-        $failure = CommandFailedException::forReply('XGROUP', 'ERR The XGROUP subcommand requires the key to exist.');
+        $failure = KeyValueCommandFailedException::errorReply('XGROUP', 'ERR The XGROUP subcommand requires the key to exist.');
         $this->expectExceptionObject($failure);
 
         (new RedisKeyValueClient(new RecordingConnection($failure)))->xGroupCreate('s', 'g');
@@ -335,7 +340,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Group('fail-closed')]
     public function xGroupCreateThrowsAConnectionFailure(): void
     {
-        $failure = ConnectionException::connectionFailed(driver: 'Predis', endpoint: '127.0.0.1:6379');
+        $failure = ConnectionFailedException::toKeyValueStore(driver: 'Predis', endpoint: '127.0.0.1:6379');
         $this->expectExceptionObject($failure);
 
         (new RedisKeyValueClient(new RecordingConnection($failure)))->xGroupCreate('s', 'g');
@@ -475,7 +480,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Group('fail-closed')]
     public function aCommandThatFailsInsideExecIsReportedWithTheOthersApplied(): void
     {
-        $failure = CommandFailedException::forReply('EXEC', 'ERR value is not an integer or out of range');
+        $failure = KeyValueCommandFailedException::errorReply('EXEC', 'ERR value is not an integer or out of range');
         $connection = new RecordingConnection(true, true, true, $failure);
 
         try {
@@ -492,7 +497,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Group('fail-closed')]
     public function aCommandTheServerRefusesToQueueDiscardsTheTransaction(): void
     {
-        $failure = CommandFailedException::forReply('NOSUCH', "ERR unknown command 'NOSUCH'");
+        $failure = KeyValueCommandFailedException::errorReply('NOSUCH', "ERR unknown command 'NOSUCH'");
         $connection = new RecordingConnection(true, true, $failure, true);
 
         try {
@@ -521,8 +526,8 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function aFailedDiscardDoesNotHideTheFirstFailure(): void
     {
-        $lost = ConnectionException::connectionLost(driver: 'Predis', command: 'SET', previous: new RuntimeException('reset'));
-        $connection = new RecordingConnection(true, $lost, ConnectionException::connectionFailed(driver: 'Predis', endpoint: '127.0.0.1:6379'));
+        $lost = ConnectionLostException::whileRunning(driver: 'Predis', command: 'SET', previous: new RuntimeException('reset'));
+        $connection = new RecordingConnection(true, $lost, ConnectionFailedException::toKeyValueStore(driver: 'Predis', endpoint: '127.0.0.1:6379'));
 
         try {
             (new RedisKeyValueClient($connection))->transaction(new Command('SET', [new Key('a'), 'x']));
@@ -537,7 +542,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function aMultiThatFailsSendsNothingElse(): void
     {
-        $failure = CommandFailedException::forReply('MULTI', 'ERR MULTI calls can not be nested');
+        $failure = KeyValueCommandFailedException::errorReply('MULTI', 'ERR MULTI calls can not be nested');
         $connection = new RecordingConnection($failure);
 
         try {
@@ -553,7 +558,7 @@ final class RedisKeyValueClientTest extends TestCase
     #[Test]
     public function anExecReplyThatIsNotAListIsReported(): void
     {
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'EXEC', expected: 'a list', reply: 'OK'));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'EXEC', expected: ReplyShape::List, reply: 'OK'));
 
         (new RedisKeyValueClient(new RecordingConnection(true, true, 'OK')))->transaction(new Command('PING'));
     }
@@ -593,7 +598,7 @@ final class RedisKeyValueClientTest extends TestCase
     public function aFailedCommandIsReportedBeforeItsExceptionReachesTheCaller(): void
     {
         $events = new RecordingDispatcher();
-        $failure = CommandFailedException::forReply('INCR', 'ERR value is not an integer or out of range');
+        $failure = KeyValueCommandFailedException::errorReply('INCR', 'ERR value is not an integer or out of range');
 
         try {
             (new RedisKeyValueClient(new RecordingConnection($failure), events: $events))->incr('a');

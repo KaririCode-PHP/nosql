@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Tests\Unit\Core\KeyValue;
 
 use Closure;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\Core\KeyValue\Replies;
+use KaririCode\NoSql\Enum\ReplyShape;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
+use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\ValueObject\PendingEntry;
 use KaririCode\NoSql\ValueObject\StreamInfo;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -16,7 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(Replies::class)]
-#[CoversClass(UnexpectedReplyException::class)]
+#[CoversClass(UnexpectedKeyValueReplyException::class)]
 #[CoversClass(PendingEntry::class)]
 #[CoversClass(StreamInfo::class)]
 final class RepliesTest extends TestCase
@@ -92,9 +94,10 @@ final class RepliesTest extends TestCase
     {
         Replies::status('SET', true);
         Replies::status('SET', 'OK');
-        Replies::status(command: 'SET', reply: 'QUEUED', text: 'QUEUED');
+        Replies::queued(command: 'MULTI', reply: 'QUEUED');
+        Replies::queued(command: 'MULTI', reply: true);
 
-        $this->expectExceptionObject(UnexpectedReplyException::forCommand(command: 'SET', expected: 'the status OK', reply: 'QUEUED'));
+        $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'SET', expected: ReplyShape::StatusOk, reply: 'QUEUED'));
 
         Replies::status('SET', 'QUEUED');
     }

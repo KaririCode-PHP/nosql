@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 
 // ── ValueObject: WriteConcern ────────────────────────────────────────
 // How many MongoDB members must acknowledge a write, and how long to wait.
@@ -46,15 +47,15 @@ final readonly class WriteConcern
         public int $timeoutMs = 10_000,
     ) {
         if (is_int($w) && $w < 1) {
-            throw ConfigurationException::invalidOption('w', 'must be at least 1: an unacknowledged write hides its failures');
+            throw InvalidOptionException::unacknowledgedWrite();
         }
 
         if (is_string($w) && preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/', $w) !== 1) {
-            throw ConfigurationException::invalidOption('w', 'must be "majority" or a tag name of letters, digits, ".", "_" or "-"');
+            throw InvalidOptionException::writeConcernTag();
         }
 
         if ($timeoutMs < 0) {
-            throw ConfigurationException::invalidOption('timeoutMs', 'must be 0 or more milliseconds');
+            throw InvalidOptionException::negativeWriteTimeout();
         }
     }
 }

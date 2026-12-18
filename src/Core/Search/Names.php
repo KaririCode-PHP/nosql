@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Search;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 
 // ── Search: Names ────────────────────────────────────────────────────
 // The index, alias, template and id rules, checked before sending.
@@ -42,7 +43,7 @@ final class Names
     public static function index(string $command, string $name): string
     {
         if (strlen($name) > 255 || preg_match(self::NAME, $name) !== 1) {
-            throw ArgumentException::invalidSearch($command, 'a name of an index, alias or template is lowercase, 1 to 255 bytes, not "." or "..", does not start with "-", "_" or "+", and holds no wildcard, comma, space or any of \\ / ? " < > | # :.');
+            throw InvalidSearchArgumentException::indexName($command);
         }
 
         return $name;
@@ -58,7 +59,7 @@ final class Names
         $names = is_string($target) ? [$target] : $target;
 
         if ($names === [] || !array_is_list($names)) {
-            throw self::badTarget($command);
+            throw InvalidSearchArgumentException::target($command);
         }
 
         return implode(',', array_map(static fn(mixed $name): string => self::pattern($command, $name), $names));
@@ -68,7 +69,7 @@ final class Names
     public static function id(string $command, string $id): string
     {
         if ($id === '' || strlen($id) > 512 || $id === '.' || $id === '..' || preg_match('//u', $id) !== 1) {
-            throw ArgumentException::invalidSearch($command, 'an id is 1 to 512 bytes of UTF-8, and not "." or "..".');
+            throw InvalidSearchArgumentException::documentId($command);
         }
 
         return rawurlencode($id);
@@ -76,11 +77,7 @@ final class Names
 
     private static function pattern(string $command, mixed $name): string
     {
-        return is_string($name) && strlen($name) <= 255 && preg_match(self::PATTERN, $name) === 1 ? $name : throw self::badTarget($command);
+        return is_string($name) && strlen($name) <= 255 && preg_match(self::PATTERN, $name) === 1 ? $name : throw InvalidSearchArgumentException::target($command);
     }
 
-    private static function badTarget(string $command): ArgumentException
-    {
-        return ArgumentException::invalidSearch($command, 'the target must be one or more index, alias or pattern names; a pattern may hold "*".');
-    }
 }

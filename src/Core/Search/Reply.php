@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Core\Search;
 
+use KaririCode\NoSql\Enum\ReplyShape;
 use KaririCode\NoSql\Exception\UnexpectedReplyException;
+use KaririCode\NoSql\Exception\UnexpectedSearchReplyException;
 
 // ── Search: Reply ────────────────────────────────────────────────────
 // Reads the fields of a decoded answer by type, never casting them.
@@ -43,17 +45,17 @@ final readonly class Reply
 
     public function string(string $field): string
     {
-        return isset($this->body[$field]) && is_string($this->body[$field]) ? $this->body[$field] : throw $this->unexpected($field, 'a string');
+        return isset($this->body[$field]) && is_string($this->body[$field]) ? $this->body[$field] : $this->unexpected($field, ReplyShape::String);
     }
 
     public function int(string $field): int
     {
-        return isset($this->body[$field]) && is_int($this->body[$field]) ? $this->body[$field] : throw $this->unexpected($field, 'an integer');
+        return isset($this->body[$field]) && is_int($this->body[$field]) ? $this->body[$field] : $this->unexpected($field, ReplyShape::Integer);
     }
 
     public function bool(string $field): bool
     {
-        return isset($this->body[$field]) && is_bool($this->body[$field]) ? $this->body[$field] : throw $this->unexpected($field, 'a boolean');
+        return isset($this->body[$field]) && is_bool($this->body[$field]) ? $this->body[$field] : $this->unexpected($field, ReplyShape::Boolean);
     }
 
     /** A number or null (a score); absent is null. */
@@ -62,7 +64,7 @@ final readonly class Reply
         return match (true) {
             !isset($this->body[$field]) => null,
             is_int($this->body[$field]) || is_float($this->body[$field]) => $this->body[$field],
-            default => throw $this->unexpected($field, 'a number'),
+            default => $this->unexpected($field, ReplyShape::Number),
         };
     }
 
@@ -76,7 +78,7 @@ final readonly class Reply
         return match (true) {
             !isset($this->body[$field]) => [],
             is_array($this->body[$field]) => $this->body[$field],
-            default => throw $this->unexpected($field, 'an object'),
+            default => $this->unexpected($field, ReplyShape::Object),
         };
     }
 
@@ -96,8 +98,8 @@ final readonly class Reply
         $list = $this->map($field);
 
         return array_is_list($list)
-            ? array_map(fn(mixed $element): self => is_array($element) ? new self(command: $this->command, body: $element, status: $this->status) : throw $this->unexpected($field, 'a list of objects'), $list)
-            : throw $this->unexpected($field, 'a list');
+            ? array_map(fn(mixed $element): self => is_array($element) ? new self(command: $this->command, body: $element, status: $this->status) : $this->unexpected($field, ReplyShape::Objects), $list)
+            : $this->unexpected($field, ReplyShape::List);
     }
 
     /**
@@ -109,11 +111,11 @@ final readonly class Reply
     {
         $list = $this->map($field);
 
-        return array_is_list($list) ? $list : throw $this->unexpected($field, 'a list');
+        return array_is_list($list) ? $list : $this->unexpected($field, ReplyShape::List);
     }
 
-    private function unexpected(string $field, string $expected): UnexpectedReplyException
+    private function unexpected(string $field, ReplyShape $expected): never
     {
-        return UnexpectedReplyException::forSearch(command: $this->command, expected: "{$expected} at {$field}", reply: $this->body[$field] ?? null);
+        throw UnexpectedSearchReplyException::atField(command: $this->command, field: $field, expected: $expected, reply: $this->body[$field] ?? null);
     }
 }

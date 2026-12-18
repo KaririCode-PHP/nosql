@@ -8,6 +8,7 @@ use KaririCode\NoSql\Core\Document\Failures;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\OperationTimedOutException;
 use KaririCode\NoSql\Exception\TransactionException;
@@ -63,7 +64,7 @@ final class FailuresTest extends TestCase
     #[Test]
     public function aFailureOfThePackagePassesThroughUnchanged(): void
     {
-        $failure = ArgumentException::invalidDocument('find', 'x');
+        $failure = InvalidDocumentArgumentException::emptyHint();
 
         self::assertSame($failure, Failures::of(command: 'find', error: $failure, bulk: true));
     }

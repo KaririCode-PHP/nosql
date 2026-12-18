@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\ValueObject;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
 
 // ── ValueObject: StreamReadOptions ───────────────────────────────────
 // How much a group read takes, how long it waits, and whether to ack.
@@ -41,11 +42,11 @@ final readonly class StreamReadOptions
         public bool $noAck = false,
     ) {
         if ($count !== null && $count < 1) {
-            throw ArgumentException::invalid('XREADGROUP', 'the count must be at least 1.');
+            throw InvalidCommandArgumentException::countBelowOne('XREADGROUP');
         }
 
         if ($blockMs !== null && $blockMs < 0) {
-            throw ArgumentException::invalid('XREADGROUP', 'the time to block must not be negative.');
+            throw InvalidCommandArgumentException::negativeBlock('XREADGROUP');
         }
     }
 }

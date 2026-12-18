@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Tests\Unit\Core\Search;
 
+use KaririCode\NoSql\Core\Search\Failures;
 use KaririCode\NoSql\Exception\CommandFailedException;
 use KaririCode\NoSql\Exception\ConnectionException;
 use KaririCode\NoSql\Exception\IndexNotFoundException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\OperationTimedOutException;
 use KaririCode\NoSql\Exception\RejectedException;
+use KaririCode\NoSql\Exception\SearchRequestFailedException;
 use KaririCode\NoSql\Exception\VersionConflictException;
-use KaririCode\NoSql\Core\Search\Failures;
 use KaririCode\NoSql\ValueObject\SearchResponse;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -52,11 +53,11 @@ final class FailuresTest extends TestCase
     {
         $failure = Failures::of('search', new SearchResponse(400), ['error' => ['type' => 'parsing_exception', 'reason' => 'unknown query [nope]']]);
 
-        self::assertInstanceOf(CommandFailedException::class, $failure);
+        self::assertInstanceOf(SearchRequestFailedException::class, $failure);
         self::assertSame(['search', 400, 'parsing_exception', 'unknown query [nope]'], [$failure->command, $failure->serverCode, $failure->errorType, $failure->reply]);
 
         $text = Failures::of('resolveAlias', new SearchResponse(500), ['error' => 'alias [x] missing']);
-        self::assertInstanceOf(CommandFailedException::class, $text);
+        self::assertInstanceOf(SearchRequestFailedException::class, $text);
         self::assertSame(['', 'alias [x] missing'], [$text->errorType, $text->reply]);
     }
 

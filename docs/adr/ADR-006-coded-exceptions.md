@@ -63,3 +63,11 @@ SPL exceptions of their own or none: error replies became 0 and false.
 
 - kariricode/exception CODE-BLOCKS.md; kariricode/contract ADR-005;
   Spec V4.3.3 §8; OWASP ASVS 5.0 V16.2.5.
+
+## Amendment — 6.0.0 (2026-12-18)
+
+ADR-022 gives each code its own final class: the 16 exceptions of this
+record become 30, the seven that carried several codes the interfaces of
+their codes, and an unexpected reply a Runtime failure instead of a
+Protocol one. The block, its layout and the rule that keeps the server's
+text out of the message stay as this record decided.

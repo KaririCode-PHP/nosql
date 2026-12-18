@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Driver\Document;
 
 use KaririCode\NoSql\Contract\Document\DocumentConnection;
-use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\Exception\ConnectionException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
+use KaririCode\NoSql\Exception\DriverUnavailableException;
+use KaririCode\NoSql\Exception\InvalidOptionException;
 use KaririCode\NoSql\Exception\NoSqlException;
 use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
 use MongoDB\Client;
@@ -66,7 +68,7 @@ final class MongoDbConnection implements DocumentConnection
         } catch (DriverException $error) {
             $this->client = null;
 
-            throw ConnectionException::documentConnectionFailed($this->params->endpoint(), $error);
+            throw ConnectionFailedException::toDocumentStore($this->params->endpoint(), $error);
         }
     }
 
@@ -112,7 +114,7 @@ final class MongoDbConnection implements DocumentConnection
         try {
             return $this->client()->startSession();
         } catch (DriverException $error) {
-            throw ConnectionException::documentConnectionFailed($this->params->endpoint(), $error);
+            throw ConnectionFailedException::toDocumentStore($this->params->endpoint(), $error);
         }
     }
 
@@ -123,13 +125,13 @@ final class MongoDbConnection implements DocumentConnection
         }
 
         if (!extension_loaded('mongodb') || !class_exists(Client::class)) {
-            throw ConfigurationException::driverUnavailable('MongoDB', 'ext-mongodb 2.5 or later and mongodb/mongodb 2.5 or later');
+            throw DriverUnavailableException::mongoDb();
         }
 
         try {
             $this->client = new Client(uri: $this->params->uri(), uriOptions: $this->params->uriOptions(), driverOptions: ['typeMap' => self::TYPE_MAP]);
         } catch (InvalidArgumentException $error) {
-            throw ConfigurationException::invalidOption('hosts', 'must form a connection string the driver accepts: ' . rtrim($error->getMessage(), '.'));
+            throw InvalidOptionException::connectionStringRefused($error);
         }
 
         return $this->client;

@@ -4,52 +4,32 @@ declare(strict_types=1);
 
 namespace KaririCode\NoSql\Exception;
 
-use KaririCode\Exception\ConfigurationException as ConfigurationBase;
-use Throwable;
-
 // ── Exception: ConfigurationException ────────────────────────────────
-// The setup is wrong: an option, a missing driver, a connection's kind.
+// A connection, client or registry set up wrong (codes 6370, 6371, 6373).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when connection parameters or a key prefix are out of range,
- * when the driver a connection needs is not installed (ext-redis,
- * predis/predis), or when a registry entry is not the kind of connection
- * it was asked for. These fail when the object is built or first used,
- * never as a silent fallback.
+ * A connection, client or registry set up wrong: an option out of range, a
+ * driver that is not installed, a connection of another kind under a name.
  *
- * Preconditions: built only through the named constructors.
+ * Implemented by the final failures DriverUnavailableException (NS_6371),
+ * InvalidOptionException (NS_6370), WrongConnectionTypeException
+ * (NS_6373). Since 6.0.0 it is an interface: each failure is its own final
+ * class (ADR-022), and a catch of this name keeps working.
  *
- * Thread-safety: an exception, created per failure.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     new KeyValueConnectionParams(port: 70000);
- *     // [NS_6370] The option "port" must be between 1 and 65535.
+ *     try { $connection = new PhpRedisConnection($params); } catch (ConfigurationException $e) { exit(78); }
  *
- * References: ADR-003; ADR-006.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *
  * @api
  */
-final class ConfigurationException extends ConfigurationBase implements NoSqlException
-{
-    public static function invalidOption(string $option, string $rule, ?Throwable $previous = null): self
-    {
-        return new self(errorCode: NoSqlCode::InvalidOption, message: 'The option ' . self::quote($option) . " {$rule}.", previous: $previous);
-    }
-
-    public static function driverUnavailable(string $driver, string $requirement): self
-    {
-        return new self(NoSqlCode::DriverUnavailable, "The {$driver} driver needs {$requirement}, which is not installed.");
-    }
-
-    public static function wrongConnectionType(string $name, string $expected, string $actual): self
-    {
-        return new self(
-            NoSqlCode::WrongConnectionType,
-            'The connection ' . self::quote($name) . " is {$actual}, not {$expected}.",
-        );
-    }
-}
+interface ConfigurationException extends NoSqlException {}

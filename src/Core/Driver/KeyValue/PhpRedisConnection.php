@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Driver\KeyValue;
 
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
-use KaririCode\NoSql\Exception\CommandFailedException;
-use KaririCode\NoSql\Exception\ConfigurationException;
-use KaririCode\NoSql\Exception\ConnectionException;
-use KaririCode\NoSql\Exception\NoSqlException;
-use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\Core\KeyValue\Replies;
+use KaririCode\NoSql\Enum\ReplyShape;
+use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
+use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\DriverUnavailableException;
+use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
+use KaririCode\NoSql\Exception\MasterNotResolvedException;
+use KaririCode\NoSql\Exception\NoSqlException;
+use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 
@@ -111,17 +115,17 @@ final class PhpRedisConnection implements RedisConnection
             // phpredis throws for some error replies (a Lua error table,
             // NOAUTH) on a healthy connection, and for a broken one.
             if ($redis->isConnected()) {
-                throw CommandFailedException::forReply($command, $redis->getLastError() ?? $error->getMessage());
+                throw KeyValueCommandFailedException::errorReply($command, $redis->getLastError() ?? $error->getMessage());
             }
 
             $this->redis = null;
 
-            throw ConnectionException::connectionLost(driver: self::DRIVER, command: $command, previous: $error);
+            throw ConnectionLostException::whileRunning(driver: self::DRIVER, command: $command, previous: $error);
         }
 
         $failure = $redis->getLastError();
 
-        return $failure === null ? $reply : throw CommandFailedException::forReply($command, $failure);
+        return $failure === null ? $reply : throw KeyValueCommandFailedException::errorReply($command, $failure);
     }
 
     // ── Opening ──────────────────────────────────────────────────────────
@@ -140,7 +144,7 @@ final class PhpRedisConnection implements RedisConnection
     private function open(): \Redis
     {
         if (!extension_loaded('redis')) {
-            throw ConfigurationException::driverUnavailable(self::DRIVER, 'the redis extension (phpredis 6.1 or later)');
+            throw DriverUnavailableException::phpRedis();
         }
 
         $params = $this->params->sentinel === null ? $this->params : $this->master($this->params->sentinel);
@@ -148,12 +152,12 @@ final class PhpRedisConnection implements RedisConnection
 
         try {
             if (!$this->dial($redis, $params) || !$this->authenticate(redis: $redis, username: $params->username, password: $params->password) || !self::select($redis, $params->database)) {
-                throw ConnectionException::connectionFailed(driver: self::DRIVER, endpoint: $params->endpoint());
+                throw ConnectionFailedException::toKeyValueStore(driver: self::DRIVER, endpoint: $params->endpoint());
             }
 
             $redis->setOption(\Redis::OPT_NULL_MULTIBULK_AS_NULL, true);
         } catch (\RedisException $error) {
-            throw ConnectionException::connectionFailed(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
+            throw ConnectionFailedException::toKeyValueStore(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
         }
 
         return $redis;
@@ -211,7 +215,7 @@ final class PhpRedisConnection implements RedisConnection
             }
         }
 
-        throw ConnectionException::masterNotResolved(service: $sentinel->service, sentinels: count($sentinel->addresses), previous: $failure);
+        throw MasterNotResolvedException::bySentinels(service: $sentinel->service, sentinels: count($sentinel->addresses), previous: $failure);
     }
 
     /** @return array{string, int}|null the master's address, or null when this Sentinel does not know it */
@@ -255,7 +259,7 @@ final class PhpRedisConnection implements RedisConnection
             is_int($reply) => $reply,
             is_string($reply) => $reply,
             is_array($reply) => array_values(array_map(static fn(mixed $item): bool|int|string|array|null => self::normalise($command, $item), $reply)),
-            default => throw UnexpectedReplyException::forCommand(command: $command, expected: 'a Redis reply', reply: $reply),
+            default => throw UnexpectedKeyValueReplyException::forCommand(command: $command, expected: ReplyShape::RedisReply, reply: $reply),
         };
     }
 }

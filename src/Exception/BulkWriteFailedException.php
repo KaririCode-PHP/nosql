@@ -9,18 +9,21 @@ use KaririCode\NoSql\ValueObject\BulkWriteResult;
 use Throwable;
 
 // ── Exception: BulkWriteFailedException ──────────────────────────────
-// Some writes of a bulk write failed; the others took effect (6223).
+// Operations of a bulk write the server refused (code 6223).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Raised when MongoDB ran a bulk write but refused some of its
- * operations: an ordered write stops at the first refusal, an unordered
- * one goes on. `$result` counts what took effect; `$failures` lists, by
- * the position of the operation in the list given, the server's error
- * code of each refusal. A duplicate key inside a bulk write lands here
- * with code 11000, not as DuplicateKeyException, so the counts are kept.
+ * Operations of `insertMany()` or `bulkWrite()` that the server refused;
+ * `$result` counts what took effect and `$failures` holds the error code
+ * of each refused operation by its position.
  *
- * Preconditions: built only through the named constructor.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-022): a kariricode/contract Runtime failure, code NS_6223
+ * (NoSqlCode::BulkWriteFailed). Its private constructor fixes the code;
+ * each named constructor states one rule.
+ *
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value a client supplied (E-047).
  *
  * Thread-safety: an exception, created per failure.
  *
@@ -28,41 +31,38 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $mongo->bulkWrite('users', $operations, ordered: false);
- *     } catch (BulkWriteFailedException $e) {
- *         $inserted = $e->result->insertedCount;
- *         $refused = array_keys($e->failures); // positions in $operations
- *     }
+ *     $documents->insertMany('users', $users);   // BulkWriteFailedException NS_6223 when some repeat a unique value
  *
- * References: ADR-006; ADR-017; MongoDB CRUD specification, "Bulk Write".
+ * References: ADR-017; KaririCode Specification 4.8.1 §8.4; ADR-006,
+ * ADR-022.
  *
  * @api
  */
 final class BulkWriteFailedException extends RuntimeException implements NoSqlException
 {
+    /** The command, as the package names it: a Redis command, a MongoDB operation or a search API. */
     public private(set) string $command = '';
 
+    /** What took effect before the server refused the others. */
     public private(set) ?BulkWriteResult $result = null;
 
-    /** @var array<int, int> position of the operation => the server's error code */
+    /** @var array<int, int> the error code of each refused operation, by its position */
     public private(set) array $failures = [];
 
-    /**
-     * @param array<int, int> $failures position of the operation => the server's error code
-     */
+    private function __construct(string $message, ?Throwable $previous = null)
+    {
+        parent::__construct(errorCode: NoSqlCode::BulkWriteFailed, message: $message, previous: $previous);
+    }
+
+    /** @param array<int, int> $failures the error code of each refused operation, by its position */
     public static function forFailures(string $command, BulkWriteResult $result, array $failures, Throwable $previous): self
     {
         $count = count($failures);
-        $error = new self(
-            errorCode: NoSqlCode::BulkWriteFailed,
-            message: "{$command} failed for {$count} of its operations; the counts of the result say what took effect.",
-            previous: $previous,
-        );
-        $error->command = $command;
-        $error->result = $result;
-        $error->failures = $failures;
+        $failure = new self("{$command} failed for {$count} of its operations; the counts of the result say what took effect.", $previous);
+        $failure->command = $command;
+        $failure->result = $result;
+        $failure->failures = $failures;
 
-        return $error;
+        return $failure;
     }
 }

@@ -1,9 +1,9 @@
-# SPEC-001: kariricode/nosql 4.2.0
+# SPEC-001: kariricode/nosql 6.0.0
 
 - **Status:** Stable for the Key-Value, Document and Search families
-- **Version:** 4.2.0
-- **Date:** 2026-12-16 (4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
-- **Standards:** KaririCode Specification 4.6.0; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2 target
+- **Version:** 6.0.0
+- **Date:** 2026-12-18 (4.2.0 to 5.0.0: 2026-12-16 and 2026-12-17; 4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
+- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2 target
 - **Error codes:** NS 6200–6399 (kariricode/exception CODE-BLOCKS.md)
 
 ## 1. Purpose
@@ -223,17 +223,17 @@ destination must be open streams (6226).
 | BulkWriteException with a duplicate key (11000, 11001, 12582) | DuplicateKeyException 6221 |
 | BulkWriteException with a write concern error only | WriteConcernException 6222 (the write took effect on the primary) |
 | BulkWriteException in insertMany or bulkWrite | BulkWriteFailedException 6223, with the counts and the failures by position |
-| ExecutionTimeoutException (`maxTimeMS`) | OperationTimedOutException 6224 |
-| CommandException, ServerException, another write error | CommandFailedException 6220, with the server's code and name |
-| No server selected in time; AuthenticationException | ConnectionException 6200 |
-| A socket that breaks during an operation | ConnectionException 6201 |
-| InvalidArgumentException, UnexpectedValueException, UnsupportedException | ArgumentException 6226 |
+| ExecutionTimeoutException (`maxTimeMS`) | DocumentTimedOutException 6224 |
+| CommandException, ServerException, another write error | DocumentCommandFailedException 6220, with the server's code and name |
+| No server selected in time; AuthenticationException | ConnectionFailedException 6200 |
+| A socket that breaks during an operation | ConnectionLostException 6201 |
+| InvalidArgumentException, UnexpectedValueException, UnsupportedException | InvalidDocumentArgumentException 6226 |
 | GridFS FileNotFoundException | FileNotFoundException 6227 |
-| Any other driver exception | CommandFailedException 6220 |
+| Any other driver exception | DocumentCommandFailedException 6220 |
 
 The original exception is always the previous one, so its error labels
-stay readable. A reply of an unexpected shape is UnexpectedReplyException
-6228.
+stay readable. A reply of an unexpected shape is
+UnexpectedDocumentReplyException 6228.
 
 ## 5. Search Family
 
@@ -338,15 +338,15 @@ lists failures.
 
 | Answer | Package exception |
 |---|---|
-| 401 | ConnectionException 6200: the cluster refused the credentials |
+| 401 | ConnectionFailedException 6200: the cluster refused the credentials |
 | 404 with `index_not_found_exception` | IndexNotFoundException 6305 |
 | 409 (a version conflict, an id that exists on create) | VersionConflictException 6301 |
 | 429 | RejectedException 6304, with the Retry-After seconds when the answer has them; nothing ran |
-| 408, 504, or a body with `timed_out: true` | OperationTimedOutException 6303 |
-| Any other error status | CommandFailedException 6300: `$serverCode` holds the HTTP status, `$errorType` the error's type, `$reply` its reason |
+| 408, 504, or a body with `timed_out: true` | SearchTimedOutException 6303 |
+| Any other error status | SearchRequestFailedException 6300: `$serverCode` holds the HTTP status, `$errorType` the error's type, `$reply` its reason |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302: `$result` counts what took effect, `$failures` the error types by position |
-| An answer that is not a JSON object of the expected shape | UnexpectedReplyException 6307 |
-| No host answers | ConnectionException 6200 for a read, 6201 for a write |
+| An answer that is not a JSON object of the expected shape | UnexpectedSearchReplyException 6307, with its `ReplyShape` and the field |
+| No host answers | ConnectionFailedException 6200 for a read, ConnectionLostException 6201 for a write |
 
 Outcomes the APIs define are results, not failures: a missing document
 (`get()` null, `exists()` false, `delete()` false, `update()`
@@ -357,17 +357,17 @@ throws 6305, never an empty result.
 ## 6. Connections and the Registry
 
 `RedisConnection::execute()` returns `true` for a status, `null` for nil,
-an `int`, a `string`, or a list of these, and throws CommandFailedException
-for an error reply at any depth, UnexpectedReplyException for anything
-else (ADR-003). Connections open on first use; `connect()` opens ahead
+an `int`, a `string`, or a list of these, and throws
+KeyValueCommandFailedException for an error reply at any depth,
+UnexpectedKeyValueReplyException for anything else (ADR-003). Connections open on first use; `connect()` opens ahead
 of time.
 
 | | PhpRedisConnection | PredisConnection |
 |---|---|---|
 | Send | `rawcommand()` | `executeCommand(new RawCommand(...))` |
 | nil | false → null; `OPT_NULL_MULTIBULK_AS_NULL` for arrays | null |
-| Error reply | false and `getLastError()`, or a RedisException on a healthy connection → CommandFailedException | ServerException, or an error response inside EXEC → CommandFailedException |
-| Broken connection | RedisException on a closed socket → ConnectionException 6201; reopened on the next command | any other Predis exception → 6201; reopened on the next command |
+| Error reply | false and `getLastError()`, or a RedisException on a healthy connection → KeyValueCommandFailedException | ServerException, or an error response inside EXEC → KeyValueCommandFailedException |
+| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command | any other Predis exception → 6201; reopened on the next command |
 | Credentials | `auth()` with a password or `[username, password]` | `username`, `password` parameters, sent on connect |
 | Persistent | `pconnect()` with id `kariricode-nosql:{database}:{username}` | `persistent` parameter with the same id |
 | Sentinel | `SENTINEL get-master-addr-by-name` through `rawcommand()` on each Sentinel in turn | the same command through a Predis client per Sentinel |
@@ -380,53 +380,60 @@ immutable.
 
 ## 7. Error Codes: NS 6200–6399
 
-| Code | Case | Exception (family) |
+| Code | Case | Exception, interface (family) |
 |---|---|---|
-| 6200 | ConnectionFailed | ConnectionException (Runtime) |
-| 6201 | ConnectionLost | ConnectionException (Runtime) |
-| 6202 | MasterNotResolved | ConnectionException (Runtime) |
-| 6220 | DocumentCommandFailed | CommandFailedException (Runtime) |
+| 6200 | ConnectionFailed | ConnectionFailedException, ConnectionException (Runtime) |
+| 6201 | ConnectionLost | ConnectionLostException, ConnectionException (Runtime) |
+| 6202 | MasterNotResolved | MasterNotResolvedException, ConnectionException (Runtime) |
+| 6220 | DocumentCommandFailed | DocumentCommandFailedException, CommandFailedException (Runtime) |
 | 6221 | DuplicateKey | DuplicateKeyException (Conflict) |
 | 6222 | WriteConcernFailed | WriteConcernException (Runtime) |
 | 6223 | BulkWriteFailed | BulkWriteFailedException (Runtime) |
-| 6224 | OperationTimedOut | OperationTimedOutException (DeadlineExceeded) |
-| 6225 | TransactionCommitUnknown | TransactionException (Runtime) |
-| 6226 | InvalidDocumentArgument | ArgumentException (Validation) |
+| 6224 | OperationTimedOut | DocumentTimedOutException, OperationTimedOutException (DeadlineExceeded) |
+| 6225 | TransactionCommitUnknown | TransactionCommitUnknownException, TransactionException (Runtime) |
+| 6226 | InvalidDocumentArgument | InvalidDocumentArgumentException, ArgumentException (Validation) |
 | 6227 | FileNotFound | FileNotFoundException (NotFound) |
-| 6228 | UnexpectedDocumentReply | UnexpectedReplyException (Protocol) |
+| 6228 | UnexpectedDocumentReply | UnexpectedDocumentReplyException, UnexpectedReplyException (Runtime) |
 | 6229–6259 | kept for the Document family | — |
-| 6260 | CommandFailed | CommandFailedException (Runtime) |
-| 6261 | UnexpectedReply | UnexpectedReplyException (Protocol) |
-| 6262 | TransactionFailed | TransactionException (Runtime) |
-| 6263 | TransactionAborted | TransactionException (Runtime) |
-| 6264 | InvalidArgument | ArgumentException (Validation) |
-| 6265 | RefusedUnderPrefix | ArgumentException (Validation) |
-| 6300 | SearchRequestFailed | CommandFailedException (Runtime) |
+| 6260 | CommandFailed | KeyValueCommandFailedException, CommandFailedException (Runtime) |
+| 6261 | UnexpectedReply | UnexpectedKeyValueReplyException, UnexpectedReplyException (Runtime) |
+| 6262 | TransactionFailed | TransactionFailedException, TransactionException (Runtime) |
+| 6263 | TransactionAborted | TransactionAbortedException, TransactionException (Runtime) |
+| 6264 | InvalidArgument | InvalidCommandArgumentException, ArgumentException (Validation) |
+| 6265 | RefusedUnderPrefix | RefusedUnderPrefixException, ArgumentException (Validation) |
+| 6300 | SearchRequestFailed | SearchRequestFailedException, CommandFailedException (Runtime) |
 | 6301 | VersionConflict | VersionConflictException (Conflict) |
 | 6302 | SearchBulkFailed | SearchBulkFailedException (Runtime) |
-| 6303 | SearchTimedOut | OperationTimedOutException (DeadlineExceeded) |
+| 6303 | SearchTimedOut | SearchTimedOutException, OperationTimedOutException (DeadlineExceeded) |
 | 6304 | SearchRejected | RejectedException (ResourceExhausted) |
 | 6305 | IndexNotFound | IndexNotFoundException (NotFound) |
-| 6306 | InvalidSearchArgument | ArgumentException (Validation) |
-| 6307 | UnexpectedSearchReply | UnexpectedReplyException (Protocol) |
+| 6306 | InvalidSearchArgument | InvalidSearchArgumentException, ArgumentException (Validation) |
+| 6307 | UnexpectedSearchReply | UnexpectedSearchReplyException, UnexpectedReplyException (Runtime) |
 | 6308–6349 | kept for the Search family | — |
 | 6350–6369 | not used (the tarball's serializers, ADR-014) | — |
-| 6370 | InvalidOption | ConfigurationException (Configuration) |
-| 6371 | DriverUnavailable | ConfigurationException (Configuration) |
+| 6370 | InvalidOption | InvalidOptionException, ConfigurationException (Configuration) |
+| 6371 | DriverUnavailable | DriverUnavailableException, ConfigurationException (Configuration) |
 | 6372 | ConnectionNotRegistered | ConnectionNotFoundException (NotFound) |
-| 6373 | WrongConnectionType | ConfigurationException (Configuration) |
+| 6373 | WrongConnectionType | WrongConnectionTypeException, ConfigurationException (Configuration) |
 
-Messages start with `[NS_NNNN]` and name commands, endpoints, options,
-types and sizes; they never carry values, keys, filters, documents, ids
-or credentials (ADR-006, Spec V4.3.3 E-047). An error reply is named by its kind, the reply's
-first word when it is an upper-case code (`WRONGTYPE`); the server's
-text can repeat keys and arguments (the first arguments of a command it
-does not know, the key of a NOGROUP reply), so it stays in
-`CommandFailedException::$reply`, as is the driver's message for a
-Document failure and the error's reason for a Search failure;
-`CommandFailedException::$serverCode` holds MongoDB's error code, or the
-HTTP status of a Search answer, and `$errorType` the type of a Search
-error (`parsing_exception`). Messages of the Search family never quote a
+Each code has its own final class, built only by its named constructors,
+one per rule, with no text from the caller (ADR-022); the interfaces of
+the table take the failures of their codes. Messages start with
+`[NS_NNNN]` and name commands, endpoints, options, types and sizes; they
+never carry values, keys, filters, documents, ids or credentials (ADR-006,
+Specification 4.8.1 E-047). An error reply is named by its kind, the
+reply's first word when it is an upper-case code
+(`KeyValueCommandFailedException::$kind`, such as `WRONGTYPE`); the
+server's text can repeat keys and arguments (the first arguments of a
+command it does not know, the key of a NOGROUP reply), so it stays in
+`CommandFailedException::$reply`, as do the driver's message for a
+Document failure and the error's reason for a Search failure.
+`DocumentCommandFailedException::$serverCode` and `$codeName` hold
+MongoDB's error code and name; `SearchRequestFailedException::$serverCode`
+holds the HTTP status of a Search answer and `$errorType` the type of its
+error (`parsing_exception`). An unexpected reply keeps the shape it should
+have had as a `ReplyShape` (`$expected`), and a Search answer that lacks a
+field names it (`$field`). Messages of the Search family never quote a
 path, which can hold ids.
 
 ## 8. Events
@@ -454,7 +461,7 @@ HttpSearchConnection's host in use and connected flag (checked by the
 conformance suite). No duck typing,
 no `object` parameters, no getters without logic, named arguments at
 call sites of three or more (Spec V4.3.3 §30), at most four parameters
-per method (Specification 4.6.0 §13; promoted constructor parameters of
+per method (Specification 4.8.1 §13; promoted constructor parameters of
 values excepted).
 
 ### 9.1 Enums (E-003)
@@ -585,8 +592,10 @@ The suites' `fail-closed` group holds these cases.
 
 ## 12. Quality Gates
 
-KaririCode Specification 4.6.0 §29.1 through kcode 1.8.0 (ADR-011); the
-record is `docs/quality/QD-V460-COMPLIANCE.md`. The Document suites run
+KaririCode Specification 4.8.1 §29.1 through kcode 1.9.0 (ADR-011); the
+record is `docs/quality/QD-V480-COMPLIANCE.md`. The lanes `nosql-keyvalue`
+and `nosql-search` keep the speed of the two clients within 1% of their
+baseline (§13.4, ADR-023). The Document suites run
 against MongoDB 9.0.9 as a one-node replica set with test commands on,
 and the mutation gate runs one mutant at a time (ADR-017). The Search
 suite runs against Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node
@@ -667,5 +676,5 @@ each, through service-client's HttpTransport (ADR-020, ADR-021).
   "Transactions", "Convenient API for Transactions", "GridFS"; MongoDB
   manual: "Write Concern", "Read Preference", "Read Concern",
   "Transactions"; mongodb/mongodb 2 documentation; CWE-943.
-- PSR-14; KaririCode Spec V4.3.3; ARFA 1.3; OWASP ASVS 5.0; CWE-94.
+- PSR-14; KaririCode Specification 4.8.1; ARFA 1.3; OWASP ASVS 5.0; CWE-94.
 - Sadalage and Fowler, *NoSQL Distilled*, Addison-Wesley, 2012.

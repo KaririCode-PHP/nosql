@@ -15,6 +15,7 @@ use KaririCode\NoSql\Event\CommandFailed;
 use KaririCode\NoSql\Exception\ArgumentException;
 use KaririCode\NoSql\Exception\BulkWriteFailedException;
 use KaririCode\NoSql\Exception\CommandFailedException;
+use KaririCode\NoSql\Exception\DocumentCommandFailedException;
 use KaririCode\NoSql\Exception\DuplicateKeyException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\OperationTimedOutException;
@@ -590,7 +591,7 @@ final class MongoDocumentClientTest extends MongoDbTestCase
         try {
             $this->mongo->runCommand(['noSuchCommand' => 1]);
             self::fail('The command was accepted.');
-        } catch (CommandFailedException $error) {
+        } catch (DocumentCommandFailedException $error) {
             self::assertSame('[NS_6220] noSuchCommand failed: the server answered with error 59 (CommandNotFound).', $error->getMessage());
             self::assertSame([59, 'noSuchCommand'], [$error->serverCode, $error->command]);
         }

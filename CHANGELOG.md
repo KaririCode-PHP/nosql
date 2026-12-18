@@ -6,6 +6,53 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-18
+
+Conformance with KaririCode Specification 4.8.1: each failure has its own
+final class, and the clients' speed is kept by instruction lanes. The
+commands, their replies and the connections are unchanged.
+
+### Changed
+
+- **Breaking:** one final class per code (§8.4, E-073, E-074; ADR-022).
+  The 16 exception classes of 5.x become 30, built by 140 named
+  constructors, one per rule, that take no text from their callers. The
+  seven classes that carried several codes become interfaces of the same
+  names (`ArgumentException`, `CommandFailedException`,
+  `ConfigurationException`, `ConnectionException`,
+  `OperationTimedOutException`, `TransactionException`,
+  `UnexpectedReplyException`), so a `catch` of them keeps working. The
+  README's "Upgrading from 5.x" maps every 5.x named constructor.
+- **Breaking:** an unexpected reply (6228, 6261, 6307) is a Runtime
+  failure instead of a Protocol one (E-075): the server, a proxy or the
+  library answered out of shape, not a request the caller malformed.
+- **Breaking:** the shape a reply should have had is the enum `ReplyShape`
+  (`$expected`), no longer text; a Search answer that lacks a field names
+  it in `$field`. An error reply's kind is `$kind` on
+  `KeyValueCommandFailedException`, MongoDB's error name `$codeName` on
+  `DocumentCommandFailedException`.
+- The rules that took text name themselves: the 24 of
+  `InvalidCommandArgumentException`, the 19 of
+  `InvalidDocumentArgumentException`, the 24 of
+  `InvalidSearchArgumentException` and the 33 of `InvalidOptionException`.
+- The Redis client checks a queued command's reply apart from a status
+  reply (internal `Replies::queued()`).
+- Declares KaririCode Specification 4.8.1; the toolchain is kcode 1.9.0.
+- The lock moves to kariricode/contract 2.17.1, kariricode/exception 2.2.1
+  and kariricode/service-client 5.1.0.
+
+### Added
+
+- Instruction lanes (§13.4, E-078; ADR-023): `nosql-keyvalue` serves 100
+  requests of six commands each under a key prefix, `nosql-search` 100
+  requests of a search of 20 hits, a GET and an index; both run in the
+  `opcache` and `jit` modes against `tools/quality/devkit-instructions.json`
+  with a tolerance of 1%, through `composer perf-cachegrind`.
+- `tests/Conformance/ExceptionShapeTest.php` keeps the exceptions to §8.4
+  on every run, `TestNamesTest.php` the test names to §19.8, and
+  `tests/Unit/Exception/NamedConstructorsTest.php` checks the code, the
+  family, the message and the data of every named constructor.
+
 ## [5.0.0] - 2026-12-17
 
 The folders of `src/` follow the project structure of the KaririCode

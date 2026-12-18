@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\NoSql\Core\Document;
 
 use KaririCode\NoSql\Exception\ArgumentException;
+use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
 
 // ── Document: Names ──────────────────────────────────────────────────
 // The rules for the names of collections, fields and buckets.
@@ -40,7 +41,7 @@ final class Names
     public static function collection(string $command, string $name): string
     {
         if (preg_match('/\A(?!system\.)[^\x00$]{1,255}\z/', $name) !== 1 || preg_match('//u', $name) !== 1) {
-            throw ArgumentException::invalidDocument($command, 'a collection name must be 1 to 255 bytes of UTF-8, with no NUL or "$", outside "system.".');
+            throw InvalidDocumentArgumentException::collectionName($command);
         }
 
         return $name;
@@ -52,7 +53,7 @@ final class Names
     public static function field(string $command, string $field): string
     {
         if (preg_match('/\A(?!\$)[^\x00]{1,1024}\z/', $field) !== 1 || preg_match('//u', $field) !== 1) {
-            throw ArgumentException::invalidDocument($command, 'a field path must be 1 to 1024 bytes of UTF-8, with no NUL, and not start with "$".');
+            throw InvalidDocumentArgumentException::fieldPath($command);
         }
 
         return $field;
@@ -64,7 +65,7 @@ final class Names
     public static function bucket(string $command, string $name): string
     {
         if (preg_match('/\A[A-Za-z0-9_.-]{1,64}\z/', $name) !== 1) {
-            throw ArgumentException::invalidDocument($command, 'a bucket name must be 1 to 64 letters, digits, ".", "_" or "-".');
+            throw InvalidDocumentArgumentException::bucketName($command);
         }
 
         return $name;

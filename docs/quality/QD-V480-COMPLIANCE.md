@@ -1,11 +1,11 @@
 # QD-V480-COMPLIANCE: kariricode/nosql
 
 Quality record against KaririCode Specification 4.8.1 (§29.4), written from
-measured runs: a local run of the pull request at `caf3802ece64016c4ce6d2a64b8029363ab59822`
-(2026-12-18), on PHP 8.4.28 with KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
+measured runs: the CI run of `main` at `8594985778e537df7ac6049c68daa3cbaa1390b4`
+(2026-12-18), [run 50255434282](https://github.com/KaririCode-PHP/nosql/actions/runs/50255434282), on PHP 8.4.29 with
+KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
 `a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b`) and the
-tools locked in `devkit.lock`; the CI run of `main` replaces it before
-the release.
+tools locked in `devkit.lock`. The component version is 6.0.0, released from this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -28,11 +28,11 @@ one node each on 127.0.0.1, as `.github/workflows/ci.yml` starts them.
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 766 methods within the §13 budgets of the Specification 4.8.0; 0 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 116 file(s) in 226 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 116 file(s) in 171 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `composer perf-cachegrind` | every lane within 1% of the baseline (§13.4) | nosql-keyvalue 9,890,418 (opcache) and 7,521,130 (jit), nosql-search 66,173,706 (opcache) and 58,047,529 (jit) instructions per steady pass, PHP 8.4.28, with `opcache.file_update_protection=0`; a pass serves 100 requests of six commands under a key prefix, and 100 requests of a search of 20 hits, a GET and an index (local run; ADR-023) | pass |
-| Tests | `composer test` | every suite passes; failOn* set | 863 tests, 10658 assertions; the Document suite against MongoDB 9.0.9, the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 | pass |
+| Tests | `composer test` | every suite passes; failOn* set | 990 tests, 15002 assertions; the Document suite against MongoDB 9.0.9, the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 | pass |
 | Lowest dependencies | `composer update --prefer-lowest`, `composer test` on PHP 8.5.13 | every suite passes | 863 tests, 10650 assertions on mongodb/mongodb 2.5.0, kariricode/contract 2.14.1, kariricode/exception 2.1.4, kariricode/service-client 5.0.0, psr/log 1.1.4 | pass |
-| Mutation | `composer mutation` (one mutant at a time) | MSI and covered MSI ≥ 80% | 2456 mutants: 2445 killed, 3 errors, 1 syntax error and 1 time-out (detected), 1 skipped, 5 escaped (equivalent, below); covered-code MSI 99%, mutation code coverage 100%; 7 min 35 s | pass |
+| Mutation | `composer mutation` (one mutant at a time) | MSI and covered MSI ≥ 80% | covered-code MSI 99%, mutation code coverage 100%, 5 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 17 examples: 0 passed, 0 failed, 17 illustrative not run. | pass |

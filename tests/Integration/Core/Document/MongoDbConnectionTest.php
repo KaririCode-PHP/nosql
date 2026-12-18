@@ -140,8 +140,10 @@ final class MongoDbConnectionTest extends MongoDbTestCase
             self::fail('The connection string was accepted.');
         } catch (ConfigurationException $error) {
             self::assertSame(NoSqlCode::InvalidOption, $error->errorCode);
-            self::assertStringStartsWith('[NS_6370] The option "hosts" must form a connection string the driver accepts: ', $error->getMessage());
-            self::assertStringEndsWith('expected a hostname with at least three components.', $error->getMessage());
+            self::assertSame('[NS_6370] The option "hosts" must form a connection string the driver accepts; the previous exception says why.', $error->getMessage());
+            $driver = $error->getPrevious();
+            self::assertNotNull($driver);
+            self::assertStringEndsWith('expected a hostname with at least three components.', $driver->getMessage());
         }
 
         self::assertFalse($connection->isConnected());

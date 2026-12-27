@@ -6,6 +6,12 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Update the locked Predis development dependency from 3.8.1 to 3.8.2
+  to address GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. All other
+  locked package records and the existing runtime constraints are retained.
+
 ### Changed
 
 - Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive

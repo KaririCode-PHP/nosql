@@ -14,7 +14,7 @@ when `composer check` passes.
 - Elasticsearch and OpenSearch, one node each, for the Search suite
   (below)
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.9.0, checked against its published SHA-256; pcov or Xdebug for mutation
+  1.14.0, verified by its signed tag, source commit, SHA-256 and attestation; pcov or Xdebug for mutation
   testing; Valgrind for the instruction lanes
 
 There is no QA tool in `require-dev`, no Docker and no Makefile: kcode

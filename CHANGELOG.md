@@ -6,6 +6,14 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
+  complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
+  of 15 and all remaining locked tools and existing quality controls.
+- Verify both CI installers against their pinned signed tag, source commit,
+  PHAR digest and attestation.
+
 ## [6.0.0] - 2026-12-18
 
 Conformance with KaririCode Specification 4.8.1: each failure has its own

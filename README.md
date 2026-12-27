@@ -729,7 +729,7 @@ The 105 public types tagged `@api` are covered: within 6.x, a release does not r
 
 ## Development
 
-The quality gates run through KaririCode Devkit (`kcode` 1.9.0), with
+The quality gates run through KaririCode Devkit (`kcode` 1.14.0, verified by signed tag, source commit, SHA-256 and attestation), with
 the configs committed at the root; there is no QA tool in `require-dev`
 (only predis/predis and mongodb/mongodb, which the suites run against),
 no Docker and no Makefile. PhpRedisConnection's suite needs the redis

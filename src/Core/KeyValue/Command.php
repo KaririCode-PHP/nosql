@@ -30,10 +30,15 @@ use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
  *
  * Example:
  *
- *     $redis->transaction(
- *         new Command('INCR', [new Key('visits')]),
- *         new Command('EXPIRE', [new Key('visits'), 3600]),
- *     );
+ * ```php
+ * use KaririCode\NoSql\Core\KeyValue\Command;
+ * use KaririCode\NoSql\Core\KeyValue\Key;
+ *
+ * $command = new Command('SET', [new Key('greeting'), 'hello']);
+ * assert($command->name === 'SET');
+ * assert($command->arguments[0] instanceof Key && $command->arguments[0]->name === 'greeting');
+ * assert($command->arguments[1] === 'hello');
+ * ```
  *
  * References: ADR-016; Redis protocol specification, "Sending commands".
  *

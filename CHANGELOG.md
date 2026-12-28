@@ -6,6 +6,8 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [6.0.2] - Unreleased
+
 ### Security
 
 - Update the locked Predis development dependency from 3.8.1 to 3.8.2
@@ -19,6 +21,9 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of 15 and all remaining locked tools and existing quality controls.
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
+- Add a runnable README example, executable API examples and a measured
+  verification record for this patch; distinguish recorded replies from
+  service integration and retain previous release evidence.
 
 ## [6.0.0] - 2026-12-18
 

@@ -32,7 +32,13 @@ use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
  *
  * Example:
  *
- *     new SearchRequest('PUT', '/orders/_doc/1042', ['refresh' => 'wait_for'], '{"total":99.9}', operation: 'index');
+ * ```php
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ *
+ * $request = new SearchRequest('POST', '/orders/_search', body: '{"query":{"match_all":{}}}', operation: 'search', safe: true);
+ * assert($request->method === 'POST' && $request->path === '/orders/_search');
+ * assert($request->safe && $request->contentType === SearchRequest::JSON);
+ * ```
  *
  * References: ADR-020; ADR-021; RFC 9110, "Methods" and "Safe Methods".
  *

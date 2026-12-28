@@ -35,11 +35,13 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $params = new SearchConnectionParams(
- *         hosts: ['https://search1.internal:9200', 'https://search2.internal:9200'],
- *         username: 'app',
- *         password: $secret,
- *     );
+ * ```php
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ *
+ * $params = new SearchConnectionParams(hosts: ['https://search.internal:9200']);
+ * assert($params->endpoint() === 'https://search.internal:9200');
+ * assert($params->authorization() === null);
+ * ```
  *
  * References: ADR-020; ADR-021; RFC 7617; Elasticsearch, "API keys";
  * kariricode/service-client, ServiceEndpoint.

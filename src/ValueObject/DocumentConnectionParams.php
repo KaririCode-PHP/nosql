@@ -33,14 +33,15 @@ use KaririCode\NoSql\Exception\InvalidOptionException;
  *
  * Example:
  *
- *     $params = new DocumentConnectionParams(
- *         database: 'shop',
- *         hosts: ['db1.internal:27017', 'db2.internal:27017'],
- *         replicaSet: 'rs0',
- *         username: 'shop',
- *         password: $secret,
- *         tls: true,
- *     );
+ * ```php
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $params = new DocumentConnectionParams(database: 'shop', hosts: ['db1.internal:27017'], replicaSet: 'rs0', tls: true);
+ * assert($params->uri() === 'mongodb://db1.internal:27017/');
+ * $options = $params->uriOptions();
+ * assert($options['w'] === 'majority' && $options['wtimeoutMS'] === 10000);
+ * assert($options['tls'] === true && $options['replicaSet'] === 'rs0');
+ * ```
  *
  * References: ADR-017; ADR-018; MongoDB connection string specification.
  *

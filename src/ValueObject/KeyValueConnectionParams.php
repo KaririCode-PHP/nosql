@@ -30,8 +30,13 @@ use KaririCode\NoSql\Exception\InvalidOptionException;
  *
  * Example:
  *
- *     $params = new KeyValueConnectionParams(host: 'redis.internal', database: 2, password: $secret, readTimeout: 10.0);
- *     $redis = new RedisKeyValueClient(new PhpRedisConnection($params), prefix: 'shop:');
+ * ```php
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ *
+ * $params = new KeyValueConnectionParams(host: 'cache.internal', database: 2, readTimeout: 10.0);
+ * assert($params->endpoint() === 'cache.internal:6379');
+ * assert($params->database === 2 && $params->readTimeout === 10.0);
+ * ```
  *
  * References: ADR-003; ADR-009; ADR-015; phpredis connect(); Predis
  * connection parameters.

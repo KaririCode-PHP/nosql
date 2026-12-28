@@ -129,8 +129,8 @@ composer require kariricode/nosql
 ```
 
 Then the driver of each family you use. Key-Value: the redis extension
-(phpredis 6.1 or later), or `composer require predis/predis` (3.0 or
-later). Document: the mongodb extension (`pecl install mongodb`, 2.5 or
+(phpredis 6.1 or later), or `composer require 'predis/predis:^3.8.2'` (use a maintained, patched
+version; development lock 3.8.2). Document: the mongodb extension (`pecl install mongodb`, 2.5 or
 later) and `composer require mongodb/mongodb` (2.5 or later). Search:
 nothing more; its HTTP transport comes with kariricode/service-client.
 PHP 8.4 or later.
@@ -141,6 +141,35 @@ version 1, but then fails with a fatal error when it opens a connection
 (SPEC-001 L-7).
 
 ## Usage
+
+Start with this executable, server-independent example. The real typed
+client sends commands through an explicitly scripted connection; this
+shows how the prefix is applied and how the reply is decoded without
+pretending to connect to Redis.
+
+```php
+use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+
+$connection = new class implements RedisConnection {
+    public function connect(): void {}
+    public function disconnect(): void {}
+    public function isConnected(): bool { return true; }
+    public function ping(): bool { return true; }
+
+    public function execute(string $command, array $arguments): bool|int|string|array|null
+    {
+        assert($command === 'GET' && $arguments === ['shop:greeting']);
+
+        return 'hello'; // the recorded reply
+    }
+};
+
+$redis = new RedisKeyValueClient($connection, prefix: 'shop:');
+assert($redis->get('greeting') === 'hello');
+```
+
+In an application, use a real Redis connection instead:
 
 ```php
 // illustrative — needs a Redis server
@@ -714,7 +743,7 @@ their values.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The [6.0.2 verification record](docs/quality/QD-V4103-COMPLIANCE.md) identifies measured revisions and outstanding admission controls. The [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) record is historical; it does not establish admission for later revisions.
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -753,7 +782,7 @@ composer perf-cachegrind  # the instruction lanes of §13.4, under Valgrind
 |---|---|
 | Tests | unit, integration and conformance suites; the Document suite against MongoDB 9.0.9; the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
-| Mutation testing | MSI recorded in [QD-V480](docs/quality/QD-V480-COMPLIANCE.md) |
+| Mutation testing | MSI recorded by measured revision in [QD-V4103](docs/quality/QD-V4103-COMPLIANCE.md) |
 | Instruction counts | the lanes `nosql-keyvalue` and `nosql-search`, within 1% of their baseline (§13.4, [ADR-023](docs/adr/ADR-023-instruction-lanes.md)) |
 | Complexity | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4, cognitive ≤ 15 |
 | End to end | every command on Redis 7.0 through both drivers (HEXPIRE and HTTL, which need Redis 7.4, as the server's error), Sentinel, ACL users (QD-V433 §2); every Document operation, failure and retry on MongoDB 9.0.9, fail points included; every Search operation and failure on Elasticsearch 9.6.0 and OpenSearch 3.10.1 (QD-V460) |
@@ -765,6 +794,7 @@ in [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
 - [SPEC-001: kariricode/nosql 6.0.0](docs/spec/SPEC-001-nosql.md)
 - [Architecture decision records](docs/adr) (23)
+- [QD-V4103-COMPLIANCE: 6.0.2 verification record](docs/quality/QD-V4103-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/nosql](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/nosql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)

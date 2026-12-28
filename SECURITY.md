@@ -1,6 +1,6 @@
 # Security Policy — kariricode/nosql
 
-Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
 Specification 4.8.1 §12, §20–§24 and §32.
 
@@ -38,9 +38,8 @@ credentials and exploited vulnerabilities handled first.
 | Medium | Remediate within 90 calendar days |
 | Low | Remediate within 180 calendar days |
 
-These are risk-based engineering targets, not a service-level guarantee;
-an earlier
-deadline imposed by the incident, a stricter policy, or law takes priority.
+These deadlines depend on the risk and are not a service-level guarantee; an
+earlier deadline imposed by the incident, a stricter policy, or law takes priority.
 The owner may explicitly approve a time-limited exception with documented
 scope, rationale, compensating mitigation and expiry. Review the exception
 before expiry; it never converts failed or incomplete mandatory release
@@ -74,15 +73,15 @@ network.
 ```
 application ─► RedisKeyValueClient ─► Command (keys marked) ─► prefix + encode ─► RedisConnection ─► phpredis / Predis ─► store
             ◄─ typed value or coded exception ◄─ Replies (decode or refuse) ◄─ normalised reply ◄─────────────────────────┘
-                                   └─► PSR-14 events: command name and duration only
+                                   └─► PSR-14 events: command name and duration; a failure adds its exception
 
 application ─► MongoDocumentClient ─► names checked ─► mongodb/mongodb (BSON documents) ─► ext-mongodb ─► MongoDB
             ◄─ arrays, result values or coded exception ◄─ Failures (one mapping) ◄─ driver exceptions ◄─┘
-                                   └─► PSR-14 events: operation name and duration only
+                                   └─► PSR-14 events: operation name and duration; a failure adds its exception
 
 application ─► RestSearchClient ─► names, ids checked; JSON bodies ─► HttpSearchConnection (Authorization header) ─► service-client HttpTransport ─► cluster
             ◄─ arrays, result values or coded exception ◄─ Failures (one mapping) ◄─ status and body ◄────────────────────────────────────────────┘
-                                   └─► PSR-14 events: operation name and duration only
+                                   └─► PSR-14 events: operation name and duration; a failure adds its exception
 ```
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
@@ -92,7 +91,7 @@ application ─► RestSearchClient ─► names, ids checked; JSON bodies ─�
 | One tenant's client reaching another's keys | the client prefixes every key, Lua KEYS entry and channel on both drivers; SCAN matches the prefix literally; DBSIZE and FLUSHDB are refused under a prefix | a Lua script can name keys outside the prefix in its body | V8.4.1 |
 | A failure taken for a value | error replies throw `CommandFailedException`; replies of another shape throw `UnexpectedReplyException`; aborted and partly failed transactions throw; invalid arguments fail before sending | — | V16.5.3 |
 | A lost connection hiding a write | a broken connection throws 6201, saying the command may or may not have run; nothing is retried automatically | the caller decides whether the command can run again | V16.5.3 |
-| Credentials and values in logs and dumps | passwords are `#[\SensitiveParameter]` and masked in `__debugInfo()`; messages name endpoints, commands, sizes and the kind of an error reply, never the server's text, which can repeat keys and arguments; events carry command names only | the driver's own exception, the previous one, holds its message; `CommandFailedException::$reply` holds the server's text | V16.2.5 |
+| Credentials and values in logs and dumps | passwords are `#[\SensitiveParameter]` and masked in `__debugInfo()`; messages name endpoints, commands, sizes and the kind of an error reply, never the server's text, which can repeat keys and arguments; events name the command, never its keys or values | the driver's own exception, the previous one, holds its message; `CommandFailedException::$reply` holds the server's text; the `CommandFailed` event carries that exception | V16.2.5 |
 | A pooled socket reused for another database | persistent sockets are keyed by database and user | — | V8.4.1 |
 | Traffic read on the network (Redis) | — | TLS (`rediss://`) is not offered: keep the store on a private network or behind a TLS tunnel | V12.3.1 |
 | An operator in a MongoDB filter | filters, updates and pipelines are BSON documents, never query text; collection, field, bucket, index and command names are checked before sending | an array from input that reaches a filter can carry an operator (`['$ne' => '']`): cast input to the type it should have | V1.2.4 |
@@ -113,7 +112,7 @@ application ─► RestSearchClient ─► names, ids checked; JSON bodies ─�
 
 ## ASVS 5.0
 
-Level 2 is the target. The controls above map to these tests:
+The declared level is 2. The controls above map to these tests:
 
 | Control | Test |
 |---|---|

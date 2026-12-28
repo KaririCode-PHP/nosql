@@ -75,7 +75,9 @@ ADR-021).
   the sequence number, bulk failures by position, a 429 with its
   Retry-After.
 - **Events**: `CommandExecuted` and `CommandFailed` through PSR-14,
-  without keys, values or documents (ADR-013).
+  with the operation's name and duration (ADR-013). `CommandFailed` also
+  carries the exception, whose `$reply` and previous exception can quote
+  keys or values: log its message and code, not the object.
 - **Coded exceptions**: block NS 6200–6399 on kariricode/exception
   (ADR-006).
 

@@ -3,7 +3,7 @@
 - **Status:** Stable for the Key-Value, Document and Search families
 - **Version:** 6.0.0
 - **Date:** 2026-12-18 (4.2.0 to 5.0.0: 2026-12-16 and 2026-12-17; 4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
-- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2 target
+- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2
 - **Error codes:** NS 6200–6399 (kariricode/exception CODE-BLOCKS.md)
 
 ## 1. Purpose
@@ -449,8 +449,9 @@ opens, and a failure while iterating is thrown without an event. A
 transaction reports its operations, not the commit. RestSearchClient
 reports one event per operation, named after it (`index`, `search`,
 `bulk`); a scan reports `scan` for its first page, `scroll` for each
-page after it and `clearScroll` at its end. No event carries a body, an
-id or a query.
+page after it and `clearScroll` at its end. No event has a field for a
+body, an id or a query, but the exception of CommandFailed holds the
+server's text (§7), which can repeat them.
 
 ## 9. ARFA 1.3
 

@@ -6,17 +6,6 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- Present the three storage families, application scenarios, typed capabilities and architecture in the README, with a runnable tutorial and detailed client guides, exception reference and upgrade information in `docs/`.
-
-### Documentation
-
-- The README opens with what the library is for, its use cases and the features
-  of each family (Specification 4.11.0 §17.2, E-101). *Limits* now says that
-  Redis has no TLS or subscriptions here and that Valkey has not been run, and
-  *Errors* groups the codes by what to catch.
-
 ## [6.0.2] - Unreleased
 
 ### Security
@@ -35,6 +24,17 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Add a runnable README example, executable API examples and a measured
   verification record for this patch; distinguish recorded replies from
   service integration and retain previous release evidence.
+- Present the three storage families, application scenarios, typed capabilities and architecture in the README, with a runnable tutorial and detailed client guides, exception reference and upgrade information in `docs/`.
+
+### Documentation
+
+- The README opens with what the library is for, its use cases and the features
+  of each family (Specification 4.11.0 §17.2, E-101). *Limits* now says that
+  Redis has no TLS or subscriptions here and that Valkey has not been run, and
+  *Errors* groups the codes by what to catch.
+- `docs/README.md`, `SECURITY.md` and SPEC-001 §8 say that the exception of
+  `CommandFailed` can carry keys and values in the server's text, as the README
+  does.
 
 ## [6.0.1] - 2026-12-20
 

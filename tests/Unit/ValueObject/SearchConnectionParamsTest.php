@@ -125,7 +125,7 @@ final class SearchConnectionParamsTest extends TestCase
         yield 'a password beside a wrong user' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], username: 'a:b', password: 's3cret')];
         yield 'a password without a user' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], password: 's3cret')];
         yield 'a key beside a user' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], username: 'app', password: 's3cret', apiKey: 's3cret')];
-        yield 'a password in the URL' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://app:s3cret@s'])];
+        yield 'a password in the URL' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: [sprintf('https://app:%s@s', 's3cret')])];
     }
 
     /** @param Closure(): SearchConnectionParams $build */

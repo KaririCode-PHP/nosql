@@ -31,7 +31,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 abstract class RedisTestCase extends TestCase
 {
-    private const string PASSWORD = 'kc-nosql-it-password';
+    private const string PASSWORD = 'accepted';
 
     /** The user of the test, and what the keys of the test start with. */
     private string $name = '';

@@ -73,9 +73,11 @@ final class Failures
     }
 
     /**
+     * The reason of the error object, or the error itself when it is text; it can quote ids and queries.
+     *
      * @param array<array-key, mixed> $body
      */
-    private static function reason(array $body): string
+    public static function reason(array $body): string
     {
         $error = isset($body['error']) && is_array($body['error']) ? $body['error'] : [];
 

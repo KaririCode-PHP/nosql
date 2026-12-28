@@ -32,7 +32,7 @@ of their codes, so one `catch` still takes them all.
 | 6263 | `TransactionAbortedException` | `TransactionException` | Runtime | `watchedKeyChanged()` |
 | 6264 | `InvalidCommandArgumentException` | `ArgumentException` | Validation | `negativeMaxLength()`, `countBelowOne()`, `negativeBlock()`, `negativeOffset()`, `commandName()`, `argumentsNotAList()`, `notANumber()`, `unsupportedArgument()`, `negativeMinIdleTime()`, `scriptSha1()`, `infoSection()`, `emptyTransaction()`, `negativeTimeout()`, `noKeys()`, `noFields()`, `noValues()`, `noMembers()`, `noIds()`, `noSha1s()`, `noPairs()`, `noStreams()`, `weightPerKey()`, `ttlBelowOneSecond()`, `scoreBound()` |
 | 6265 | `RefusedUnderPrefixException` | `ArgumentException` | Validation | `forCommand()` |
-| 6300 | `SearchRequestFailedException` | `CommandFailedException` | Runtime | `serverError()` |
+| 6300 | `SearchRequestFailedException` | `CommandFailedException` | Runtime | `serverError()`, `partialAnswer()` |
 | 6301 | `VersionConflictException` | — | Conflict | `forRequest()` |
 | 6302 | `SearchBulkFailedException` | — | Runtime | `forFailures()` |
 | 6303 | `SearchTimedOutException` | `OperationTimedOutException` | DeadlineExceeded | `forRequest()` |

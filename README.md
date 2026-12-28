@@ -108,8 +108,8 @@ a rate limiter, look at [`kariricode/queue`](https://github.com/KaririCode-PHP/q
   unacknowledged writes are refused; reads go to the primary. You can change the
   write concern, the read preference and the read concern.
   [MongoDB connections](docs/how-to/documents.md#mongodb-connections)
-- **Search.** A search that loses a shard fails instead of returning part of the hits. Reads
-  try the next host; a write goes to one host and is never sent twice.
+- **Search.** A search, a scan or a count that loses a shard fails instead of returning part
+  of the result. Reads try the next host; a write goes to one host and is never sent twice.
   [Search connections](docs/how-to/search.md#search-connections)
 
 ## Requirements
@@ -340,7 +340,7 @@ interface, so one `catch` takes them all
 | Catch | Codes | When |
 |---|---|---|
 | `ConnectionException` | 6200–6202 | the store is away, refused the credentials or was lost while a command ran |
-| `CommandFailedException` | 6220, 6260, 6300 | the server refused the command |
+| `CommandFailedException` | 6220, 6260, 6300 | the server refused the command, or a search cluster answered it without every shard |
 | `DuplicateKeyException`, `VersionConflictException` | 6221, 6301 | a unique value repeats, or the document changed since it was read |
 | `WriteConcernException` | 6222 | the write ran, but not enough members confirmed it in time |
 | `BulkWriteFailedException`, `SearchBulkFailedException` | 6223, 6302 | part of a bulk request failed; the exception says which part |

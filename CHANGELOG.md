@@ -38,6 +38,13 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   application. Update; until then, let only lower-case letters, digits, `-`, `_`
   and `.` into such a name. An index of yours that has `%` in its name, or a name
   in date math, is reached through `request()`.
+- `scan()` and `count()` of the Search client no longer give part of the result
+  when a shard fails or has no copy that can answer. Before, a scan could end
+  without some of the hits and a count could be too low, and nothing said so.
+  Both now throw `SearchRequestFailedException` (NS_6300), as `search()` does.
+  Releases 4.2.0 to 6.0.1 are affected. Update. A scan throws from the loop, after
+  the hits of the earlier pages: when what you do with a hit is not safe to
+  repeat, collect the hits first.
 - Update the locked Predis development dependency from 3.8.1 to 3.8.2
   to address GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. All other
   locked package records and the existing runtime constraints are retained.

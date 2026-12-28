@@ -7,13 +7,13 @@ namespace KaririCode\NoSql\Exception;
 use KaririCode\Exception\RuntimeException;
 
 // ── Exception: SearchRequestFailedException ──────────────────────────
-// A search request the cluster refused (code 6300).
+// A search request the cluster refused, or answered in part (code 6300).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * A search request the cluster refused: the HTTP status and the error's
- * type go in the message; the reason, which can quote the query, stays in
- * `$reply`.
+ * A search request the cluster refused, or answered without every shard:
+ * the HTTP status or the missing shards, and the error's type, go in the
+ * message; the reason, which can quote the query, stays in `$reply`.
  *
  * One final class per failure (KaririCode Specification 4.8.1 §8.4,
  * ADR-022): a kariricode/contract Runtime failure, code NS_6300
@@ -87,7 +87,7 @@ final class SearchRequestFailedException extends RuntimeException implements Com
 
     public static function serverError(string $command, int $status, string $errorType, string $reply): self
     {
-        $type = preg_match('/\A[a-z][a-z0-9_]{0,99}\z/', $errorType) === 1 ? $errorType : '';
+        $type = self::type($errorType);
         $failure = new self("{$command} failed: the server answered {$status}" . ($type === '' ? '' : " ({$type})") . '.');
         $failure->command = $command;
         $failure->reply = $reply;
@@ -95,5 +95,27 @@ final class SearchRequestFailedException extends RuntimeException implements Com
         $failure->errorType = $type;
 
         return $failure;
+    }
+
+    /**
+     * An answer with a status of success that lacks the part of a shard:
+     * the type and the reply are those of the first shard that failed,
+     * empty when the answer names none.
+     */
+    public static function partialAnswer(string $command, int $status, string $errorType, string $reply): self
+    {
+        $type = self::type($errorType);
+        $failure = new self("{$command} failed: not every shard answered" . ($type === '' ? '' : " ({$type})") . ', so its results would be partial.');
+        $failure->command = $command;
+        $failure->reply = $reply;
+        $failure->serverCode = $status;
+        $failure->errorType = $type;
+
+        return $failure;
+    }
+
+    private static function type(string $errorType): string
+    {
+        return preg_match('/\A[a-z][a-z0-9_]{0,99}\z/', $errorType) === 1 ? $errorType : '';
     }
 }

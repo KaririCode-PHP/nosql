@@ -309,8 +309,14 @@ decimal integer becomes an integer key, so sources are typed
 ### 5.4 Searches and Scans
 
 Searches send `allow_partial_search_results=false`: a shard that fails
-fails the search (6300) instead of dropping its hits. An answer with
-`timed_out: true`, after the `timeout` of the body, throws 6303.
+fails the search (6300) instead of dropping its hits. The cluster applies
+that to a search and to the first page of a scan, not to the later pages
+or to a count, which come with a status of success. `scan()` and
+`count()` therefore read how many shards took part, and throw 6300 when
+one failed or had no copy to ask, which the cluster counts as neither
+successful nor failed. An answer with `timed_out: true`, after the
+`timeout` of the body, throws 6303.
+
 `scan()` opens a scroll kept alive for one minute, sorted by `_doc`
 unless the body sorts, with pages of `pageSize` hits (1 to 10 000; the
 body takes no `size` or `from`), reads each page as the loop asks, and
@@ -344,6 +350,7 @@ lists failures.
 | 429 | RejectedException 6304, with the Retry-After seconds when the answer has them; nothing ran |
 | 408, 504, or a body with `timed_out: true` | SearchTimedOutException 6303 |
 | Any other error status | SearchRequestFailedException 6300: `$serverCode` holds the HTTP status, `$errorType` the error's type, `$reply` its reason |
+| A page of a scan or a count that not every shard answered | SearchRequestFailedException 6300: `$serverCode` holds the status of success, `$errorType` and `$reply` come from the first shard that failed, empty when the answer names none |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302: `$result` counts what took effect, `$failures` the error types by position |
 | An answer that is not a JSON object of the expected shape | UnexpectedSearchReplyException 6307, with its `ReplyShape` and the field |
 | No host answers | ConnectionFailedException 6200 for a read, ConnectionLostException 6201 for a write |
@@ -573,7 +580,7 @@ loopback (§5.2).
 | Missing GridFS file | FileNotFoundException 6227 |
 | Document of another shape | UnexpectedReplyException 6228, never cast |
 | Search error answer | the coded exception of §5.6, never false, 0 or an empty result |
-| A shard that fails during a search | the search fails (`allow_partial_search_results=false`) |
+| A shard that does not answer a search, a page of a scan or a count | CommandFailedException 6300, never part of the hits or of the count |
 | A search past its `timeout` | OperationTimedOutException 6303, never part of the hits |
 | A write to a document that changed since it was read | VersionConflictException 6301 |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302 with what took effect |

@@ -8,6 +8,7 @@ use KaririCode\NoSql\Enum\Refresh;
 use KaririCode\NoSql\Enum\WriteResult;
 use KaririCode\NoSql\Exception\NoSqlException;
 use KaririCode\NoSql\Exception\SearchBulkFailedException;
+use KaririCode\NoSql\Exception\SearchRequestFailedException;
 use KaririCode\NoSql\Exception\VersionConflictException;
 use KaririCode\NoSql\ValueObject\AliasAction;
 use KaririCode\NoSql\ValueObject\SearchBulkAction;
@@ -31,7 +32,8 @@ use KaririCode\NoSql\ValueObject\WriteOptions;
  * exist (6305), a version conflict (6301), failed actions of a bulk
  * request (6302), a search past its time limit (6303), a cluster with no
  * capacity (6304), an argument refused before sending (6306), any other
- * error answer (6300, with the HTTP status and the error type).
+ * error answer, and a page of a scan or a count that not every shard
+ * answered (6300, with the HTTP status and the error type).
  *
  * Preconditions: index, alias and template names as the servers accept
  * them (lowercase, no wildcard), without `%`; patterns with `*` only where
@@ -138,7 +140,8 @@ interface SearchClient
     public function search(string|array $target, array $body = []): SearchResult;
 
     /**
-     * Every hit of the search, page by page through a scroll that is cleared at the end.
+     * Every hit of the search, page by page through a scroll that is cleared at the end;
+     * SearchRequestFailedException (6300) from the loop at a page that not every shard answered.
      *
      * @param string|list<string>  $target indexes, aliases or patterns
      * @param array<string, mixed> $body   the query DSL, without size or from
@@ -148,6 +151,8 @@ interface SearchClient
     public function scan(string|array $target, array $body = [], int $pageSize = 1000): iterable;
 
     /**
+     * Counts the documents of every shard; SearchRequestFailedException (6300) when one did not answer.
+     *
      * @param string|list<string>  $target indexes, aliases or patterns
      * @param array<string, mixed> $query  a query clause, `['term' => ['status' => 'paid']]`; empty counts all
      */

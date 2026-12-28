@@ -40,7 +40,9 @@ use stdClass;
  * connection only carries requests (ADR-021). Searches send
  * `allow_partial_search_results=false`, so a failed shard fails the
  * search instead of dropping its hits, and a search that passed the
- * `timeout` of its body throws instead of returning part of them.
+ * `timeout` of its body throws instead of returning part of them. That
+ * parameter reaches neither the later pages of a scan nor a count: their
+ * answers are checked for the shards that took part.
  *
  * Preconditions: see SearchClient.
  *
@@ -282,7 +284,7 @@ final readonly class RestSearchClient implements SearchClient
             safe: true,
         );
 
-        return $this->operations->run('count', fn(): int => $this->exchange($request)->int('count'));
+        return $this->operations->run('count', fn(): int => self::complete('count', $this->exchange($request))->int('count'));
     }
 
     #[\Override]
@@ -459,7 +461,7 @@ final readonly class RestSearchClient implements SearchClient
      */
     private function pages(SearchRequest $first): Generator
     {
-        $reply = $this->operations->run('scan', fn(): Reply => $this->exchange($first));
+        $reply = $this->operations->run('scan', fn(): Reply => self::complete('scan', $this->exchange($first)));
         $scroll = $reply->string('_scroll_id');
 
         try {
@@ -469,7 +471,7 @@ final readonly class RestSearchClient implements SearchClient
                 }
 
                 $next = new SearchRequest(method: 'POST', path: '/_search/scroll', body: Json::object('scroll', ['scroll' => self::KEEP_ALIVE, 'scroll_id' => $scroll]), operation: 'scroll');
-                $reply = $this->operations->run('scroll', fn(): Reply => $this->exchange($next));
+                $reply = $this->operations->run('scroll', fn(): Reply => self::complete('scroll', $this->exchange($next)));
                 $scroll = $reply->string('_scroll_id');
             }
         } finally {
@@ -546,6 +548,27 @@ final readonly class RestSearchClient implements SearchClient
             seqNo: $reply->int('_seq_no'),
             primaryTerm: $reply->int('_primary_term'),
         );
+    }
+
+    /**
+     * The answer, when every shard took part in it. A later page of a
+     * scroll and a count come with a status of success although a shard
+     * failed, or had no copy to ask, which the cluster counts as neither
+     * successful nor failed. A number the answer does not give is 0.
+     */
+    private static function complete(string $command, Reply $reply): Reply
+    {
+        $shards = $reply->reply('_shards');
+        $number = static fn(string $field): int => isset($shards->body[$field]) ? $shards->int($field) : 0;
+
+        if ($number('failed') === 0 && $number('successful') + $number('skipped') >= $number('total')) {
+            return $reply;
+        }
+
+        $failures = $shards->replies('failures');
+        $cause = ['error' => $failures === [] ? [] : $failures[0]->map('reason')];
+
+        throw SearchRequestFailedException::partialAnswer(command: $command, status: $reply->status, errorType: Failures::type($cause), reply: Failures::reason($cause));
     }
 
     private static function written(string $command, Reply $reply): WriteResult

@@ -10,8 +10,9 @@ namespace KaririCode\NoSql\Exception;
 
 /**
  * A command the server refused: a MongoDB error, an error reply of the
- * key-value store, a search request the cluster answered with an error.
- * Each class keeps the server text in `$reply`, out of the message.
+ * key-value store, a search request the cluster answered with an error or
+ * without every shard. Each class keeps the server text in `$reply`, out
+ * of the message.
  *
  * Implemented by the final failures DocumentCommandFailedException
  * (NS_6220), KeyValueCommandFailedException (NS_6260),

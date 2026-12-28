@@ -82,7 +82,10 @@ Where they part matters as much:
 - Partial results are failures. Searches send
   `allow_partial_search_results=false`, so a failed shard fails the
   search instead of dropping its hits, and an answer with `timed_out:
-  true` throws OperationTimedOutException 6303.
+  true` throws OperationTimedOutException 6303. The parameter reaches
+  neither the later pages of a scan nor a count; since 6.1.0 their
+  answers are checked for the shards that took part, and one that is
+  missing throws 6300.
 - `scan()` uses scroll (kept alive one minute, sorted by `_doc` unless
   the body sorts), reads each page as the loop asks, and clears the
   scroll in a `finally`, so a loop left early frees it too; a clear

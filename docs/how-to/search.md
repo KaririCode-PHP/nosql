@@ -83,6 +83,11 @@ $search->count('orders', ['term' => ['status' => 'open']]);                // th
 $search->deleteByQuery('orders', ['range' => ['total' => ['lt' => 1]]]);   // the documents deleted
 ```
 
+A scan or a count that not every shard of the index answered throws
+CommandFailedException (6300) instead of giving part of the result. A scan
+throws it from the loop, after the hits of the earlier pages: when what you
+do with a hit is not safe to repeat, collect the hits first.
+
 ## Indexes, aliases and templates
 
 ```php

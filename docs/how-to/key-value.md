@@ -146,7 +146,7 @@ $params = new KeyValueConnectionParams(
     password: $secret,
     timeout: 2.0,
     readTimeout: 10.0,          // longer than the longest blocking wait
-    persistent: true,           // one socket per database and user
+    persistent: true,           // keeps the socket for the next request; phpredis needs Redis 6.2 or later
     sentinel: new SentinelConfig(['10.0.0.1:26379', '10.0.0.2:26379'], 'mymaster'),
 );
 

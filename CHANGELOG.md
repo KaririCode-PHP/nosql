@@ -10,6 +10,16 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- A persistent connection through phpredis (`persistent: true`) no longer takes
+  over the database, the user or the watched keys of another connection. phpredis
+  shares its persistent sockets by host and port, so a connection to database 0,
+  or one without a password, could work in the database or as the user of the
+  connection before it, and read, change or flush the wrong data. Releases 4.0.0 to
+  6.0.1 are affected when one PHP process opens persistent connections to the same
+  server with more than one database or user; Predis is not affected. Update. The
+  connection now clears the socket with `RESET`, which needs Redis 6.2 or later, or
+  Valkey: on an older server it fails with `ConnectionFailedException` (NS_6200),
+  so turn `persistent` off there. Until you update, turn it off everywhere.
 - Update the locked Predis development dependency from 3.8.1 to 3.8.2
   to address GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. All other
   locked package records and the existing runtime constraints are retained.

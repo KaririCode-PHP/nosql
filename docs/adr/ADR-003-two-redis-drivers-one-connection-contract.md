@@ -39,8 +39,14 @@ phpredis turned error replies into false.
   ServerException and error responses inside EXEC throw
   CommandFailedException; any other Predis exception is a lost
   connection.
-- Connections open on first use; persistent sockets are keyed by
-  database and user, so two databases on one server never share one.
+- Connections open on first use. A persistent connection never works in
+  the database or as the user of another: Predis keys its persistent
+  sockets by both; phpredis pools them by host and port, whatever the id,
+  so PhpRedisConnection sends RESET (Redis 6.2 or later) before anything
+  else, which also ends a transaction and forgets the watched keys. A
+  server that refuses RESET fails the connection. Up to 6.0.1 this record
+  said that the id kept phpredis's sockets apart, which holds only where
+  its pools are off.
 - ConnectionRegistry holds the application's named connections (it
   replaces NoSqlConnectionManager, which let any caller swap a
   connection at run time).
@@ -65,6 +71,6 @@ phpredis turned error replies into false.
 
 ## References
 
-- phpredis `rawcommand()`, `getLastError()`, `OPT_NULL_MULTIBULK_AS_NULL`;
-  Predis `RawCommand`, `ServerException`; Redis protocol specification
-  (RESP2); ADR-012.
+- phpredis `rawcommand()`, `getLastError()`, `OPT_NULL_MULTIBULK_AS_NULL`,
+  `redis.pconnect.pooling_enabled`; Predis `RawCommand`, `ServerException`;
+  Redis protocol specification (RESP2), `RESET`; ADR-012.

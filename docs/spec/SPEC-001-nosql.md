@@ -369,7 +369,7 @@ of time.
 | Error reply | false and `getLastError()`, or a RedisException on a healthy connection → KeyValueCommandFailedException | ServerException, or an error response inside EXEC → KeyValueCommandFailedException |
 | Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command | any other Predis exception → 6201; reopened on the next command |
 | Credentials | `auth()` with a password or `[username, password]` | `username`, `password` parameters, sent on connect |
-| Persistent | `pconnect()` with id `kariricode-nosql:{database}:{username}` | `persistent` parameter with the same id |
+| Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id | `persistent` parameter with the id `kariricode-nosql:{database}:{username}` |
 | Sentinel | `SENTINEL get-master-addr-by-name` through `rawcommand()` on each Sentinel in turn | the same command through a Predis client per Sentinel |
 
 ConnectionRegistry holds named connections (names of letters, digits,
@@ -521,6 +521,12 @@ The prefix scopes every key and channel, on both drivers (V8.4.1);
 DBSIZE and FLUSHDB are refused under a prefix. A Lua script can still
 name keys outside the prefix in its body.
 
+A persistent connection never works in the database or as the user of
+the connection that used the socket before (V8.4.1): §6 says how each
+driver keeps them apart. Code outside this package that calls phpredis's
+`pconnect()` with the same host and port shares its pool and finds the
+socket as this package left it.
+
 A Document connection uses one database; collection names are checked
 (§4.6). `runCommand()` and aggregation stages such as `$lookup` and
 `$out` can name other databases or collections: what the connection may
@@ -554,6 +560,7 @@ loopback (§5.2).
 | Failure inside EXEC | TransactionException 6262 |
 | Group exists | `xGroupCreate()` false; any other failure thrown |
 | No Sentinel answers | ConnectionException 6202 |
+| A server that refuses to clear a pooled socket (RESET, before Redis 6.2) | ConnectionException 6200, never the state of another connection |
 | Unknown connection name | ConnectionNotFoundException 6372 |
 | Unacknowledged MongoDB write (`w: 0`) | ConfigurationException 6370 when the parameters are built |
 | Duplicate key | DuplicateKeyException 6221, never a count of 0 |
@@ -596,11 +603,13 @@ The suites' `fail-closed` group holds these cases.
 KaririCode Specification 4.8.1 §29.1 through kcode 1.9.0 (ADR-011); the
 record is `docs/quality/QD-V480-COMPLIANCE.md`. The lanes `nosql-keyvalue`
 and `nosql-search` keep the speed of the two clients within 1% of their
-baseline (§13.4, ADR-023). The Document suites run
-against MongoDB 9.0.9 as a one-node replica set with test commands on,
-and the mutation gate runs one mutant at a time (ADR-017). The Search
-suite runs against Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node
-each, through service-client's HttpTransport (ADR-020, ADR-021).
+baseline (§13.4, ADR-023). The Key-Value suite runs both drivers against
+the Redis server that `NOSQL_REDIS_HOST` names, and is skipped without
+it. The Document suites run against MongoDB 9.0.9 as a one-node replica
+set with test commands on, and the mutation gate runs one mutant at a
+time (ADR-017). The Search suite runs against Elasticsearch 9.6.0 and
+OpenSearch 3.10.1, one node each, through service-client's HttpTransport
+(ADR-020, ADR-021).
 
 ## 13. Known Limitations
 

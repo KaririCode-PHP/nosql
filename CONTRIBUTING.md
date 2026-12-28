@@ -8,7 +8,8 @@ when `composer check` passes.
 
 - PHP 8.4+ and Composer 2
 - The redis extension (phpredis 6.1 or later) for PhpRedisConnection's
-  suite
+  suite, and a Redis server, 6.2 or later, for the Key-Value integration
+  suite (below)
 - The mongodb extension (2.5 or later) and a MongoDB replica set with
   test commands on for the Document suite (below)
 - Elasticsearch and OpenSearch, one node each, for the Search suite
@@ -32,6 +33,24 @@ composer check       # cs-check, phpstan, psalm, complexity, the three suites, m
 composer security    # validate, audit of both locks, secret scan
 composer perf-cachegrind  # the instruction lanes, under Valgrind
 ```
+
+### The Redis server of the Key-Value suite
+
+The integration suite runs the same tests through phpredis and through
+Predis against the server that `NOSQL_REDIS_HOST` names, and is skipped
+without it. By hand, with a server that holds nothing else and listens
+only on the loopback:
+
+```bash
+redis-server --bind 127.0.0.1 --port 6399 --save '' --daemonize yes
+export NOSQL_REDIS_HOST=127.0.0.1:6399
+composer test
+redis-cli -p 6399 shutdown nosave
+```
+
+The tests write to the databases 0 and 1, add an ACL user and close
+connections. Each test removes its own keys and user afterwards, and none
+empties a database.
 
 ### The MongoDB replica set of the Document suite
 
@@ -160,10 +179,13 @@ in the QD-V480 record. The `fail-closed` group
 
 - Every behaviour change comes with a test; every bug fix with a regression
   test, and the defect is reproduced on the previous code first.
-- The Key-Value suites need no server: the client runs over a
+- The Key-Value unit suites need no server: the client runs over a
   recording connection, the drivers over doubles of `\Redis` and
-  `Predis\ClientInterface`, and the integration suite runs a real
-  `Predis\Client` over a scripted node connection.
+  `Predis\ClientInterface`. The integration suite runs a real
+  `Predis\Client` over a scripted node connection, and both drivers
+  against the Redis server above: what phpredis, Predis or the server
+  does by itself (pooled sockets, lost connections) has its test there,
+  because a double cannot show it.
 - The Document suite runs against the replica set above, with no double
   of the library: each failure it maps is produced by the server, with
   the `failCommand` fail point where needed.

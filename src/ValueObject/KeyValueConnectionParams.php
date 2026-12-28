@@ -16,6 +16,8 @@ use KaririCode\NoSql\Exception\InvalidOptionException;
  * Redis-protocol store, for PhpRedisConnection and PredisConnection
  * alike. With a SentinelConfig the address is discovered and `host` and
  * `port` are not used. `username` is the ACL user of Redis 6 and later.
+ * `persistent` keeps the socket for the next request; through phpredis it
+ * needs Redis 6.2 or later, the first release with RESET.
  * The key prefix is not here: it belongs to the client, so clients with
  * different prefixes can share one connection (ADR-015). The password
  * stays out of debug dumps (`__debugInfo()`) and of stack traces.

@@ -593,12 +593,19 @@ final class RestSearchClientTest extends TestCase
         $connection = new ScriptedSearchConnection();
         $search = new RestSearchClient($connection);
 
-        foreach (['orders-*', 'a,b', '_all', 'Orders', '-x', '.', '..', 'a b', 'a/b', 'a:b', str_repeat('a', 256)] as $name) {
-            try {
-                $search->deleteIndex($name);
-                self::fail("deleteIndex accepted {$name}.");
-            } catch (ArgumentException $error) {
-                self::assertStringStartsWith('[NS_6306] deleteIndex: a name of an index', $error->getMessage());
+        foreach (['orders-*', 'logs-%2a', 'a,b', 'a%2cb', '_all', '%5fall', 'Orders', '-x', '.', '..', 'a b', 'a/b', 'a:b', str_repeat('a', 256)] as $name) {
+            foreach ([
+                'deleteIndex' => static function () use ($search, $name): void {
+                    $search->deleteIndex($name);
+                },
+                'deleteByQuery' => static fn(): int => $search->deleteByQuery($name, ['term' => ['status' => 'old']]),
+            ] as $operation => $delete) {
+                try {
+                    $delete();
+                    self::fail("{$operation} accepted {$name}.");
+                } catch (ArgumentException $error) {
+                    self::assertStringStartsWith("[NS_6306] {$operation}: a name of an index", $error->getMessage());
+                }
             }
         }
 

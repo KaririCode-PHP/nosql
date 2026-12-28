@@ -151,7 +151,7 @@ final class InvalidSearchArgumentException extends ValidationException implement
 
     public static function indexName(string $command): self
     {
-        $failure = new self($command . ': a name of an index, alias or template is lowercase, 1 to 255 bytes, not "." or "..", does not start with "-", "_" or "+", and holds no wildcard, comma, space or any of \\ / ? " < > | # :.');
+        $failure = new self($command . ': a name of an index, alias or template is lowercase, 1 to 255 bytes, not "." or "..", does not start with "-", "_" or "+", and holds no wildcard, comma, space or any of \\ / ? " < > | # : %.');
         $failure->command = $command;
 
         return $failure;

@@ -91,10 +91,10 @@ Where they part matters as much:
 - Names are checked before anything is sent. An API that acts on one
   index, alias or template takes one exact name (lowercase, 1 to 255
   bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no
-  wildcard, comma, space, `#` or `:`), so a pattern never reaches
-  `deleteIndex()` on either server; reads (`search`, `scan`, `count`,
-  `refresh`) take names and patterns. Ids are 1 to 512 bytes of UTF-8,
-  not `.` or `..`, and are percent-encoded in the path.
+  wildcard, comma, space, `#`, `:` or, since 6.1.0, `%`), so a pattern
+  never reaches `deleteIndex()` on either server; reads (`search`,
+  `scan`, `count`, `refresh`) take names and patterns. Ids are 1 to 512
+  bytes of UTF-8, not `.` or `..`, and are percent-encoded in the path.
 - `bulk()` sends NDJSON and counts the answer's items by result; the
   actions that failed are reported by position in
   SearchBulkFailedException 6302, whose result counts what took effect.

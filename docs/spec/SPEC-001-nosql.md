@@ -324,7 +324,7 @@ lists failures.
 
 | Rule | Where |
 |---|---|
-| One index, alias or template name: lowercase, 1 to 255 bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no wildcard, comma, space or any of `\ / ? " < > \| # :` | every API that acts on one: documents, bulk actions, deleteByQuery, createIndex, deleteIndex, indexExists, putMapping, mapping, aliases, templates |
+| One index, alias or template name: lowercase, 1 to 255 bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no wildcard, comma, space or any of `\ / ? " < > \| # : %` | every API that acts on one: documents, bulk actions, deleteByQuery, createIndex, deleteIndex, indexExists, putMapping, mapping, aliases, templates |
 | One name or a list of names, each by the rule above with `*` allowed | search, scan, count, refresh |
 | An id of 1 to 512 bytes of UTF-8, not `.` or `..`; percent-encoded in the path | documents, mget, bulk actions |
 | Documents, changes, bodies, mappings and templates: JSON objects (arrays with string keys); values `json_encode()` can encode | every API with a body |
@@ -506,8 +506,9 @@ server and take code, never input; servers that need none of them run
 with server-side JavaScript off.
 
 Search bodies are JSON written by `json_encode()`, never query text
-joined from strings; names and ids are checked and percent-encoded in
-paths, so a value cannot change the API a request reaches (§5.5).
+joined from strings; names are checked, ids are checked and
+percent-encoded, so a value cannot change the API or the index a request
+reaches (§5.5).
 Inside the DSL, three things take more than values: `script` (Painless,
 in queries, updates and aggregations) is code, built from constants
 with values passed as `params`; `query_string` parses its text as
@@ -594,7 +595,7 @@ The suites' `fail-closed` group holds these cases.
 | BSON documents, never query text; operator injection documented | V1.2.4 |
 | TLS to MongoDB, certificate checks always on | V12.3.1 |
 | TLS to the Redis store | V12.3.1: not offered (§13) |
-| Search bodies by `json_encode()`; names and ids checked and encoded | V1.2.4 |
+| Search bodies by `json_encode()`; names checked, ids checked and encoded | V1.2.4 |
 | Search credentials in the Authorization header, never in a URL | V14.2.1 |
 | Search credentials over https unless the host is the loopback | V12.3.1 |
 

@@ -14,10 +14,11 @@ use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
 /**
  * Refuses what the servers would refuse, or worse, accept: a wildcard or
  * a comma where one index is meant (OpenSearch deletes every index a
- * pattern matches; Elasticsearch refuses), an upper-case name, a name
- * that starts with `-`, `_` or `+`, a path character, an id of more than
- * 512 bytes or one that is a dot segment. Patterns with `*` pass only
- * where a method reads. Each rule fails with ArgumentException (6306).
+ * pattern matches; Elasticsearch refuses), a `%`, which the servers decode
+ * in a path, an upper-case name, a name that starts with `-`, `_` or `+`,
+ * a path character, an id of more than 512 bytes or one that is a dot
+ * segment. Patterns with `*` pass only where a method reads. Each rule
+ * fails with ArgumentException (6306).
  *
  * Preconditions: none.
  *
@@ -35,9 +36,9 @@ use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
  */
 final class Names
 {
-    private const string NAME = '/\A(?![-_+])(?!\.\.?\z)[^A-Z\\\\\/*?"<>|\s,#:]{1,255}\z/u';
+    private const string NAME = '/\A(?![-_+])(?!\.\.?\z)[^A-Z\\\\\/*?"<>|\s,#:%]{1,255}\z/u';
 
-    private const string PATTERN = '/\A(?![-_+])(?!\.\.?\z)[^A-Z\\\\\/?"<>|\s,#:]{1,255}\z/u';
+    private const string PATTERN = '/\A(?![-_+])(?!\.\.?\z)[^A-Z\\\\\/?"<>|\s,#:%]{1,255}\z/u';
 
     /** One index, alias or template, by its exact name: the path segment it becomes. */
     public static function index(string $command, string $name): string

@@ -426,11 +426,13 @@ abstract class SearchTestCase extends TestCase
     {
         $index = $this->index();
 
-        try {
-            $this->search->deleteIndex(substr($index, 0, 12) . '*');
-            self::fail('A pattern reached deleteIndex.');
-        } catch (ArgumentException) {
-            self::assertTrue($this->search->indexExists($index));
+        foreach (['*', '%2a'] as $wildcard) {
+            try {
+                $this->search->deleteIndex(substr($index, 0, 12) . $wildcard);
+                self::fail('A pattern reached deleteIndex.');
+            } catch (ArgumentException) {
+                self::assertTrue($this->search->indexExists($index));
+            }
         }
     }
 

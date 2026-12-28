@@ -20,6 +20,14 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   connection now clears the socket with `RESET`, which needs Redis 6.2 or later, or
   Valkey: on an older server it fails with `ConnectionFailedException` (NS_6200),
   so turn `persistent` off there. Until you update, turn it off everywhere.
+- The Search client refuses `%` in the names of indexes, aliases and templates,
+  and in the patterns of reads, with `ArgumentException` (NS_6306). Before, a name
+  that held one could stand for other indexes than the one it seemed to name, so
+  `deleteIndex()` and `deleteByQuery()` could delete more than was asked for.
+  Releases 4.2.0 to 6.0.1 are affected when part of a name comes from outside the
+  application. Update; until then, let only lower-case letters, digits, `-`, `_`
+  and `.` into such a name. An index of yours that has `%` in its name, or a name
+  in date math, is reached through `request()`.
 - Update the locked Predis development dependency from 3.8.1 to 3.8.2
   to address GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. All other
   locked package records and the existing runtime constraints are retained.

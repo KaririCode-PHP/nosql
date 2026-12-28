@@ -34,8 +34,9 @@ use KaririCode\NoSql\ValueObject\WriteOptions;
  * error answer (6300, with the HTTP status and the error type).
  *
  * Preconditions: index, alias and template names as the servers accept
- * them (lowercase, no wildcard); patterns with `*` only where a method
- * reads (`search`, `scan`, `count`, `refresh`); ids of 1 to 512 bytes.
+ * them (lowercase, no wildcard), without `%`; patterns with `*` only where
+ * a method reads (`search`, `scan`, `count`, `refresh`); ids of 1 to 512
+ * bytes.
  *
  * Thread-safety: one operation at a time per connection.
  *

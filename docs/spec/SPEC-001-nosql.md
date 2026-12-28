@@ -559,9 +559,9 @@ them on, so PHP leaves them out of stack traces; they are masked in
 the MongoDB connection string, which holds no credential) is. The
 server's error text, which can repeat keys and arguments, is kept out of
 messages (§7). An exception of Predis holds its connection with the
-password, so a dump of an exception can show it. Search credentials travel in the Authorization header only, never
-in a URL (V14.2.1), and only over https unless every host is the
-loopback (§5.2).
+password, so a dump of an exception can show it. Search credentials
+travel in the Authorization header only, never in a URL (V14.2.1), and
+only over https unless every host is the loopback (§5.2).
 
 ### 11.4 Fail closed
 
@@ -616,8 +616,9 @@ The suites' `fail-closed` group holds these cases.
 
 ## 12. Quality Gates
 
-KaririCode Specification 4.8.1 §29.1 through kcode 1.9.0 (ADR-011); the
-record is `docs/quality/QD-V480-COMPLIANCE.md`. The lanes `nosql-keyvalue`
+KaririCode Specification 4.8.1 §29.1 through the DevKit release that
+`.github/workflows/ci.yml` names (ADR-011); the record of 6.0.0 is
+`docs/quality/QD-V480-COMPLIANCE.md`. The lanes `nosql-keyvalue`
 and `nosql-search` keep the speed of the two clients within 1% of their
 baseline (§13.4, ADR-023). The Key-Value suite runs both drivers against
 the Redis server that `NOSQL_REDIS_HOST` names, and is skipped without
@@ -638,7 +639,7 @@ OpenSearch 3.10.1, one node each, through service-client's HttpTransport
 | L-5 | Master discovery happens when a connection opens | — (by design, ADR-009) |
 | L-6 | Events share no marker with kariricode/database | a shared marker exists in kariricode/contract |
 | L-7 | With a Predis before 3.8.1, `PredisConnection` needs psr/http-message 1.1 or later: those releases accept 1.0, but their stream connection then fails to load with a fatal error when it opens; later releases refuse 1.0 | the library stops accepting a Predis before 3.8.1 |
-| L-8 | Verified end to end on Redis 7.0.15 only: Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | a run against Redis 7.4 or later and Valkey |
+| L-8 | Verified end to end on Redis 7.0.15; connections and transactions also on Redis 7.4.10, by the suite of §12. Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | an end-to-end run against Redis 7.4 or later and Valkey |
 | L-9 | No change streams, client-side field level encryption or Queryable Encryption, and no client-side operation timeout (`timeoutMS`) | each gets its own decision |
 | L-10 | The Document family is verified on MongoDB 9.0.9 as a one-node replica set: sharded clusters, older servers and Atlas are not tested | runs against them |
 | L-11 | The Search family is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off: clusters of several nodes, older servers, TLS and the servers' security features are not exercised (the Authorization header is checked by the unit suites) | runs against them |

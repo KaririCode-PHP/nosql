@@ -67,18 +67,16 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
-  complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
-  of 15 and all remaining locked tools and existing quality controls.
-- Verify both CI installers against their pinned signed tag, source commit,
-  PHAR digest and attestation.
-- Add a runnable README example, executable API examples and a measured
-  verification record for this patch; distinguish recorded replies from
-  service integration and retain previous release evidence.
-- Present the three storage families, application scenarios, typed capabilities and architecture in the README, with a runnable tutorial and detailed client guides, exception reference and upgrade information in `docs/`.
+- CI checks the code with KaririCode DevKit 1.14.0 and its limit on cognitive
+  complexity (Specification 4.10.1, E-099), and verifies the signature, the
+  commit and the digest of that DevKit before it runs it.
 
 ### Documentation
 
+- Every public type has an example in its docblock, and the README one that runs
+  without a server.
+- The guides for Redis, MongoDB, search and events, the list of the exceptions and
+  the upgrade from 5.x moved from the README to `docs/how-to/` and `docs/reference/`.
 - The README opens with what the library is for, its use cases and the features
   of each family (Specification 4.11.0 §17.2, E-101). *Limits* now says that
   Redis has no TLS or subscriptions here and that Valkey has not been run, and

@@ -126,14 +126,14 @@ The declared level is 2. The controls above map to these tests:
 | Pooled sockets cleared before use | `PhpRedisConnectionTest` (`aPersistentConnectionIsResetBeforeItSignsIn`, `aPersistentConnectionToAServerThatRefusesResetFails`); against a server, `RedisTestCase` (`aPersistentConnectionNeverWorksInTheDatabaseOfTheOneBefore`, `aPersistentConnectionNeverRunsAsTheUserOfTheOneBefore`) |
 | Persistent sockets left half-way never used as they are | `PredisConnectionTest::aPersistentSocketOutOfStepIsReplaced`; against a server, `RedisTestCase::aTransactionThatAKilledRequestLeftOpenNeverTakesTheNextCommands`, `PredisTest::aReplyThatAKilledRequestLeftUnreadNeverReachesTheNextOne` |
 | Credentials out of dumps and traces | `KeyValueConnectionParamsTest` (`thePasswordsStayOutOfDumps`, `thePasswordStaysOutOfStackTraces`), `PhpRedisConnectionTest::aRefusedSignInKeepsThePasswordOutOfTheTrace`; against a server, `RedisTestCase::aRefusedSignInKeepsThePasswordOutOfTheMessagesAndTheTraces` |
-| No values in messages and events; the server's text kept out of messages | `ExceptionsTest` (`anErrorReplyIsNamedByItsKindAndItsTextStaysOutOfTheMessage`), `RedisKeyValueClientTest::everyCommandAnsweredIsReportedWithoutKeysOrValues` |
+| No values in messages and events; the server's text kept out of messages | `ServerTextTest::anErrorReplyIsNamedByItsKindAndItsTextStaysOutOfTheMessage`, `RedisKeyValueClientTest::everyCommandAnsweredIsReportedWithoutKeysOrValues` |
 | No shared mutable state | the conformance rules on static and service state |
-| MongoDB failures thrown, never values | `MongoDocumentClientTest`, `TransactionTest`, `FailuresTest`, `DocumentExceptionsTest` (the `fail-closed` group) |
+| MongoDB failures thrown, never values | `MongoDocumentClientTest`, `TransactionTest`, `FailuresTest`, `ServerTextTest` (the `fail-closed` group) |
 | MongoDB credentials out of the connection string, dumps and messages | `DocumentConnectionParamsTest` (`theCredentialsStayOutOfTheConnectionStringAndTheDump`, `theDumpShowsEverySettingButThePassword`), `MongoDbConnectionTest::aServerThatDoesNotAnswerFailsWithTheEndpointAndNoSecret` |
 | Names checked before sending | `NamesTest`, `MongoDocumentClientTest::everyOperationChecksTheCollectionNameBeforeSending` |
-| The server's text kept out of messages; the cause kept | `DocumentExceptionsTest` (`theServersTextStaysOutOfTheMessageAndInTheProperties`, `theCauseIsKeptSoItsErrorLabelsStayReadable`) |
+| The server's text kept out of messages; the cause kept | `ServerTextTest` (`theServersTextStaysOutOfTheMessageAndInTheProperties`, `theSearchServersTextAndTheDetailsStayInTheProperties`, `theCauseIsKeptAsThePreviousException`) |
 | No documents in events | `MongoDocumentClientTest::eachOperationReportsOneEventWithItsName` |
-| Search failures thrown, never values | `RestSearchClientTest`, `FailuresTest`, `SearchExceptionsTest`, `ReplyTest` and the integration suite (the `fail-closed` group) |
+| Search failures thrown, never values | `RestSearchClientTest`, `FailuresTest`, `ServerTextTest`, `ReplyTest` and the integration suite (the `fail-closed` group) |
 | Search names and ids checked; no pattern where one index is meant | `NamesAndJsonTest`, `RestSearchClientTest::aPatternNeverReachesAnApiThatTakesOneIndex`, `SearchTestCase::aPatternNeverDeletesIndexes` |
 | Search credentials in the header only, over https, out of dumps and traces | `SearchConnectionParamsTest` (`theDumpHidesTheSecrets`, `refusedCredentialsStayOutOfTheTrace`), `HttpSearchConnectionTest` (`aRequestGoesToTheHostWithItsHeadersQueryAndBody`, `connectFailsWithTheEndpointAndNoSecret`) |
 | A search write never sent twice | `HttpSearchConnectionTest::aWriteIsNeverSentTwice`, `SearchTestCase::aHostThatDoesNotAnswerFailsOrPassesTheReadOn` |
@@ -162,9 +162,10 @@ The declared level is 2. The controls above map to these tests:
   and scans the tree for secrets (`kcode secret:scan`).
 - `composer sbom` writes a CycloneDX 1.5 document (`kcode sbom`); CI
   keeps it as a build artifact.
-- The toolchain is pinned in `devkit.php`; CI installs kcode 1.9.0 with
-  a verified SHA-256, pins every action by its full commit SHA and runs
-  the dependency review on pull requests.
+- The toolchain is pinned in `devkit.php`; CI installs the DevKit release
+  that `.github/workflows/ci.yml` names, after checking its signed tag,
+  source commit, SHA-256 and attestation, pins every action by its full
+  commit SHA and runs the dependency review on pull requests.
 - Release tags are created by the maintainer (Specification 4.8.1 §32).
 
 ## Hardening checklist for applications

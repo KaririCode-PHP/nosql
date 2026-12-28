@@ -88,8 +88,9 @@ release that [ci.yml](../.github/workflows/ci.yml) pins by version and SHA-256),
 the configs committed at the root; there is no QA tool in `require-dev`
 (only predis/predis and mongodb/mongodb, which the suites run against),
 no Docker and no Makefile. PhpRedisConnection's suite needs the redis
-extension; the Document suite needs the mongodb extension and a MongoDB
-replica set with test commands on, named by `NOSQL_MONGODB_HOSTS` and
+extension; the Key-Value integration suite needs a Redis server, named by
+`NOSQL_REDIS_HOST`; the Document suite needs the mongodb extension and a
+MongoDB replica set with test commands on, named by `NOSQL_MONGODB_HOSTS` and
 `NOSQL_MONGODB_REPLICA_SET`; the Search suite needs Elasticsearch and
 OpenSearch, named by `NOSQL_ELASTICSEARCH_URL` and
 `NOSQL_OPENSEARCH_URL` (CONTRIBUTING.md). A suite whose server is not
@@ -106,7 +107,7 @@ composer perf-cachegrind  # the instruction lanes of §13.4, under Valgrind
 
 | Gate | Result |
 |---|---|
-| Tests | unit, integration and conformance suites; the Document suite against MongoDB 9.0.9; the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 |
+| Tests | unit, integration and conformance suites; the Key-Value suite against the Redis server you name; the Document suite against MongoDB 9.0.9; the Search suite against Elasticsearch 9.6.0 and OpenSearch 3.10.1 |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
 | Mutation testing | MSI recorded by measured revision in [QD-V4103](quality/QD-V4103-COMPLIANCE.md) |
 | Instruction counts | the lanes `nosql-keyvalue` and `nosql-search`, within 1% of their baseline (§13.4, [ADR-023](adr/ADR-023-instruction-lanes.md)) |

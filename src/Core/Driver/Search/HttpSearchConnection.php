@@ -77,7 +77,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *     }
  * };
  *
- * $params = new SearchConnectionParams(hosts: ['https://search.internal:9200'], apiKey: 'c2hvcDprZXk=');
+ * $params = new SearchConnectionParams(hosts: ['https://search.internal:9200']);
  * $connection = new HttpSearchConnection($params, $transport);
  *
  * assert($connection->send(new SearchRequest('GET', '/'))->body === '{"cluster_name":"shop"}');

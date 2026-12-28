@@ -553,7 +553,7 @@ final readonly class RestSearchClient implements SearchClient
     /**
      * The answer, when every shard took part in it. A later page of a
      * scroll and a count come with a status of success although a shard
-     * failed, or had no copy to ask, which the cluster counts as neither
+     * failed, or had no copy to ask, which OpenSearch counts as neither
      * successful nor failed. A number the answer does not give is 0.
      */
     private static function complete(string $command, Reply $reply): Reply

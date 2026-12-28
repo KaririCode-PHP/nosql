@@ -313,7 +313,7 @@ fails the search (6300) instead of dropping its hits. The cluster applies
 that to a search and to the first page of a scan, not to the later pages
 or to a count, which come with a status of success. `scan()` and
 `count()` therefore read how many shards took part, and throw 6300 when
-one failed or had no copy to ask, which the cluster counts as neither
+one failed or had no copy to ask, which OpenSearch counts as neither
 successful nor failed. An answer with `timed_out: true`, after the
 `timeout` of the body, throws 6303.
 

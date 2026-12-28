@@ -6,6 +6,10 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Keep the README focused on installation and a runnable example; move detailed client guides, exception reference and upgrade information into `docs/`.
+
 ## [6.0.2] - Unreleased
 
 ### Security

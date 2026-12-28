@@ -110,6 +110,16 @@ abstract class RedisTestCase extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aTransactionThatAKilledRequestLeftOpenNeverTakesTheNextCommands(): void
+    {
+        $this->client(self::params(persistent: true))->execute(new Command('MULTI')); // and no EXEC
+        $this->client(self::params(persistent: true))->set('order', 'paid');
+
+        self::assertSame('paid', $this->observer()->get('order'));
+    }
+
+    #[Test]
     public function aPersistentConnectionKeepsItsSocket(): void
     {
         $id = new Command('CLIENT', ['ID']);

@@ -376,7 +376,7 @@ of time.
 | Error reply | false and `getLastError()`, or a RedisException on a healthy connection → KeyValueCommandFailedException | ServerException, or an error response inside EXEC → KeyValueCommandFailedException |
 | Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command, never by phpredis itself (`OPT_MAX_RETRIES` 0) | any other Predis exception → 6201; reopened on the next command |
 | Credentials | `auth()` with a password or `[username, password]` | `username`, `password` parameters, sent on connect |
-| Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id | `persistent` parameter with the id `kariricode-nosql:{database}:{username}` |
+| Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id | `persistent` parameter with the id `kariricode-nosql:{database}:{username}`, then ECHO: a socket that answers something else is closed and replaced |
 | Sentinel | `SENTINEL get-master-addr-by-name` through `rawcommand()` on each Sentinel in turn | the same command through a Predis client per Sentinel |
 
 ConnectionRegistry holds named connections (names of letters, digits,
@@ -530,8 +530,11 @@ DBSIZE and FLUSHDB are refused under a prefix. A Lua script can still
 name keys outside the prefix in its body.
 
 A persistent connection never works in the database or as the user of
-the connection that used the socket before (V8.4.1): §6 says how each
-driver keeps them apart. Code outside this package that calls phpredis's
+the connection that used the socket before (V8.4.1), nor in a transaction
+or with a reply that a request left there when it ended half-way: §6 says
+how each driver keeps them apart. Through Predis the keys that request
+watched stay watched, so the next transaction can throw 6263 once. A user
+without permission for ECHO gets a new socket each time. Code outside this package that calls phpredis's
 `pconnect()` with the same host and port shares its pool and finds the
 socket as this package left it.
 
@@ -572,6 +575,7 @@ loopback (§5.2).
 | Group exists | `xGroupCreate()` false; any other failure thrown |
 | No Sentinel answers | ConnectionException 6202 |
 | A server that refuses to clear a pooled socket (RESET, before Redis 6.2) | ConnectionException 6200, never the state of another connection |
+| A persistent socket that a request left half-way | cleared (phpredis) or replaced (Predis) before the first command |
 | Unknown connection name | ConnectionNotFoundException 6372 |
 | Unacknowledged MongoDB write (`w: 0`) | ConfigurationException 6370 when the parameters are built |
 | Duplicate key | DuplicateKeyException 6221, never a count of 0 |

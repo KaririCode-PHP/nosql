@@ -50,6 +50,11 @@ phpredis turned error replies into false.
   server that refuses RESET fails the connection. Up to 6.0.1 this record
   said that the id kept phpredis's sockets apart, which holds only where
   its pools are off.
+- A request that ends half-way can leave an open transaction or an unread
+  reply on a persistent socket. RESET clears that for phpredis, which also
+  checks its pooled sockets itself. Predis takes the socket as it is and
+  signs in once per socket, so PredisConnection asks for an ECHO after the
+  sign-in and replaces a socket that answers something else (since 6.1.0).
 - ConnectionRegistry holds the application's named connections (it
   replaces NoSqlConnectionManager, which let any caller swap a
   connection at run time).

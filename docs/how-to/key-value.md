@@ -8,7 +8,11 @@ use KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection;
 use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 
-$connection = new PhpRedisConnection(new KeyValueConnectionParams(host: 'redis.internal', password: $secret));
+$connection = new PhpRedisConnection(new KeyValueConnectionParams(
+    host: 'redis.internal',
+    password: $secret,
+    readTimeout: 10.0,                            // longer than the longest blocking wait, blPop() below
+));
 $redis = new RedisKeyValueClient($connection, prefix: 'shop:');
 
 $redis->set('greeting', 'hello', ttl: 60);       // SET shop:greeting hello EX 60
@@ -108,6 +112,7 @@ foreach ($redis->xPending('orders', 'billing', new PendingRange(count: 100)) as 
 // illustrative — needs a Redis server
 use KaririCode\NoSql\Core\KeyValue\Command;
 use KaririCode\NoSql\Core\KeyValue\Key;
+use KaririCode\NoSql\Exception\TransactionException;
 
 $redis->watch('stock');
 $left = (int) $redis->get('stock');

@@ -160,8 +160,10 @@ $ready = !in_array(false, $connections->healthCheck(), true);   // readiness pro
 $connections->disconnectAll();
 ```
 
-The password stays out of debug dumps and stack traces. With a Sentinel
-configuration, the connection asks each Sentinel in turn for the
+The password stays out of the messages, of dumps of the parameters and of
+stack traces. Log the message of an exception, not a dump of it: an
+exception of Predis holds the connection, password included. With a
+Sentinel configuration, the connection asks each Sentinel in turn for the
 master's address when it opens.
 
 A connection that breaks, or that the server closed while it was idle (its

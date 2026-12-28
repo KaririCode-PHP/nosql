@@ -45,6 +45,13 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Releases 4.2.0 to 6.0.1 are affected. Update. A scan throws from the loop, after
   the hits of the earlier pages: when what you do with a hit is not safe to
   repeat, collect the hits first.
+- Passwords and API keys stay out of stack traces when the store refuses a sign-in
+  through phpredis, and when `SearchConnectionParams` refuses the credentials or a
+  host that holds some. PHP writes arguments into a trace unless
+  `zend.exception_ignore_args` is on, and it is off without a `php.ini`, as in the
+  official Docker images. Releases 4.0.0 to 6.0.1 are affected for Redis, 4.2.0 to
+  6.0.1 for Search. Update; where such a trace was logged or sent to an error
+  tracker, change the password or the key.
 - Update the locked Predis development dependency from 3.8.1 to 3.8.2
   to address GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. All other
   locked package records and the existing runtime constraints are retained.

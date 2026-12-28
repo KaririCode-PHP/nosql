@@ -549,11 +549,13 @@ application gives it.
 
 ### 11.3 Credentials
 
-Passwords are `#[\SensitiveParameter]`, masked in `__debugInfo()` and
-never in messages; the endpoint (host and port, or the MongoDB
-connection string, which holds no credential) is. The server's error
-text, which can repeat keys and arguments, is kept out of messages
-(§7). Search credentials travel in the Authorization header only, never
+Passwords are `#[\SensitiveParameter]`, also where a connection passes
+them on, so PHP leaves them out of stack traces; they are masked in
+`__debugInfo()` and never in messages; the endpoint (host and port, or
+the MongoDB connection string, which holds no credential) is. The
+server's error text, which can repeat keys and arguments, is kept out of
+messages (§7). An exception of Predis holds its connection with the
+password, so a dump of an exception can show it. Search credentials travel in the Authorization header only, never
 in a URL (V14.2.1), and only over https unless every host is the
 loopback (§5.2).
 
@@ -598,7 +600,7 @@ The suites' `fail-closed` group holds these cases.
 | Arguments as bulk strings; prefix escaped in SCAN | V1.2.4 |
 | Scripts from the application only (documented) | V1.3.2 |
 | Prefix on every key; whole-database commands refused | V8.4.1 |
-| No values or credentials in messages and dumps | V16.2.5 |
+| No values in messages; no credentials in messages, stack traces and dumps of the parameters | V16.2.5 |
 | Errors thrown, never turned into values | V16.5.3 |
 | BSON documents, never query text; operator injection documented | V1.2.4 |
 | TLS to MongoDB, certificate checks always on | V12.3.1 |

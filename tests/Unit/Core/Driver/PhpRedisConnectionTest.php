@@ -11,6 +11,7 @@ use KaririCode\NoSql\Exception\ConnectionException;
 use KaririCode\NoSql\Exception\ConnectionFailedException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
+use KaririCode\NoSql\Tests\Support\Trace;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -157,6 +158,24 @@ final class PhpRedisConnectionTest extends TestCase
             self::assertSame(NoSqlCode::ConnectionFailed, $error->errorCode);
             self::assertSame($refused, $error->getPrevious());
             self::assertStringNotContainsString('wrong', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRefusedSignInKeepsThePasswordOutOfTheTrace(): void
+    {
+        foreach ([null, 'app'] as $username) {
+            $redis = $this->redis();
+            $redis->method('connect')->willReturn(true);
+            $redis->method('auth')->willReturnCallback(static fn(): never => throw new RedisException('WRONGPASS invalid username-password pair or user is disabled.'));
+
+            $failure = Trace::failureOf($this->connection(new KeyValueConnectionParams(username: $username, password: 's3cret'), $redis)->connect(...));
+            $calls = Trace::ofPackage($failure);
+
+            self::assertInstanceOf(ConnectionFailedException::class, $failure);
+            self::assertStringContainsString($username ?? 'NULL', $calls, 'the trace holds the arguments');
+            self::assertStringNotContainsString('s3cret', $calls);
         }
     }
 

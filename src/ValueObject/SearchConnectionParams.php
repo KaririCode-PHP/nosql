@@ -62,6 +62,7 @@ final readonly class SearchConnectionParams
      * @throws ConfigurationException for a host out of the rules, both kinds of credential, or credentials over plain HTTP to another machine
      */
     public function __construct(
+        #[\SensitiveParameter]
         array $hosts = ['http://127.0.0.1:9200'],
         public ?string $username = null,
         #[\SensitiveParameter]
@@ -109,8 +110,8 @@ final readonly class SearchConnectionParams
         ];
     }
 
-    /** A base URL, checked, as the endpoint the HTTP transport sends to. */
-    private static function endpointOf(mixed $url): ServiceEndpoint
+    /** A base URL, checked, as the endpoint the HTTP transport sends to; one that is refused can hold credentials. */
+    private static function endpointOf(#[\SensitiveParameter] mixed $url): ServiceEndpoint
     {
         if (!is_string($url) || preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) !== 1) {
             throw InvalidOptionException::searchHostUrl();
@@ -155,7 +156,7 @@ final readonly class SearchConnectionParams
             && (!isset($parts['port']) || ($parts['port'] >= 1 && $parts['port'] <= 65535));
     }
 
-    private static function checkCredentials(?string $username, string $password, string $apiKey): void
+    private static function checkCredentials(?string $username, #[\SensitiveParameter] string $password, #[\SensitiveParameter] string $apiKey): void
     {
         if ($username !== null && $apiKey !== '') {
             throw InvalidOptionException::apiKeyWithUsername();

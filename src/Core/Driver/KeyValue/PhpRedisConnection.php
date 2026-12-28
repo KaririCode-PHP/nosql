@@ -210,7 +210,7 @@ final class PhpRedisConnection implements RedisConnection
         throw $refusal;
     }
 
-    private function authenticate(\Redis $redis, ?string $username, string $password): bool
+    private function authenticate(\Redis $redis, ?string $username, #[\SensitiveParameter] string $password): bool
     {
         if ($password === '') {
             return true;

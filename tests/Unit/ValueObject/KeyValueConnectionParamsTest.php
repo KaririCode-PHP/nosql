@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\NoSql\Exception\ConfigurationException;
 use KaririCode\NoSql\Exception\InvalidOptionException;
 use KaririCode\NoSql\Exception\NoSqlCode;
+use KaririCode\NoSql\Tests\Support\Trace;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -122,13 +123,12 @@ final class KeyValueConnectionParamsTest extends TestCase
     #[Group('fail-closed')]
     public function thePasswordStaysOutOfStackTraces(): void
     {
-        try {
-            new KeyValueConnectionParams(port: 0, password: 'master-pw');
-            self::fail('The port was accepted.');
-        } catch (ConfigurationException $error) {
-            self::assertStringNotContainsString('master-pw', $error->getTraceAsString());
-            self::assertStringNotContainsString('master-pw', print_r($error->getTrace(), true));
-        }
+        $failure = Trace::failureOf(static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(port: 0, password: 'master-pw'));
+
+        self::assertInstanceOf(ConfigurationException::class, $failure);
+        self::assertStringContainsString('SensitiveParameterValue', $failure->getTraceAsString(), 'the trace holds the arguments');
+        self::assertStringNotContainsString('master-pw', $failure->getTraceAsString());
+        self::assertStringNotContainsString('master-pw', print_r($failure->getTrace(), true));
     }
 
     // ── Sentinel ─────────────────────────────────────────────────────────

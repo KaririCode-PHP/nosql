@@ -10,7 +10,9 @@ use KaririCode\NoSql\Core\KeyValue\Command;
 use KaririCode\NoSql\Core\KeyValue\Key;
 use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\Event\CommandExecuted;
+use KaririCode\NoSql\Exception\ConnectionFailedException;
 use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Tests\Support\Trace;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -63,6 +65,23 @@ abstract class RedisTestCase extends TestCase
         }
 
         $this->observer()->execute(new Command('ACL', ['DELUSER', $this->name]));
+    }
+
+    // ── Credentials ──────────────────────────────────────────────────────
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRefusedSignInKeepsThePasswordOutOfTheMessagesAndTheTraces(): void
+    {
+        $this->observer()->execute(new Command('ACL', ['SETUSER', $this->name, 'on', '>' . self::PASSWORD, '~*', '+@all']));
+        $connection = static::connection(self::params(username: $this->name, password: 's3cret'));
+        $failure = Trace::failureOf($connection->connect(...));
+
+        self::assertInstanceOf(ConnectionFailedException::class, $failure);
+
+        for ($cause = $failure; $cause !== null; $cause = $cause->getPrevious()) {
+            self::assertStringNotContainsString('s3cret', $cause->getMessage() . "\n" . $cause->getTraceAsString());
+        }
     }
 
     // ── Persistent connections ───────────────────────────────────────────

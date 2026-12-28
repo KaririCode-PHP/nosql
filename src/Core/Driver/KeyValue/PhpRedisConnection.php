@@ -33,6 +33,10 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
  * Empty array replies stay empty and nil arrays become null
  * (OPT_NULL_MULTIBULK_AS_NULL). The connection opens on first use;
  * with a SentinelConfig it asks each Sentinel for the master first.
+ * A connection that is lost, or that the server closed while it was idle,
+ * throws ConnectionLostException, and the next command opens another:
+ * phpredis's own retries are off (OPT_MAX_RETRIES 0), because they would
+ * drop WATCH and MULTI without a word.
  * phpredis pools persistent sockets by host and port, whatever the
  * database and the user, so a persistent connection sends RESET first:
  * the socket is then in database 0, as the default user, outside any
@@ -63,7 +67,8 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
  * ```
  *
  * References: ADR-003; ADR-009; ADR-012; phpredis rawCommand(),
- * getLastError(), OPT_NULL_MULTIBULK_AS_NULL, pconnect(); Redis RESET.
+ * getLastError(), OPT_NULL_MULTIBULK_AS_NULL, OPT_MAX_RETRIES,
+ * pconnect(); Redis RESET.
  *
  * @api
  */
@@ -178,9 +183,18 @@ final class PhpRedisConnection implements RedisConnection
 
     private function dial(\Redis $redis, KeyValueConnectionParams $params): bool
     {
-        return $params->persistent
-            ? $redis->pconnect(host: $params->host, port: $params->port, timeout: $params->timeout, persistent_id: self::persistentId($params), retry_interval: 0, read_timeout: $params->readTimeout) && self::reset($redis)
+        $open = $params->persistent
+            ? $redis->pconnect(host: $params->host, port: $params->port, timeout: $params->timeout, persistent_id: self::persistentId($params), retry_interval: 0, read_timeout: $params->readTimeout)
             : $redis->connect(host: $params->host, port: $params->port, timeout: $params->timeout, persistent_id: null, retry_interval: 0, read_timeout: $params->readTimeout);
+
+        if (!$open) {
+            return false;
+        }
+
+        // Before the first command: phpredis would replace a lost socket by itself, and nobody would learn that WATCH and MULTI are gone.
+        $redis->setOption(\Redis::OPT_MAX_RETRIES, 0);
+
+        return !$params->persistent || self::reset($redis);
     }
 
     /** Clears what the connection before left on a pooled socket: its database, its user, its transaction and its watched keys. */

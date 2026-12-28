@@ -7,11 +7,16 @@ namespace KaririCode\NoSql\Tests\Integration\Core\KeyValue;
 use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
 use KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection;
 use KaririCode\NoSql\Core\KeyValue\Command;
+use KaririCode\NoSql\Core\KeyValue\Key;
 use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+use KaririCode\NoSql\Event\CommandExecuted;
+use KaririCode\NoSql\Exception\ConnectionLostException;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * The Key-Value family against a real server, the same tests for each
@@ -96,7 +101,91 @@ abstract class RedisTestCase extends TestCase
         self::assertNotSame($first, $this->client(self::params())->execute($id), 'a connection that is not persistent has a socket of its own');
     }
 
+    // ── Lost connections ─────────────────────────────────────────────────
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('stepsOfATransaction')]
+    public function aTransactionWhoseConnectionIsLostIsReportedAndDoesNotRun(string $answered, string $lost): void
+    {
+        $connection = static::connection(self::params());
+        $redis = new RedisKeyValueClient($connection, $this->name . ':', $this->closing($connection, after: $answered));
+        $this->observer()->set('stock', '1');
+        $redis->watch('stock');
+        $this->observer()->set('stock', '0');
+
+        try {
+            $redis->transaction(new Command('SET', [new Key('stock'), '-1']), new Command('RPUSH', [new Key('shipments'), 'order-42']));
+            self::fail('The transaction ran on another connection, without its WATCH.');
+        } catch (ConnectionLostException $error) {
+            self::assertSame($lost, $error->command);
+        }
+
+        self::assertSame(['0', 0], [$this->observer()->get('stock'), $this->observer()->lLen('shipments')]);
+    }
+
+    /** @return iterable<string, array{string, string}> the last command the server answers, and the one that finds the connection closed */
+    public static function stepsOfATransaction(): iterable
+    {
+        yield 'before MULTI' => ['WATCH', 'MULTI'];
+        yield 'before a queued command' => ['MULTI', 'SET'];
+        yield 'before EXEC' => ['RPUSH', 'EXEC'];
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aConnectionTheServerClosedIsReportedOnceAndThenReplaced(): void
+    {
+        $connection = static::connection(self::params());
+        $redis = new RedisKeyValueClient($connection, $this->name . ':', $this->closing($connection, after: 'SET'));
+        $redis->set('visits', '1');
+
+        try {
+            $redis->incr('visits');
+            self::fail('The lost connection was hidden.');
+        } catch (ConnectionLostException $error) {
+            self::assertSame('INCR', $error->command);
+        }
+
+        self::assertSame(2, $redis->incr('visits'));
+    }
+
+    #[Test]
+    public function pingFindsAConnectionThatIsGoneSoTheNextCommandRuns(): void
+    {
+        $connection = static::connection(self::params());
+        $redis = new RedisKeyValueClient($connection, $this->name . ':', $this->closing($connection, after: 'SET'));
+        $redis->set('visits', '1');
+
+        self::assertFalse($redis->ping());
+        self::assertSame(2, $redis->incr('visits'));
+        self::assertTrue($redis->ping());
+    }
+
     // ── The server and its clients ───────────────────────────────────────
+
+    /** Has the server close the connection once it answered a command, as its `timeout`, a restart or a failover would. */
+    private function closing(RedisConnection $connection, string $after): EventDispatcherInterface
+    {
+        $id = $connection->execute('CLIENT', ['ID']);
+        self::assertIsInt($id);
+        $kill = new Command('CLIENT', ['KILL', 'ID', $id]);
+
+        return new class ($after, fn(): mixed => $this->observer()->execute($kill)) implements EventDispatcherInterface {
+            public function __construct(private string $after, private readonly \Closure $close) {}
+
+            #[\Override]
+            public function dispatch(object $event): object
+            {
+                if ($event instanceof CommandExecuted && $event->command === $this->after) {
+                    $this->after = '';
+                    ($this->close)();
+                }
+
+                return $event;
+            }
+        };
+    }
 
     /** The client under test, over a connection of its driver. */
     protected function client(KeyValueConnectionParams $params): RedisKeyValueClient

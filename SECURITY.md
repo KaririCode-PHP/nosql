@@ -121,6 +121,7 @@ The declared level is 2. The controls above map to these tests:
 | Whole-database commands refused under a prefix | `RedisKeyValueClientTest::commandsOfTheWholeDatabaseAreRefusedUnderAPrefix` |
 | Errors thrown, never values | `PhpRedisConnectionTest`, `PredisConnectionTest`, `RepliesTest` (the `fail-closed` group) |
 | Transactions reported | `RedisKeyValueClientTest`, `PredisStackTest` |
+| A lost connection reported, never replaced in silence | `PhpRedisConnectionTest`, `PredisConnectionTest` (`aBrokenConnectionIsLostAndOpenedAgainOnTheNextCommand`); against a server, `RedisTestCase` (`aTransactionWhoseConnectionIsLostIsReportedAndDoesNotRun`, `aConnectionTheServerClosedIsReportedOnceAndThenReplaced`) |
 | Pooled sockets cleared before use | `PhpRedisConnectionTest` (`aPersistentConnectionIsResetBeforeItSignsIn`, `aPersistentConnectionToAServerThatRefusesResetFails`); against a server, `RedisTestCase` (`aPersistentConnectionNeverWorksInTheDatabaseOfTheOneBefore`, `aPersistentConnectionNeverRunsAsTheUserOfTheOneBefore`) |
 | Credentials out of dumps and traces | `KeyValueConnectionParamsTest::thePasswordsStayOutOfDumps`, `thePasswordStaysOutOfStackTraces` |
 | No values in messages and events; the server's text kept out of messages | `ExceptionsTest` (`anErrorReplyIsNamedByItsKindAndItsTextStaysOutOfTheMessage`), `RedisKeyValueClientTest::everyCommandAnsweredIsReportedWithoutKeysOrValues` |

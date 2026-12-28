@@ -20,6 +20,16 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   connection now clears the socket with `RESET`, which needs Redis 6.2 or later, or
   Valkey: on an older server it fails with `ConnectionFailedException` (NS_6200),
   so turn `persistent` off there. Until you update, turn it off everywhere.
+- Through phpredis, a transaction no longer runs without its `watch()` after the
+  connection was lost. phpredis opened another connection by itself and told
+  nobody, so `transaction()` could overwrite a key that somebody else had changed,
+  or run its commands one by one. After a Sentinel failover, a long-running process
+  also stayed on the old master. Releases 4.0.0 to 6.0.1 are affected; Predis is
+  not. Update. A lost connection now throws `ConnectionLostException` (NS_6201), as
+  it does through Predis, and the next command opens a new one. That includes a
+  connection that the server closed while it was idle, for example by its `timeout`
+  setting: in a worker that waits long between commands, call `ping()` before the
+  first one, or catch the exception and repeat what is safe to repeat.
 - The Search client refuses `%` in the names of indexes, aliases and templates,
   and in the patterns of reads, with `ArgumentException` (NS_6306). Before, a name
   that held one could stand for other indexes than the one it seemed to name, so

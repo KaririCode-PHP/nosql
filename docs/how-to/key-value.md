@@ -163,3 +163,11 @@ $connections->disconnectAll();
 The password stays out of debug dumps and stack traces. With a Sentinel
 configuration, the connection asks each Sentinel in turn for the
 master's address when it opens.
+
+A connection that breaks, or that the server closed while it was idle (its
+`timeout` setting), throws `ConnectionLostException` (6201) once; the next
+command opens a new one, and with Sentinel finds the new master. A lost
+connection takes its `watch()` along: start again from there. In a worker
+that waits long between commands, call `ping()` before the first one: it
+returns `false` when the connection is gone, and the next command then
+opens another.

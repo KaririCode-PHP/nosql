@@ -35,6 +35,9 @@ phpredis turned error replies into false.
   which throws; `OPT_NULL_MULTIBULK_AS_NULL` makes nil arrays null. A
   RedisException on a healthy connection is an error reply; on a broken
   one the connection is lost and opened again on the next command.
+  phpredis's own retries are off (`OPT_MAX_RETRIES` 0, since 6.1.0): it
+  would replace a lost socket by itself, and nobody would learn that
+  WATCH and MULTI are gone.
 - `PredisConnection` uses `RawCommand`; a status response becomes true;
   ServerException and error responses inside EXEC throw
   CommandFailedException; any other Predis exception is a lost
@@ -72,5 +75,6 @@ phpredis turned error replies into false.
 ## References
 
 - phpredis `rawcommand()`, `getLastError()`, `OPT_NULL_MULTIBULK_AS_NULL`,
-  `redis.pconnect.pooling_enabled`; Predis `RawCommand`, `ServerException`;
-  Redis protocol specification (RESP2), `RESET`; ADR-012.
+  `OPT_MAX_RETRIES`, `redis.pconnect.pooling_enabled`; Predis
+  `RawCommand`, `ServerException`; Redis protocol specification (RESP2),
+  `RESET`; ADR-012.

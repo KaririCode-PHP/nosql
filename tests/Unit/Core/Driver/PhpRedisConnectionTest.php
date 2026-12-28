@@ -43,12 +43,18 @@ final class PhpRedisConnectionTest extends TestCase
         $redis->expects(self::never())->method('rawcommand');
         $redis->expects(self::never())->method('auth');
         $redis->expects(self::never())->method('select');
-        $redis->expects(self::once())->method('setOption')->with(Redis::OPT_NULL_MULTIBULK_AS_NULL, true)->willReturn(true);
+        $options = [];
+        $redis->method('setOption')->willReturnCallback(static function (int $option, mixed $value) use (&$options): bool {
+            $options[$option] = $value;
+
+            return true;
+        });
 
         $connection = $this->connection(new KeyValueConnectionParams(host: 'cache.internal', port: 6380, timeout: 1.5, readTimeout: 4.0), $redis);
         $connection->connect();
 
         self::assertSame([], $this->queue, 'every double was used');
+        self::assertSame([Redis::OPT_MAX_RETRIES => 0, Redis::OPT_NULL_MULTIBULK_AS_NULL => true], $options);
     }
 
     #[Test]
@@ -89,10 +95,15 @@ final class PhpRedisConnectionTest extends TestCase
         $redis->expects(self::once())->method('rawcommand')->with('RESET')->willReturnCallback($record('RESET'));
         $redis->method('auth')->willReturnCallback($record('auth'));
         $redis->method('select')->willReturnCallback($record('select'));
+        $redis->method('setOption')->willReturnCallback(static function (int $option) use (&$steps): bool {
+            $steps[] = $option === Redis::OPT_MAX_RETRIES ? 'no retries' : 'nil arrays';
+
+            return true;
+        });
 
         $this->connection(new KeyValueConnectionParams(database: 2, username: 'app', password: 'x', persistent: true), $redis)->connect();
 
-        self::assertSame(['pconnect', 'RESET', 'auth', 'select'], $steps);
+        self::assertSame(['pconnect', 'no retries', 'RESET', 'auth', 'select', 'nil arrays'], $steps, 'a socket that phpredis replaced on its own would not be reset');
     }
 
     #[Test]
@@ -137,10 +148,10 @@ final class PhpRedisConnectionTest extends TestCase
         $redis = $this->redis();
         $redis->method('connect')->willReturn(true);
         $redis->method('auth')->willThrowException($refused);
-        $redis->expects(self::never())->method('setOption');
+        $redis->expects(self::never())->method('select');
 
         try {
-            $this->connection(new KeyValueConnectionParams(password: 'wrong'), $redis)->connect();
+            $this->connection(new KeyValueConnectionParams(database: 1, password: 'wrong'), $redis)->connect();
             self::fail('The connection opened.');
         } catch (ConnectionException $error) {
             self::assertSame(NoSqlCode::ConnectionFailed, $error->errorCode);

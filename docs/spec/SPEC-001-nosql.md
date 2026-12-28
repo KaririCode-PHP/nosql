@@ -367,7 +367,7 @@ of time.
 | Send | `rawcommand()` | `executeCommand(new RawCommand(...))` |
 | nil | false → null; `OPT_NULL_MULTIBULK_AS_NULL` for arrays | null |
 | Error reply | false and `getLastError()`, or a RedisException on a healthy connection → KeyValueCommandFailedException | ServerException, or an error response inside EXEC → KeyValueCommandFailedException |
-| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command | any other Predis exception → 6201; reopened on the next command |
+| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command, never by phpredis itself (`OPT_MAX_RETRIES` 0) | any other Predis exception → 6201; reopened on the next command |
 | Credentials | `auth()` with a password or `[username, password]` | `username`, `password` parameters, sent on connect |
 | Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id | `persistent` parameter with the id `kariricode-nosql:{database}:{username}` |
 | Sentinel | `SENTINEL get-master-addr-by-name` through `rawcommand()` on each Sentinel in turn | the same command through a Predis client per Sentinel |
@@ -558,6 +558,7 @@ loopback (§5.2).
 | Reply of another shape | UnexpectedReplyException, never cast |
 | Invalid argument | ArgumentException before sending |
 | Watched key changed | TransactionException 6263 |
+| Connection lost after WATCH or inside a transaction | ConnectionException 6201; the transaction does not run, unless EXEC was on its way |
 | Failure inside EXEC | TransactionException 6262 |
 | Group exists | `xGroupCreate()` false; any other failure thrown |
 | No Sentinel answers | ConnectionException 6202 |

@@ -10,15 +10,15 @@
 
 Typed PHP clients for Redis, Valkey, MongoDB, Elasticsearch and OpenSearch.
 
-Build applications that need fast key-value access, durable document storage
-and full-text search without coupling business logic to individual drivers.
-Use one, two or all three storage families in the same PHP application:
-from expiring session data and order-event streams to product catalogs,
-file storage, search facets and operational dashboards.
+Each of these stores has its own drivers, and each driver its own way to report an
+error, prefix a key or shape a reply. This library puts one typed client in front
+of each family: key-value, document and search. Use it to keep sessions, counters
+and rankings that expire, to pass orders between processes through a stream, to store
+a product catalog and its files, or to add full-text search with facets to a shop.
 
-Each family exposes its native capabilities through typed contracts,
-explicit connection settings and consistent operation events and errors.
-No KaririCode Framework application is required.
+It works in any PHP 8.4 project, without a framework. You need a running server only
+for the families you use, and the driver of each one; the search family needs no
+driver.
 
 ## Contents
 
@@ -42,46 +42,74 @@ No KaririCode Framework application is required.
 
 ## Overview
 
-Choose the store that fits each workload, rather than forcing unrelated
-data models into a lowest-common-denominator abstraction. The clients
-preserve the native semantics of their families.
+Each family keeps what its store does well: there is no common query language and no
+`find()` that means three different things. What the families share is the
+way you work with them: typed methods and option objects, coded exceptions, named
+connections and events. Your code depends on the client of a family, not on its
+driver.
 
-| Storage family | Engines | What you can build |
-| --- | --- | --- |
-| Key-value | Redis, Valkey | Expiring session data, counters, rankings, work queues, event streams and application caches |
-| Document | MongoDB | Product catalogs, order histories, flexible records, analytics pipelines and large-file repositories |
-| Search | Elasticsearch, OpenSearch | Full-text product search, faceted navigation, searchable knowledge collections and aggregated reports |
+| You want to | Use | See |
+|---|---|---|
+| keep sessions and short-lived state that expires by itself | keys with a time to live, under your own prefix | [Key prefix](docs/how-to/key-value.md#key-prefix) |
+| count, limit or rank | atomic counters and sorted sets | [Commands and types](docs/how-to/key-value.md#commands-and-types) |
+| hand events to several workers and recover what one of them left | streams with consumer groups | [Streams](docs/how-to/key-value.md#streams) |
+| store products or orders whose shape varies | the document client, with unique and expiring indexes | [Documents](docs/how-to/documents.md#queries-writes-and-indexes) |
+| change several documents as one | document transactions | [Document transactions](docs/how-to/documents.md#document-transactions) |
+| keep files next to the data | GridFS | [GridFS](docs/how-to/documents.md#gridfs) |
+| search text, with facets and highlights | the search client | [Search](docs/how-to/search.md#search-elasticsearch-opensearch) |
+| rebuild an index without stopping the search | bulk writes, templates and aliases that switch in one step | [Indexes, aliases and templates](docs/how-to/search.md#indexes-aliases-and-templates) |
 
-For example, a commerce application can use Redis for short-lived state
-and order events, MongoDB for its catalog and GridFS attachments, and
-Elasticsearch or OpenSearch for the searchable product index. The stores
-remain independent: application code owns cross-store synchronization
-and consistency.
+A shop can use the three at once: Redis for sessions and order events, MongoDB for
+the catalog, Elasticsearch for the search page.
+
+**Boundaries.** The stores stay independent: copying data from one to another, and
+what happens when one copy fails, is the application's work. There is no mapping of
+objects to documents: you read and write PHP arrays. For relational data use
+[`kariricode/database`](https://github.com/KaririCode-PHP/database) or
+[`kariricode/orm`](https://github.com/KaririCode-PHP/orm); for a ready job queue, a cache with tags or
+a rate limiter, look at [`kariricode/queue`](https://github.com/KaririCode-PHP/queue),
+[`kariricode/cache`](https://github.com/KaririCode-PHP/cache) and
+[`kariricode/rate-limiter`](https://github.com/KaririCode-PHP/rate-limiter).
 
 ## Features
 
-| Capability | Key-value | Document | Search |
-| --- | --- | --- | --- |
-| Data operations | Keys, strings, hashes, lists, sets and sorted sets | CRUD, find-and-modify, collections and bulk writes | Index, retrieve, update, delete and bulk actions |
-| Query and iteration | Lazy SCAN, score ranges and set operations | Lazy find, aggregation pipelines, distinct and counts | Native query DSL, aggregations, scroll scans and counts |
-| Concurrent work | WATCH/MULTI/EXEC, Lua scripts, streams, consumer groups and acknowledgments | Session-bound transactions, retryable operations, acknowledged writes | Conditional writes with sequence number and primary term |
-| Administration | TTL, server commands and Sentinel discovery | Unique, partial and TTL indexes; GridFS | Index mappings, aliases, templates and refresh |
-| Drivers and transport | phpredis or Predis | Official MongoDB PHP library | KaririCode Service Client HTTP transport |
+| | Key-value | Document | Search |
+|---|---|---|---|
+| Servers | Redis; Valkey through the same protocol | MongoDB | Elasticsearch and OpenSearch, with one client |
+| Driver | phpredis or Predis, with the same results | the official MongoDB library | none: HTTP through kariricode/service-client |
+| Data | strings, hashes, lists, sets, sorted sets, streams | documents as PHP arrays; files in GridFS | JSON documents |
+| Read many | `SCAN`, ranges by score or position | filters, projections, aggregation pipelines, distinct values and counts | the servers' query DSL, aggregations, highlights, scroll scans and counts |
+| Write many | several commands in one transaction | bulk writes, with failures by position | bulk actions, with failures by position |
+| Safe under concurrency | `WATCH` with `MULTI`/`EXEC`, Lua scripts | transactions, find-and-modify, unique indexes | writes conditional on the version you read |
+| Administration | expiry, server information, keyspace counts | indexes (unique, partial, expiring) and collections | indexes, mappings, aliases and templates |
+| Anything else | `execute()` sends any command | `runCommand()` | `request()` calls any API |
+| Guide | [Key-value stores](docs/how-to/key-value.md) | [Document stores](docs/how-to/documents.md) | [Search](docs/how-to/search.md) |
 
-**Design properties shared across the families:**
+**In every family**
 
-- **Typed, family-specific contracts.** Depend on the required client;
-  do not make domain logic depend on the selected driver.
-- **Explicit failure semantics.** Invalid arguments and unexpected replies
-  fail rather than silently becoming empty results or successful writes.
-  Transaction conflicts and partial bulk failures retain their meaning.
-- **Connection lifecycle.** Named connections, typed lookup, readiness
-  checks and coordinated shutdown belong to the connection registry.
-- **Observability.** PSR-14 operation events expose operation names,
-  duration and failures without including keys, filters or documents.
-- **Driver portability within a family.** Redis and Valkey share the
-  Redis client; Elasticsearch and OpenSearch share the REST client.
-  This is not SQL emulation or transparent migration between data models.
+- **Failures you can act on.** An error reply, a refused argument or a reply of the wrong
+  shape throws; it never becomes `false`, `0` or an empty list. Each failure has a code,
+  and its message holds no key, document or credential. [Errors](#errors)
+- **Connections.** They open on first use. A registry holds them by name, checks that each
+  store answers, for a readiness probe, and closes them at shutdown.
+  [Connections, Sentinel and health](docs/how-to/key-value.md#connections-sentinel-and-health)
+- **Events.** One PSR-14 event for each operation, with its name, duration and failure, and
+  never the data. [Operation events](docs/how-to/events.md)
+- **Replaceable connections.** Each client works over a small interface, so a test or a
+  driver of your own can stand behind it, as in [Usage](#usage).
+
+**Defaults that change a choice**
+
+- **Redis.** Clients with different key prefixes can share a connection, and `dbSize()` and
+  `flushDb()`, which reach the whole database, are refused under a prefix. Sentinel
+  finds the primary when a connection opens. [Key-value guide](docs/how-to/key-value.md)
+- **MongoDB.** A write waits for the majority of the members, for up to 10 seconds, and
+  unacknowledged writes are refused; reads go to the primary. You can change the
+  write concern, the read preference and the read concern.
+  [MongoDB connections](docs/how-to/documents.md#mongodb-connections)
+- **Search.** A search that loses a shard fails instead of returning part of the hits. Reads
+  try the next host; a write goes to one host and is never sent twice.
+  [Search connections](docs/how-to/search.md#search-connections)
 
 ## Requirements
 
@@ -98,12 +126,13 @@ and consistency.
 composer require kariricode/nosql
 ```
 
-Then the driver of each family you use. Key-Value: the redis extension
-(phpredis 6.1 or later), or `composer require 'predis/predis:^3.8.2'` (use a maintained, patched
-version; development lock 3.8.2). Document: the mongodb extension (`pecl install mongodb`, 2.5 or
-later) and `composer require mongodb/mongodb` (2.5 or later). Search:
-nothing more; its HTTP transport comes with kariricode/service-client.
-PHP 8.4 or later.
+Then the driver of each family you use:
+
+| Family | Install |
+|---|---|
+| Key-value | the redis extension (phpredis 6.1 or later), or `composer require 'predis/predis:^3.8.2'` |
+| Document | the mongodb extension (2.5 or later) and `composer require 'mongodb/mongodb:^2.5'` |
+| Search | nothing more |
 
 Predis 3 needs psr/http-message 2, which Composer installs unless
 another package holds version 1: every Predis 3 release accepts
@@ -112,10 +141,9 @@ version 1, but then fails with a fatal error when it opens a connection
 
 ## Usage
 
-Start with this executable, server-independent example. The real typed
-client sends commands through an explicitly scripted connection; this
-shows how the prefix is applied and how the reply is decoded without
-pretending to connect to Redis.
+This file needs no server: the connection is a small class that answers with a
+recorded reply, as a test of yours would do. It shows the client adding the prefix
+and reading the reply.
 
 ```php
 <?php
@@ -153,15 +181,13 @@ Save as `example.php` in the Composer project and run:
 php -d zend.assertions=1 -d assert.exception=1 example.php
 ```
 
-Expected output: `hello`. For a live connection, follow the [key-value guide](docs/how-to/key-value.md).
+Expected output: `hello`. For a real server, replace the connection, as below.
 
 ## Application scenarios
 
-These short examples use actual public APIs. Run them against disposable local
-services with the corresponding drivers installed (never production). Save
-each example in a separate PHP file, starting with `<?php` and
-`declare(strict_types=1);`, then run it as shown in Usage. The service-independent
-tutorial above is the executable example used by the documentation gate.
+These examples need a server on the local default port and the driver of the family.
+Use a server that holds nothing else, never production. Save each one in its own
+file, after `<?php` and `declare(strict_types=1);`, next to `vendor/`.
 
 ### Redis and Valkey: expiring state and rankings
 
@@ -258,11 +284,26 @@ without replacing the client when moving between the supported search engines.
 
 ## Limits
 
-- The Search family has no point-in-time searches, node sniffing or retries with backoff, and scans use scroll; each request opens its own connection; it is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md), [ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md), [SPEC-001 §13](docs/spec/SPEC-001-nosql.md)).
-- The Document family has no change streams, client-side field level encryption or `timeoutMS`; it is verified on MongoDB 9.0.9 as a one-node replica set, not on sharded clusters or older servers ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md)).
-- Redis Cluster is not supported: use the driver directly ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
-- With Sentinel, the master is discovered when a connection opens: after a failover, the next connection finds the new master ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
-- Neither driver's own prefix, serializer or reply parsing is used ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
+**Key-value**
+
+- No TLS to Redis, no Redis Cluster and no subscriptions, only `PUBLISH` ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations), [ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
+- Verified on Redis 7.0.15. Valkey has not been run, and the expiry of a hash field, which needs Redis 7.4 or Valkey 9.0, is checked by unit tests alone ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations)).
+- With Sentinel, the primary is discovered when a connection opens: after a failover, the next connection finds the new one ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
+- Redis does not roll back: when a command fails inside a transaction, the others have run, and the client throws ([ADR-016](docs/adr/ADR-016-transactions-and-the-generic-command.md)).
+- A key prefix separates names; it is not an access rule ([ADR-015](docs/adr/ADR-015-the-key-prefix-belongs-to-the-client.md)).
+- Values are strings: the application encodes anything else. Neither driver's own prefix, serializer or reply parsing is used ([ADR-014](docs/adr/ADR-014-values-are-strings.md), [ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
+
+**Document**
+
+- No change streams, client-side field level encryption or `timeoutMS`. It is verified on MongoDB 9.0.9 as a one-node replica set, not on sharded clusters or older servers ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations)).
+- Transactions need a replica set or a sharded cluster. The work can run more than once, so it must be safe to repeat, and a commit can end unconfirmed ([ADR-019](docs/adr/ADR-019-document-transactions-and-retries.md)).
+- TLS to MongoDB is off until you turn it on ([MongoDB connections](docs/how-to/documents.md#mongodb-connections)).
+
+**Search**
+
+- No point-in-time searches, node sniffing or retries with backoff; scans use scroll; each request opens its own connection ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md), [ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md)).
+- Verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations)).
+- A write that gets no answer may have run: the client says so and does not send it again ([Search connections](docs/how-to/search.md#search-connections)).
 
 ## Architecture
 
@@ -290,19 +331,31 @@ and [SPEC-001](docs/spec/SPEC-001-nosql.md) for the architecture and full contra
 ## Errors
 
 All failures implement `NoSqlException` and carry a code from the NS
-6200–6399 range. See [ADR-022](docs/adr/ADR-022-one-class-per-failure.md) and
-the [complete exception catalog](docs/reference/errors.md).
+6200–6399 range. Each code has its own final class; related ones share an
+interface, so one `catch` takes them all
+([ADR-022](docs/adr/ADR-022-one-class-per-failure.md)).
 
-| Code | Exception |
-| --- | --- |
-| 6200 | `ConnectionFailedException` |
-| 6220 | `DocumentCommandFailedException` |
-| 6260 | `KeyValueCommandFailedException` |
-| 6300 | `SearchRequestFailedException` |
+| Catch | Codes | When |
+|---|---|---|
+| `ConnectionException` | 6200–6202 | the store is away, refused the credentials or was lost while a command ran |
+| `CommandFailedException` | 6220, 6260, 6300 | the server refused the command |
+| `DuplicateKeyException`, `VersionConflictException` | 6221, 6301 | a unique value repeats, or the document changed since it was read |
+| `WriteConcernException` | 6222 | the write ran, but not enough members confirmed it in time |
+| `BulkWriteFailedException`, `SearchBulkFailedException` | 6223, 6302 | part of a bulk request failed; the exception says which part |
+| `OperationTimedOutException` | 6224, 6303 | the server passed the time limit |
+| `TransactionException` | 6225, 6262, 6263 | a transaction was aborted, failed or ended unconfirmed |
+| `ArgumentException` | 6226, 6264, 6265, 6306 | an argument was refused before it was sent |
+| `FileNotFoundException`, `IndexNotFoundException` | 6227, 6305 | there is no such file or index |
+| `UnexpectedReplyException` | 6228, 6261, 6307 | the reply does not have the shape of its command |
+| `RejectedException` | 6304 | the search cluster has no capacity now (429) |
+| `ConfigurationException`, `ConnectionNotFoundException` | 6370, 6371, 6373; 6372 | an option, a driver or a named connection is wrong or missing |
+
+The [exception reference](docs/reference/errors.md) lists each class with its
+named constructors and the data it carries.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The [6.0.2 verification record](docs/quality/QD-V4103-COMPLIANCE.md) identifies measured revisions and outstanding admission controls. The [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) record is historical; it does not establish admission for later revisions.
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4103-COMPLIANCE](docs/quality/QD-V4103-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -310,6 +363,8 @@ This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | NS 6200–6399 |
+
+The ASVS 5.0 requirements the package touches are mapped in [SECURITY.md](SECURITY.md); the records of earlier versions are in the [documentation index](docs/README.md#documentation).
 
 ## Compatibility
 
@@ -319,17 +374,20 @@ Internal and experimental types are outside this promise. See the [upgrade guide
 
 ## Development
 
-Use [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit) (`kcode`).
-The required extension and server fixtures are described in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+The tools come from
+[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), with
+the configs committed at the root. Install once the release that
+[ci.yml](.github/workflows/ci.yml) pins by version and SHA-256, then run the
+commands below. [CONTRIBUTING.md](CONTRIBUTING.md) describes the servers and
+extensions that the integration suites need.
 
 ```bash
-composer install
-kcode init
-composer check
-composer security
-composer sbom
-composer perf-cachegrind
+composer install          # the runtime and the drivers' libraries, from composer.lock
+kcode init                # the toolchain pinned in devkit.php, into .kcode/
+composer check            # style, PHPStan, Psalm, complexity, the suites, mutation
+composer security         # validate, audit of both locks, secret scan
+composer sbom             # CycloneDX 1.5 to sbom.cdx.json
+composer perf-cachegrind  # the instruction lanes, under Valgrind
 ```
 
 ## Documentation
@@ -340,6 +398,7 @@ composer perf-cachegrind
 | [Document stores](docs/how-to/documents.md) | MongoDB, transactions and GridFS |
 | [Search](docs/how-to/search.md) | Elasticsearch and OpenSearch |
 | [Events](docs/how-to/events.md) | Operation events and monitoring |
+| [Error codes](docs/reference/errors.md) | Each exception, its family and its data |
 | [Upgrading](docs/how-to/upgrade.md) | Migrate from 5.x to 6.x |
 
 See the [documentation index](docs/README.md) for architecture, decisions and quality evidence.

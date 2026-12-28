@@ -13,9 +13,10 @@ when `composer check` passes.
   test commands on for the Document suite (below)
 - Elasticsearch and OpenSearch, one node each, for the Search suite
   (below)
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.14.0, verified by its signed tag, source commit, SHA-256 and attestation; pcov or Xdebug for mutation
-  testing; Valgrind for the instruction lanes
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`):
+  the release that [ci.yml](.github/workflows/ci.yml) pins by version and
+  SHA-256; pcov or Xdebug for mutation testing; Valgrind for the
+  instruction lanes
 
 There is no QA tool in `require-dev`, no Docker and no Makefile: kcode
 installs the toolchain pinned in `devkit.php` into `.kcode/` and runs it

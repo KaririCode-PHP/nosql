@@ -1,6 +1,6 @@
 # NoSQL documentation
 
-The **Key-Value**family speaks to Redis, Valkey and other stores of the
+The **Key-Value** family speaks to Redis, Valkey and other stores of the
 Redis protocol through one typed client. Every command is built by the
 client and sent through phpredis or Predis exactly as written, so both
 drivers apply the same key prefix, take the same values and return the
@@ -81,7 +81,8 @@ ADR-021).
 
 ## Development
 
-The quality gates run through KaririCode Devkit (`kcode` 1.14.0, verified by signed tag, source commit, SHA-256 and attestation), with
+The quality gates run through KaririCode Devkit (`kcode`, the
+release that [ci.yml](../.github/workflows/ci.yml) pins by version and SHA-256), with
 the configs committed at the root; there is no QA tool in `require-dev`
 (only predis/predis and mongodb/mongodb, which the suites run against),
 no Docker and no Makefile. PhpRedisConnection's suite needs the redis

@@ -10,6 +10,13 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Present the three storage families, application scenarios, typed capabilities and architecture in the README, with a runnable tutorial and detailed client guides, exception reference and upgrade information in `docs/`.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and the features
+  of each family (Specification 4.11.0 §17.2, E-101). *Limits* now says that
+  Redis has no TLS or subscriptions here and that Valkey has not been run, and
+  *Errors* groups the codes by what to catch.
+
 ## [6.0.2] - Unreleased
 
 ### Security

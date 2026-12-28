@@ -31,7 +31,15 @@ use KaririCode\NoSql\Enum\ReplyShape;
  *
  * Example:
  *
- *     $documents->transaction($work);   // UnexpectedDocumentReplyException NS_6228 when the work returns nothing
+ * ```php
+ * use KaririCode\NoSql\Enum\ReplyShape;
+ * use KaririCode\NoSql\Exception\UnexpectedDocumentReplyException;
+ *
+ * // what transaction() raises when its work returns nothing
+ * $error = UnexpectedDocumentReplyException::forCommand('transaction', ReplyShape::WorkResult, null);
+ *
+ * assert($error->expected === ReplyShape::WorkResult);
+ * ```
  *
  * References: ADR-017; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

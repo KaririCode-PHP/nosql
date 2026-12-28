@@ -28,7 +28,33 @@ namespace KaririCode\NoSql\Exception;
  *
  * Example:
  *
- *     try { $client->incr('name'); } catch (CommandFailedException $e) { $log->error($e->getMessage()); }
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\CommandFailedException;
+ * use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
+ *
+ * // stands in for a driver that got an error reply
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         throw KeyValueCommandFailedException::errorReply($command, 'WRONGTYPE not a counter');
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ * try {
+ *     $redis->incr('name');
+ * } catch (CommandFailedException $e) {
+ *     $refused = $e->reply;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'WRONGTYPE not a counter');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *

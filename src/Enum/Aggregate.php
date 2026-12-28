@@ -24,7 +24,29 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     $redis->zUnionStore('ranking:all', ['ranking:a', 'ranking:b'], aggregate: Aggregate::Max);
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Enum\Aggregate;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $arguments === ['ranking:all', '2', 'ranking:a', 'ranking:b', 'AGGREGATE', 'MAX'] ? 3 : 0;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $members = $redis->zUnionStore('ranking:all', ['ranking:a', 'ranking:b'], aggregate: Aggregate::Max);
+ *
+ * assert($members === 3);
+ * ```
  *
  * References: ADR-002; Redis commands ZUNIONSTORE, ZINTERSTORE.
  *

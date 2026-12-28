@@ -24,11 +24,35 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $search->bulk([
- *         SearchBulkAction::index('orders', ['total' => 99.9], '1042'),
- *         SearchBulkAction::update('orders', '1041', ['status' => 'paid']),
- *         SearchBulkAction::delete('orders', '1001'),
- *     ]);
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\SearchBulkAction;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"took":5,"errors":false,"items":[{"index":{"_id":"1042","status":201,'
+ *             . '"result":"created"}},{"delete":{"_id":"1001","status":200,"result":"de'
+ *             . 'leted"}}]}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $result = $search->bulk([
+ *     SearchBulkAction::index('orders', ['total' => 99.9], '1042'),
+ *     SearchBulkAction::delete('orders', '1001'),
+ * ]);
+ * assert($result->created === 1 && $result->deleted === 1);
+ * ```
  *
  * References: ADR-020; Elasticsearch, "Bulk API".
  *

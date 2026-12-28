@@ -29,7 +29,34 @@ namespace KaririCode\NoSql\Exception;
  *
  * Example:
  *
- *     try { $client->hmget('user:1', $fields); } catch (UnexpectedReplyException $e) { $log->error($e->getMessage()); }
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\Exception\UnexpectedReplyException;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return 'not an integer';
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * try {
+ *     $redis->incr('visits');
+ * } catch (UnexpectedReplyException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::UnexpectedReply);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *

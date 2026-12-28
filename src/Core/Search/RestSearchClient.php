@@ -50,12 +50,32 @@ use stdClass;
  *
  * Example:
  *
- *     $search = new RestSearchClient(new HttpSearchConnection($params, $http, $factory, $factory));
- *     $search->index('orders', ['number' => 1042, 'status' => 'open'], '1042');
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
  *
- *     foreach ($search->scan('orders', ['query' => ['term' => ['status' => 'open']]]) as $hit) {
- *         // $hit->source is an array
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"_id":"1042","result":"created","found":true,"_index":"orders","_sour'
+ *             . 'ce":{"status":"open"},"_version":1,"_seq_no":0,"_primary_term":1}');
  *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $search->index('orders', ['number' => 1042, 'status' => 'open'], '1042');
+ * $order = $search->get('orders', '1042');
+ *
+ * assert($order?->source === ['status' => 'open']);
+ * ```
  *
  * References: ADR-002; ADR-020; ADR-021; Elasticsearch REST APIs.
  *

@@ -46,8 +46,17 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
  *
  * Example:
  *
- *     $connection = new PhpRedisConnection(new KeyValueConnectionParams(host: 'redis.internal', password: $secret));
- *     $connection->connect(); // fail fast while booting
+ * ```php
+ * // illustrative: needs a running Redis server and ext-redis
+ * use KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection;
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ *
+ * $connection = new PhpRedisConnection(new KeyValueConnectionParams(host: 'redis.internal'));
+ * $connection->connect();   // fail fast while booting
+ *
+ * assert($connection->execute('PING', []) === true);
+ * $connection->disconnect();
+ * ```
  *
  * References: ADR-003; ADR-009; ADR-012; phpredis rawCommand(),
  * getLastError(), OPT_NULL_MULTIBULK_AS_NULL, pconnect().

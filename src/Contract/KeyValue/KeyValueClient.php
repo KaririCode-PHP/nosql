@@ -33,12 +33,40 @@ use KaririCode\NoSql\Exception\TransactionException;
  *
  * Example:
  *
- *     $redis->watch('stock');
- *     $left = (int) $redis->get('stock');
- *     $redis->transaction(
- *         new Command('SET', [new Key('stock'), (string) ($left - 1)]),
- *         new Command('RPUSH', [new Key('shipments'), 'order-42']),
- *     ); // throws TransactionException (6263) when `stock` changed
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\Command;
+ * use KaririCode\NoSql\Core\KeyValue\Key;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return match ($command) {
+ *             'MULTI', 'WATCH' => true,
+ *             'GET' => '5',
+ *             'EXEC' => [true, 1],
+ *             default => true,   // +QUEUED
+ *         };
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $redis->watch('stock');
+ * $left = (int) $redis->get('stock');
+ * $replies = $redis->transaction(
+ *     new Command('SET', [new Key('stock'), (string) ($left - 1)]),
+ *     new Command('RPUSH', [new Key('shipments'), 'order-42']),
+ * );
+ *
+ * assert($replies === [true, 1]);
+ * ```
  *
  * References: ADR-001; ADR-012; ADR-016; SPEC-001 §3.
  *

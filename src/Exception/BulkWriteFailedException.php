@@ -31,7 +31,17 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->insertMany('users', $users);   // BulkWriteFailedException NS_6223 when some repeat a unique value
+ * ```php
+ * use KaririCode\NoSql\Exception\BulkWriteFailedException;
+ * use KaririCode\NoSql\ValueObject\BulkWriteResult;
+ *
+ * // what a client raises when insertMany() repeats a unique e-mail; the driver's error is the previous one
+ * $counts = new BulkWriteResult(insertedCount: 1, matchedCount: 0, modifiedCount: 0, deletedCount: 0, upsertedCount: 0);
+ * $error = BulkWriteFailedException::forFailures('insertMany', $counts, [1 => 11000], new RuntimeException('E11000'));
+ *
+ * assert($error->result?->insertedCount === 1);
+ * assert($error->failures === [1 => 11000]);
+ * ```
  *
  * References: ADR-017; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

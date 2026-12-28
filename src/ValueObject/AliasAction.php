@@ -22,7 +22,32 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $search->updateAliases([AliasAction::remove('orders-v1', 'orders'), AliasAction::add('orders-v2', 'orders')]);
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\AliasAction;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"acknowledged":true}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $swap = [AliasAction::remove('orders-v1', 'orders'), AliasAction::add('orders-v2', 'orders')];
+ * $search->updateAliases($swap);   // readers move to v2 in one step
+ *
+ * assert($swap[1]->action === 'add' && $swap[1]->index === 'orders-v2');
+ * ```
  *
  * References: ADR-020; Elasticsearch, "Aliases API".
  *

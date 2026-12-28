@@ -25,7 +25,14 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     new DocumentConnectionParams(database: 'app', readPreference: ReadPreference::SecondaryPreferred);
+ * ```php
+ * use KaririCode\NoSql\Enum\ReadPreference;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $reports = new DocumentConnectionParams(database: 'shop', readPreference: ReadPreference::SecondaryPreferred);
+ *
+ * assert($reports->readPreference->value === 'secondaryPreferred');
+ * ```
  *
  * References: ADR-018; MongoDB server selection specification, "Read preference".
  *

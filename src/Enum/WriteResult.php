@@ -23,7 +23,31 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     $search->update('orders', '1042', ['status' => 'paid']) === WriteResult::Updated;
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Enum\WriteResult;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"_id":"1042","result":"noop"}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $outcome = $search->update('orders', '1042', ['status' => 'paid']);
+ *
+ * assert($outcome === WriteResult::Noop);   // it was paid already
+ * ```
  *
  * References: ADR-020; Elasticsearch, "Update API".
  *

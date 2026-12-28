@@ -25,7 +25,31 @@ use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
  *
  * Example:
  *
- *     $redis->xReadGroup($worker, ['orders' => '>'], new StreamReadOptions(count: 10, blockMs: 5_000));
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\ValueObject\Consumer;
+ * use KaririCode\NoSql\ValueObject\StreamReadOptions;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return in_array('NOACK', $arguments, true) ? null : [['orders', []]];
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $worker = new Consumer(group: 'billing', name: 'worker-1');
+ * $options = new StreamReadOptions(count: 10, blockMs: 40, noAck: true);
+ *
+ * assert($redis->xReadGroup($worker, ['orders' => '>'], $options) === []);   // nothing arrived
+ * ```
  *
  * References: ADR-008; Redis command XREADGROUP.
  *

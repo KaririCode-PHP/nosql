@@ -31,7 +31,22 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->find('system.users', []);   // InvalidDocumentArgumentException NS_6226
+ * ```php
+ * use KaririCode\NoSql\Core\Document\GridFsBucket;
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop'));
+ * try {
+ *     new GridFsBucket($connection, 'old invoices');
+ * } catch (InvalidDocumentArgumentException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::InvalidDocumentArgument);
+ * ```
  *
  * References: ADR-017; ADR-018; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

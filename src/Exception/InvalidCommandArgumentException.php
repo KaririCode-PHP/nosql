@@ -28,7 +28,33 @@ use KaririCode\Exception\ValidationException;
  *
  * Example:
  *
- *     $client->setRange('k', -1, 'x');   // InvalidCommandArgumentException NS_6264
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return 1;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * try {
+ *     $redis->setRange('note:1', -1, 'x');
+ * } catch (InvalidCommandArgumentException $e) {
+ *     $refused = $e->command;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'SETRANGE');
+ * ```
  *
  * References: ADR-002; ADR-014; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

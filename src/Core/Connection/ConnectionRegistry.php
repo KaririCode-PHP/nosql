@@ -37,13 +37,40 @@ use KaririCode\NoSql\Exception\WrongConnectionTypeException;
  *
  * Example:
  *
- *     $connections = new ConnectionRegistry([
- *         'cache' => new PhpRedisConnection(new KeyValueConnectionParams()),
- *         'catalog' => new MongoDbConnection(new DocumentConnectionParams(database: 'catalog')),
- *     ]);
- *     $redis = new RedisKeyValueClient($connections->keyValue('cache'), prefix: 'shop:');
- *     $mongo = new MongoDocumentClient($connections->document('catalog'));
- *     $ready = !in_array(false, $connections->healthCheck(), true);
+ * ```php
+ * use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
+ * use KaririCode\NoSql\Core\Driver\KeyValue\PhpRedisConnection;
+ * use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * // stands in for the network
+ * $transport = new class implements Transport {
+ *     public function send(ServiceRequest $request): ServiceResponse
+ *     {
+ *         return new ServiceResponse(503, '');
+ *     }
+ *
+ *     public function supports(Protocol $protocol): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ *
+ * $connections = new ConnectionRegistry([
+ *     'cache' => new PhpRedisConnection(new KeyValueConnectionParams()),
+ *     'catalog' => new HttpSearchConnection(new SearchConnectionParams(), $transport),
+ * ]);
+ *
+ * assert($connections->names() === ['cache', 'catalog']);
+ * assert($connections->search('catalog')->send(new SearchRequest('GET', '/'))->status === 503);
+ * $connections->disconnectAll();
+ * ```
  *
  * References: ADR-001; ADR-003; ADR-017; SPEC-001 §2.
  *

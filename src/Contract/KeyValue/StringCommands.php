@@ -24,9 +24,32 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * Example:
  *
- *     $redis->set('greeting', 'hello', ttl: 60);
- *     $acquired = $redis->setNx('lock:report', $owner, ttl: 30);
- *     $visits = $redis->incr('visits');
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return match ($command) {
+ *             'INCR' => 7,
+ *             default => true,
+ *         };
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $redis->set('greeting', 'hello', ttl: 60);
+ *
+ * assert($redis->setNx('lock:report', 'worker-1', ttl: 30));   // the lock is ours
+ * assert($redis->incr('visits') === 7);
+ * ```
  *
  * References: ADR-002; ADR-014; Redis commands GET, SET, GETDEL, MGET,
  * MSET, INCR, INCRBY, INCRBYFLOAT, DECR, DECRBY, APPEND, STRLEN,

@@ -31,7 +31,26 @@ use KaririCode\NoSql\ValueObject\SearchResponse;
  *
  * Example:
  *
- *     $response = $connection->send(new SearchRequest('GET', '/_cluster/health'));
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster; a connection hands back any status
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse($request->path === '/_cluster/health' ? 200 : 404, '{}');
+ *     }
+ * };
+ *
+ * assert($cluster->send(new SearchRequest('GET', '/_cluster/health'))->status === 200);
+ * ```
  *
  * References: ADR-020; ADR-021.
  *

@@ -28,8 +28,33 @@ use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
  *
  * Example:
  *
- *     $doc = $search->get('orders', '1042');
- *     $search->index('orders', $changed, '1042', new WriteOptions(ifSeqNo: $doc->seqNo, ifPrimaryTerm: $doc->primaryTerm));
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Enum\Refresh;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ * use KaririCode\NoSql\ValueObject\WriteOptions;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"_id":"1042","result":"updated"}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $options = new WriteOptions(refresh: Refresh::WaitFor, ifSeqNo: 7, ifPrimaryTerm: 1);
+ * $id = $search->index('orders', ['status' => 'paid'], '1042', $options);   // only if unchanged since read
+ *
+ * assert($id === '1042');
+ * ```
  *
  * References: ADR-020; Elasticsearch, "Optimistic concurrency control".
  *

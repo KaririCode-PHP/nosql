@@ -32,7 +32,36 @@ use Throwable;
  *
  * Example:
  *
- *     $search->get('orders', '7');   // UnexpectedSearchReplyException NS_6307 when a proxy answers HTML
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\Exception\UnexpectedSearchReplyException;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '<html>Bad gateway</html>');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ * // a proxy answered in place of the cluster
+ * try {
+ *     $search->get('orders', '7');
+ * } catch (UnexpectedSearchReplyException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::UnexpectedSearchReply);
+ * ```
  *
  * References: ADR-020; ADR-021; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

@@ -24,9 +24,34 @@ namespace KaririCode\NoSql\Contract;
  *
  * Example:
  *
- *     $connection->connect();      // fail fast on a wrong address
- *     $healthy = $connection->ping();
- *     $connection->disconnect();
+ * ```php
+ * use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * // stands in for the network
+ * $transport = new class implements Transport {
+ *     public function send(ServiceRequest $request): ServiceResponse
+ *     {
+ *         return new ServiceResponse(200, '');
+ *     }
+ *
+ *     public function supports(Protocol $protocol): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ *
+ * $connection = new HttpSearchConnection(new SearchConnectionParams(), $transport);
+ * $connection->connect();   // fails here, at boot, on a wrong address
+ *
+ * assert($connection->ping() && $connection->isConnected());
+ * $connection->disconnect();
+ * assert(!$connection->isConnected());
+ * ```
  *
  * References: ADR-001; ADR-003; SPEC-001 §2.
  *

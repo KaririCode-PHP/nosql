@@ -30,7 +30,32 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     $client->incr('name');   // KeyValueCommandFailedException NS_6260 when the value is not an integer
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
+ *
+ * // stands in for a driver that got an error reply
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         throw KeyValueCommandFailedException::errorReply($command, 'WRONGTYPE not a counter');
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ * try {
+ *     $redis->incr('name');
+ * } catch (KeyValueCommandFailedException $e) {
+ *     $refused = $e->kind;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'WRONGTYPE');
+ * ```
  *
  * References: ADR-006; ADR-012; RESP error replies; KaririCode
  * Specification 4.8.1 §8.4; ADR-006, ADR-022.

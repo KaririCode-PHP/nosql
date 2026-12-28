@@ -31,7 +31,40 @@ use Throwable;
  *
  * Example:
  *
- *     $client->incr('hits');   // ConnectionLostException NS_6201 when the socket breaks
+ * ```php
+ * use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+ * use KaririCode\NoSql\Exception\ConnectionLostException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Exception\TransportException;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * // stands in for the network
+ * $transport = new class implements Transport {
+ *     public function send(ServiceRequest $request): ServiceResponse
+ *     {
+ *         throw TransportException::timeout('search', 2.0);
+ *     }
+ *
+ *     public function supports(Protocol $protocol): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ * $connection = new HttpSearchConnection(new SearchConnectionParams(), $transport);
+ * // a write that got no answer may or may not have run
+ * try {
+ *     $connection->send(new SearchRequest('PUT', '/orders/_doc/1042', body: '{}'));
+ * } catch (ConnectionLostException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::ConnectionLost);
+ * ```
  *
  * References: ADR-003; ADR-021; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

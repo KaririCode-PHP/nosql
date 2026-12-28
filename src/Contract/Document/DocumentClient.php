@@ -40,9 +40,19 @@ use MongoDB\Builder\Pipeline;
  *
  * Example:
  *
- *     $id = $mongo->insertOne('users', ['email' => 'ana@example.com', 'active' => true]);
- *     $user = $mongo->findOne('users', ['_id' => $id]);
- *     $mongo->updateOne('users', ['_id' => $id], ['$set' => ['active' => false]]);
+ * ```php
+ * // illustrative: needs a running MongoDB server and ext-mongodb
+ * use KaririCode\NoSql\Core\Document\MongoDocumentClient;
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $mongo = new MongoDocumentClient(new MongoDbConnection(new DocumentConnectionParams(database: 'shop')));
+ *
+ * $id = $mongo->insertOne('users', ['email' => 'ana@example.com', 'active' => true]);
+ * $mongo->updateOne('users', ['_id' => $id], ['$set' => ['active' => false]]);
+ * $user = $mongo->findOne('users', ['_id' => $id]);
+ * assert($user !== null && $user['active'] === false);
+ * ```
  *
  * References: ADR-002; ADR-017; MongoDB CRUD specification.
  *

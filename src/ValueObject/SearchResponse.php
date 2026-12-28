@@ -22,8 +22,13 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $response = $connection->send(new SearchRequest('GET', '/'));
- *     $response->status; // 200
+ * ```php
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * $response = new SearchResponse(429, '', retryAfterSeconds: 30);   // what a connection hands the client
+ *
+ * assert($response->status === 429 && $response->retryAfterSeconds === 30);
+ * ```
  *
  * References: ADR-020.
  *

@@ -32,7 +32,13 @@ use KaririCode\NoSql\ValueObject\StreamInfo;
  *
  * Example:
  *
- *     Replies::scores('ZRANGE', ['ana', '9500', 'bia', 'inf']); // ['ana' => 9500.0, 'bia' => INF]
+ * ```php
+ * use KaririCode\NoSql\Core\KeyValue\Replies;
+ *
+ * $scores = Replies::scores('ZRANGE', ['ana', '9500', 'bia', 'inf']);
+ *
+ * assert($scores === ['ana' => 9500.0, 'bia' => INF]);
+ * ```
  *
  * References: ADR-012; Redis command reference, "RESP2 Reply" of each
  * command; Redis documentation, "Sorted sets" (infinite scores).

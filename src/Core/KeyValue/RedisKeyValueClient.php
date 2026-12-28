@@ -56,8 +56,31 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Example:
  *
- *     $redis = new RedisKeyValueClient(new PhpRedisConnection(new KeyValueConnectionParams()), prefix: 'shop:');
- *     $redis->set('cart:42', $json, ttl: 3600); // SET shop:cart:42 ... EX 3600
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server and keeps what it was sent
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public array $sent = [];
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         $this->sent = [$command, ...$arguments];
+ *
+ *         return true;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server, prefix: 'shop:');
+ * $redis->set('cart:42', '{"items":2}', ttl: 3600);
+ *
+ * assert($server->sent === ['SET', 'shop:cart:42', '{"items":2}', 'EX', '3600']);
+ * ```
  *
  * References: ADR-002; ADR-012; ADR-013; ADR-015; ADR-016; SPEC-001 §3.
  *

@@ -31,7 +31,15 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->find('orders', $filter, new FindOptions(maxTimeMs: 5));   // DocumentTimedOutException NS_6224
+ * ```php
+ * use KaririCode\NoSql\Exception\DocumentTimedOutException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ *
+ * // what find() raises when the query outlives its maxTimeMs
+ * $error = DocumentTimedOutException::forCommand('find', new RuntimeException('MaxTimeMSExpired'));
+ *
+ * assert($error->command === 'find' && $error->errorCode === NoSqlCode::OperationTimedOut);
+ * ```
  *
  * References: ADR-017; MongoDB maxTimeMS; KaririCode Specification 4.8.1
  * §8.4; ADR-006, ADR-022.

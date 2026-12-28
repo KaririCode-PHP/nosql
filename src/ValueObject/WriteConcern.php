@@ -30,7 +30,15 @@ use KaririCode\NoSql\Exception\InvalidOptionException;
  *
  * Example:
  *
- *     new DocumentConnectionParams(database: 'app', writeConcern: new WriteConcern(w: 1, timeoutMs: 2000));
+ * ```php
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ * use KaririCode\NoSql\ValueObject\WriteConcern;
+ *
+ * $quick = new WriteConcern(w: 1, timeoutMs: 2000);
+ * $params = new DocumentConnectionParams(database: 'shop', writeConcern: $quick);
+ *
+ * assert($params->writeConcern->w === 1 && new WriteConcern()->w === 'majority');
+ * ```
  *
  * References: ADR-018; MongoDB manual, "Write Concern".
  *

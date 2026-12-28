@@ -31,7 +31,35 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     $search->search('orders', ['query' => ['nope' => []]]);   // SearchRequestFailedException NS_6300
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Exception\SearchRequestFailedException;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(400, '{"error":{"type":"parsing_exception","reason":"unknown query [nope]"}}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * try {
+ *     $search->search('orders', ['query' => ['nope' => []]]);
+ * } catch (SearchRequestFailedException $e) {
+ *     $refused = $e->errorType;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'parsing_exception');
+ * ```
  *
  * References: ADR-006; ADR-020; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

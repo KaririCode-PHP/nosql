@@ -32,7 +32,35 @@ use Throwable;
  *
  * Example:
  *
- *     $search->get('Orders', '1');   // InvalidSearchArgumentException NS_6306: an index name is lowercase
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Exception\InvalidSearchArgumentException;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ * // refused before it is sent: an index name is lowercase
+ * try {
+ *     $search->get('Orders', '1');
+ * } catch (InvalidSearchArgumentException $e) {
+ *     $refused = $e->command;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'get');
+ * ```
  *
  * References: ADR-020; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

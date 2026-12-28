@@ -22,11 +22,28 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     foreach ($redis->xPending('orders', 'billing', count: 100) as $entry) {
- *         if ($entry->idleMs > 60_000) {
- *             $redis->xClaim('orders', 'billing', 'worker-2', 60_000, $entry->id);
- *         }
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return [['1700000000000-0', 'worker-1', 90000, 2]];
  *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * [$entry] = $redis->xPending('orders', 'billing');
+ *
+ * assert($entry->consumer === 'worker-1' && $entry->idleMs > 60_000);   // worth claiming
+ * ```
  *
  * References: ADR-008; Redis command XPENDING.
  *

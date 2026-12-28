@@ -28,7 +28,35 @@ use KaririCode\Exception\ConflictException;
  *
  * Example:
  *
- *     $search->create('orders', '7', $order);   // VersionConflictException NS_6301 when 7 exists
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Exception\VersionConflictException;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(409, '{"error":{"type":"version_conflict_engine_exception"}}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * try {
+ *     $search->create('orders', '7', ['total' => 99.9]);
+ * } catch (VersionConflictException $e) {
+ *     $refused = $e->command;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'create');
+ * ```
  *
  * References: ADR-020; optimistic concurrency control; KaririCode
  * Specification 4.8.1 §8.4; ADR-006, ADR-022.

@@ -27,7 +27,19 @@ use KaririCode\Exception\NotFoundException;
  *
  * Example:
  *
- *     $registry->keyValue('cache');   // ConnectionNotFoundException NS_6372
+ * ```php
+ * use KaririCode\NoSql\Core\Connection\ConnectionRegistry;
+ * use KaririCode\NoSql\Exception\ConnectionNotFoundException;
+ *
+ * $connections = new ConnectionRegistry();
+ * try {
+ *     $connections->keyValue('cache');
+ * } catch (ConnectionNotFoundException $e) {
+ *     $refused = $e->name;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'cache');
+ * ```
  *
  * References: ADR-003; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

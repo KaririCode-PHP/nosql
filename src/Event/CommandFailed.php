@@ -26,9 +26,44 @@ use KaririCode\NoSql\Exception\NoSqlException;
  *
  * Example:
  *
- *     $listeners->listen(CommandFailed::class, static function (CommandFailed $event) use ($metrics): void {
- *         $metrics->increment('redis.errors', ['command' => $event->command, 'code' => $event->exception->errorCode->value]);
- *     });
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Event\CommandFailed;
+ * use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
+ * use KaririCode\NoSql\Exception\NoSqlException;
+ * use Psr\EventDispatcher\EventDispatcherInterface;
+ *
+ * $metrics = new class implements EventDispatcherInterface {
+ *     public array $errors = [];
+ *
+ *     public function dispatch(object $event): object
+ *     {
+ *         if ($event instanceof CommandFailed) {
+ *             $this->errors[] = $event->command . ' ' . $event->exception->errorCode->value;
+ *         }
+ *
+ *         return $event;
+ *     }
+ * };
+ * // stands in for a driver that got an error reply
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         throw KeyValueCommandFailedException::errorReply($command, 'WRONGTYPE not a counter');
+ *     }
+ * };
+ * try {
+ *     (new RedisKeyValueClient($server, events: $metrics))->incr('name');
+ * } catch (NoSqlException) {
+ * }
+ * assert($metrics->errors === ['INCR 6260']);
+ * ```
  *
  * References: ADR-013; PSR-14.
  *

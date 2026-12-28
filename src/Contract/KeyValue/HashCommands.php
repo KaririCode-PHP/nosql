@@ -23,8 +23,28 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * Example:
  *
- *     $redis->hMSet('user:1', ['name' => 'Ana', 'role' => 'admin']);
- *     $user = $redis->hGetAll('user:1'); // ['name' => 'Ana', 'role' => 'admin']
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return ['name', 'Ana', 'role', 'admin'];
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $user = $redis->hGetAll('user:1');
+ *
+ * assert($user === ['name' => 'Ana', 'role' => 'admin']);
+ * ```
  *
  * References: ADR-002; ADR-014; Redis commands HGET, HSET, HSETNX,
  * HGETALL, HMGET, HDEL, HEXISTS, HINCRBY, HINCRBYFLOAT, HKEYS, HVALS,

@@ -23,10 +23,27 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * Example:
  *
- *     $redis->expire('session:42', 1800);
- *     foreach ($redis->scan('session:*') as $key) {
- *         $redis->ttl($key);
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'SCAN' ? ['0', ['shop:session:42']] : 1;
  *     }
+ * };
+ * $redis = new RedisKeyValueClient($server, prefix: 'shop:');
+ *
+ * assert($redis->expire('session:42', 1800));
+ * assert(iterator_to_array($redis->scan('session:*'), false) === ['session:42']);
+ * ```
  *
  * References: ADR-002; ADR-015; Redis commands DEL, EXISTS, EXPIRE, TTL,
  * PTTL, SCAN.

@@ -23,8 +23,32 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $result = $search->bulk($actions);
- *     $result->created; // 2
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\SearchBulkAction;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"took":4,"errors":false,"items":[{"index":{"_id":"a1","status":201,"r'
+ *             . 'esult":"created"}}]}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $result = $search->bulk([SearchBulkAction::index('orders', ['total' => 99.9])]);
+ *
+ * assert($result->created === 1 && $result->ids === ['a1']);   // the id the cluster generated
+ * ```
  *
  * References: ADR-020; Elasticsearch, "Bulk API".
  *

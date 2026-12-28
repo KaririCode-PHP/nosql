@@ -30,7 +30,19 @@ use Throwable;
  *
  * Example:
  *
- *     new KeyValueConnectionParams('cache', port: 0);   // InvalidOptionException NS_6370
+ * ```php
+ * use KaririCode\NoSql\Exception\InvalidOptionException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ *
+ * try {
+ *     new KeyValueConnectionParams('cache', port: 0);
+ * } catch (InvalidOptionException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::InvalidOption);
+ * ```
  *
  * References: ADR-003; ADR-009; ADR-018; ADR-021; KaririCode Specification
  * 4.8.1 §8.4; ADR-006, ADR-022.

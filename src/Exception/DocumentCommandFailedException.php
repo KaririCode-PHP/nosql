@@ -31,7 +31,14 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->runCommand(['nope' => 1]);   // DocumentCommandFailedException NS_6220
+ * ```php
+ * use KaririCode\NoSql\Exception\DocumentCommandFailedException;
+ *
+ * // what the client raises for a server error; the driver's exception is the previous one
+ * $error = DocumentCommandFailedException::serverError('runCommand', 'CommandNotFound', new RuntimeException('no', 59));
+ *
+ * assert($error->serverCode === 59 && $error->codeName === 'CommandNotFound');
+ * ```
  *
  * References: ADR-006; ADR-017; MongoDB error codes; KaririCode
  * Specification 4.8.1 §8.4; ADR-006, ADR-022.

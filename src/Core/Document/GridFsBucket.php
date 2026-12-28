@@ -36,9 +36,21 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Example:
  *
- *     $files = new GridFsBucket($connection, 'invoices');
- *     $id = $files->upload('2026-12.pdf', fopen($path, 'rb'), ['customer' => 42]);
- *     $files->download($id, fopen('php://output', 'wb'));
+ * ```php
+ * // illustrative: needs a running MongoDB server and ext-mongodb
+ * use KaririCode\NoSql\Core\Document\GridFsBucket;
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop'));
+ * $files = new GridFsBucket($connection, 'invoices');
+ *
+ * $pdf = fopen('invoice-1042.pdf', 'rb');
+ * $id = $files->upload('invoice-1042.pdf', $pdf, ['customer' => 42]);
+ * $copy = fopen('php://temp', 'w+b');
+ * $files->download($id, $copy);
+ * assert(fstat($copy)['size'] > 0);
+ * ```
  *
  * References: ADR-010; ADR-017; GridFS specification.
  *

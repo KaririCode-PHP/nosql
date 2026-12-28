@@ -30,7 +30,13 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     $error->errorCode === NoSqlCode::CommandFailed; // [NS_6260]
+ * ```php
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ *
+ * $code = NoSqlCode::CommandFailed;
+ *
+ * assert($code->value === 6260 && NoSqlCode::prefix() === 'NS');
+ * ```
  *
  * References: ADR-006; kariricode/exception CODE-BLOCKS.md.
  *

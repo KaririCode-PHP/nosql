@@ -31,7 +31,14 @@ use Throwable;
  *
  * Example:
  *
- *     new PhpRedisConnection(sentinel: $sentinel);   // MasterNotResolvedException NS_6202
+ * ```php
+ * use KaririCode\NoSql\Exception\MasterNotResolvedException;
+ *
+ * // what a driver raises when no Sentinel names a master for the service
+ * $error = MasterNotResolvedException::bySentinels('mymaster', 2);
+ *
+ * assert($error->service === 'mymaster' && $error->sentinels === 2);
+ * ```
  *
  * References: ADR-009; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

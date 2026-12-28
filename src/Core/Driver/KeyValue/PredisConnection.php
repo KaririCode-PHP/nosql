@@ -50,8 +50,18 @@ use Predis\Response\ServerException;
  *
  * Example:
  *
- *     $connection = new PredisConnection(new KeyValueConnectionParams(host: 'redis.internal', password: $secret));
- *     $redis = new RedisKeyValueClient($connection, prefix: 'shop:');
+ * ```php
+ * // illustrative: needs a running Redis server
+ * use KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ *
+ * $connection = new PredisConnection(new KeyValueConnectionParams(host: 'redis.internal'));
+ * $redis = new RedisKeyValueClient($connection, prefix: 'shop:');
+ * $redis->set('cart:42', 'open', ttl: 3600);
+ *
+ * assert($redis->get('cart:42') === 'open');
+ * ```
  *
  * References: ADR-003; ADR-009; ADR-012; Predis Client::executeCommand(),
  * RawCommand, connection parameters.

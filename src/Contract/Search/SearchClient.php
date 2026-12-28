@@ -43,8 +43,32 @@ use KaririCode\NoSql\ValueObject\WriteOptions;
  *
  * Example:
  *
- *     $search->index('orders', ['number' => 1042, 'status' => 'paid'], '1042', new WriteOptions(refresh: Refresh::WaitFor));
- *     $result = $search->search('orders', ['query' => ['term' => ['status' => 'paid']]]);
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"took":2,"timed_out":false,"hits":{"total":{"value":1,"relation":"eq"'
+ *             . '},"max_score":1.0,"hits":[{"_index":"orders","_id":"1042","_score":1.0'
+ *             . ',"_source":{"status":"paid"}}]}}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $result = $search->search('orders', ['query' => ['term' => ['status' => 'paid']]]);
+ *
+ * assert($result->total === 1 && $result->hits[0]->id === '1042');
+ * ```
  *
  * References: ADR-002; ADR-020; ADR-021; Elasticsearch REST APIs; OpenSearch REST APIs.
  *

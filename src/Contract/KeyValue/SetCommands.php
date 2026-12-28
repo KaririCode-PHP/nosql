@@ -23,8 +23,28 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * Example:
  *
- *     $redis->sAdd('tags:42', 'php', 'redis');
- *     $common = $redis->sInter('tags:42', 'tags:43');
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'SINTER' ? ['php'] : 2;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $redis->sAdd('tags:42', 'php', 'redis');
+ *
+ * assert($redis->sInter('tags:42', 'tags:43') === ['php']);
+ * ```
  *
  * References: ADR-002; Redis commands SADD, SREM, SMEMBERS, SISMEMBER,
  * SCARD, SDIFF, SINTER, SUNION, SPOP, SRANDMEMBER, SSCAN.

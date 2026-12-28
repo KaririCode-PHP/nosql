@@ -8,7 +8,7 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Keep the README focused on installation and a runnable example; move detailed client guides, exception reference and upgrade information into `docs/`.
+- Present the three storage families, application scenarios, typed capabilities and architecture in the README, with a runnable tutorial and detailed client guides, exception reference and upgrade information in `docs/`.
 
 ## [6.0.2] - Unreleased
 

@@ -93,8 +93,9 @@ a rate limiter, look at [`kariricode/queue`](https://github.com/KaririCode-PHP/q
 - **Connections.** They open on first use. A registry holds them by name, checks that each
   store answers, for a readiness probe, and closes them at shutdown.
   [Connections, Sentinel and health](docs/how-to/key-value.md#connections-sentinel-and-health)
-- **Events.** One PSR-14 event for each operation, with its name, duration and failure, and
-  never the data. [Operation events](docs/how-to/events.md)
+- **Events.** One PSR-14 event for each operation, with its name and duration. A failure
+  event also carries the exception, whose `$reply` and previous exception can quote keys
+  or values: log its message and code, not the object. [Operation events](docs/how-to/events.md)
 - **Replaceable connections.** Each client works over a small interface, so a test or a
   driver of your own can stand behind it, as in [Usage](#usage).
 
@@ -355,7 +356,7 @@ named constructors and the data it carries.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4103-COMPLIANCE](docs/quality/QD-V4103-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|

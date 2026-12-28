@@ -20,9 +20,9 @@ use KaririCode\NoSql\Exception\WrongConnectionTypeException;
 /**
  * Holds the connections an application uses under the names its
  * configuration gives them, hands each out by name, typed for its family
- * (`keyValue()`, `document()`), reports whether each store answers (`healthCheck()`,
- * for readiness probes) and closes them all at shutdown. It replaces the
- * 4.0.0 tarball's NoSqlConnectionManager: the set of connections is fixed
+ * (`keyValue()`, `document()`, `search()`), reports whether each store
+ * answers (`healthCheck()`, for readiness probes) and closes them all at
+ * shutdown. The set of connections is fixed
  * when the registry is built, so no request can swap a connection under
  * another, and connections open themselves on first use.
  *

@@ -16,8 +16,10 @@ $listeners->listen(CommandExecuted::class, static function (CommandExecuted $eve
 });
 ```
 
-`CommandFailed` adds the exception. Events name the command, never its
-keys or values. MongoDocumentClient, GridFsBucket and RestSearchClient
+`CommandFailed` adds the exception: its message and code hold no data, but
+its `$reply` and its previous exception carry the server's text, which can
+quote keys and values, so do not log the whole object. The other fields
+name the command, never its keys or values. MongoDocumentClient, GridFsBucket and RestSearchClient
 take the same dispatcher (`events:`) and report one event per
 operation, named after it (`insertOne`, `find`, `upload`, `search`,
 `bulk`; a scan's later pages are `scroll`), never with its filter,

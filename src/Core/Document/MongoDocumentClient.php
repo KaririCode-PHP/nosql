@@ -40,7 +40,8 @@ use function MongoDB\with_transaction;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The only DocumentClient: each operation checks its names, calls the
+ * Stores, queries and aggregates the documents of one MongoDB database as
+ * PHP arrays. Each operation checks its names, calls the
  * official library on the connection's database, turns the reply into a
  * PHP array or a result value, and reports one event (ADR-017). A client
  * built with a session sends every operation in it; `transaction()`

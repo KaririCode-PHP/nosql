@@ -32,7 +32,8 @@ use stdClass;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The only SearchClient: each operation checks its names, builds the
+ * Indexes, reads and searches the documents of an Elasticsearch or
+ * OpenSearch cluster. Each operation checks its names, builds the
  * HTTP request of the API it mirrors, sends it through the connection,
  * reads the answer by type and reports one event (ADR-020). Both servers
  * answer these APIs the same way, so one client serves both; the

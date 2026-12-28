@@ -35,13 +35,12 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Implements every key-value command over a RedisConnection, for any
- * store that speaks the Redis protocol (Redis, Valkey, KeyDB). It
- * builds each command in protocol order, puts its prefix in front of
+ * Keeps sessions, counters, rankings, queues and streams in a store that
+ * speaks the Redis protocol, with the same results on phpredis and
+ * Predis. It builds each command in protocol order, puts its prefix in front of
  * every key (and channel), sends it through the connection and decodes
- * the reply with Replies, so phpredis and Predis give the same results:
- * the 4.0.0 tarball wrapped each driver's own API, prefixed streams on
- * one driver and not the other, and cast error replies into 0 and false.
+ * the reply with Replies; an error reply throws and never becomes 0 or
+ * false.
  * Arguments are checked before anything is sent. Each command sent is
  * reported to the optional PSR-14 dispatcher as CommandExecuted or
  * CommandFailed, without keys or values.
@@ -52,7 +51,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * Thread-safety: stateless; the connection carries the state and serves
  * one command at a time.
  *
- * Side effects: network I/O through the connection; event dispatch.
+ * Side effects: network I/O through the connection; writes change the
+ * store; event dispatch.
  *
  * Example:
  *

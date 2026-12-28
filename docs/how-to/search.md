@@ -113,7 +113,9 @@ $search->request('GET', '/_cluster/health', ['wait_for_status' => 'yellow', 'tim
 An API that acts on one index, alias or template takes one exact name,
 so a pattern never reaches `deleteIndex()`: OpenSearch would delete
 every index that matches. Searches, scans, counts and `refresh()` take
-names and patterns.
+names and patterns. Neither may hold `%`: an index of yours that has one in
+its name, or a name in date math, is reached through `request()`, with the
+name in the path encoded by `rawurlencode()`.
 
 ## Search connections
 

@@ -46,7 +46,8 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Releases 4.2.0 to 6.0.1 are affected when part of a name comes from outside the
   application. Update; until then, let only lower-case letters, digits, `-`, `_`
   and `.` into such a name. An index of yours that has `%` in its name, or a name
-  in date math, is reached through `request()`.
+  in date math, is reached through `request()`, with the name in the path encoded by
+  `rawurlencode()`.
 - `scan()` and `count()` of the Search client no longer give part of the result
   when a shard fails or has no copy that can answer. Before, a scan could end
   without some of the hits and a count could be too low, and nothing said so.

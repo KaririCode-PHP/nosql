@@ -174,6 +174,7 @@ final class PredisConnection implements RedisConnection
      * half-way (a fatal error, a time limit) can leave an open transaction
      * on a persistent socket, which would take the commands of the next
      * one, or an unread reply, which the next one would take for its own.
+     * Predis checks this itself since 3.9.0, not in the releases before.
      */
     private static function inStep(ClientInterface $client): bool
     {

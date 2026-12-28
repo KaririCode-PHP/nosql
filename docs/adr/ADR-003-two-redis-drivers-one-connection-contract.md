@@ -52,9 +52,10 @@ phpredis turned error replies into false.
   its pools are off.
 - A request that ends half-way can leave an open transaction or an unread
   reply on a persistent socket. RESET clears that for phpredis, which also
-  checks its pooled sockets itself. Predis takes the socket as it is and
-  signs in once per socket, so PredisConnection asks for an ECHO after the
-  sign-in and replaces a socket that answers something else (since 6.1.0).
+  checks its pooled sockets itself. Predis before 3.9.0 takes the socket as
+  it is, so PredisConnection asks for an ECHO after the sign-in and replaces
+  a socket that answers something else (since 6.1.0). Predis 3.9.0 makes
+  this check itself; the one here serves the releases of Predis 3 before it.
 - ConnectionRegistry holds the application's named connections (it
   replaces NoSqlConnectionManager, which let any caller swap a
   connection at run time).

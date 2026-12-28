@@ -178,5 +178,6 @@ With `persistent: true`, a request can find the socket as one that ended
 half-way left it (a fatal error, a time limit, `exit`). An open transaction
 or an unread reply never reaches it: through phpredis the connection clears
 the socket, through Predis it replaces it. Only a `watch()` can stay behind,
-through Predis: the next `transaction()` may then throw
-`TransactionAbortedException` (6263) once, and runs when you repeat it.
+through a Predis before 3.9.0 or on a Redis before 6.2: the next
+`transaction()` may then throw `TransactionAbortedException` (6263) once, and
+runs when you repeat it.

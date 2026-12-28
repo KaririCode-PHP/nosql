@@ -34,10 +34,11 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   request left half-way, for example at its time or memory limit. Before, the next
   request could write into a transaction that never ran (`set()` returned without
   an error and stored nothing), or get the reply to a command of the earlier one.
-  Releases 4.0.0 to 6.0.1 are affected; phpredis is not. Update; until then, turn
-  `persistent` off with Predis. A `watch()` of the earlier request can still stay
-  behind: the next `transaction()` may then throw `TransactionAbortedException`
-  (NS_6263) once, and runs when you repeat it.
+  Releases 4.0.0 to 6.0.1 are affected with a Predis before 3.9.0; phpredis is not.
+  Update this library or Predis, or both; until then, turn `persistent` off with
+  Predis. A `watch()` of the earlier request can still stay behind with a Predis
+  before 3.9.0 or a Redis before 6.2: the next `transaction()` may then throw
+  `TransactionAbortedException` (NS_6263) once, and runs when you repeat it.
 - The Search client refuses `%` in the names of indexes, aliases and templates,
   and in the patterns of reads, with `ArgumentException` (NS_6306). Before, a name
   that held one could stand for other indexes than the one it seemed to name, so

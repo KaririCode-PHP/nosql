@@ -532,11 +532,12 @@ name keys outside the prefix in its body.
 A persistent connection never works in the database or as the user of
 the connection that used the socket before (V8.4.1), nor in a transaction
 or with a reply that a request left there when it ended half-way: §6 says
-how each driver keeps them apart. Through Predis the keys that request
-watched stay watched, so the next transaction can throw 6263 once. A user
-without permission for ECHO gets a new socket each time. Code outside this package that calls phpredis's
-`pconnect()` with the same host and port shares its pool and finds the
-socket as this package left it.
+how each driver keeps them apart. Through Predis, the keys that request
+watched stay watched with a Predis before 3.9.0 or a Redis before 6.2, so
+the next transaction can throw 6263 once, and a user without permission
+for ECHO gets a new socket each time. Code outside this package that calls
+phpredis's `pconnect()` with the same host and port shares its pool and
+finds the socket as this package left it.
 
 A Document connection uses one database; collection names are checked
 (§4.6). `runCommand()` and aggregation stages such as `$lookup` and

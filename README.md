@@ -131,13 +131,12 @@ Then the driver of each family you use:
 
 | Family | Install |
 |---|---|
-| Key-value | the redis extension (phpredis 6.1 or later), or `composer require 'predis/predis:^3.8.2'` |
+| Key-value | the redis extension (phpredis 6.1 or later), or `composer require 'predis/predis:^3.9.0'` |
 | Document | the mongodb extension (2.5 or later) and `composer require 'mongodb/mongodb:^2.5'` |
 | Search | nothing more |
 
-Predis 3 needs psr/http-message 2, which Composer installs unless
-another package holds version 1: every Predis 3 release accepts
-version 1, but then fails with a fatal error when it opens a connection
+Earlier releases of Predis 3 have published security advisories, and those
+before 3.8.1 fail with a fatal error beside psr/http-message 1.0
 (SPEC-001 L-7).
 
 ## Usage

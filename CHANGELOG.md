@@ -60,9 +60,9 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   official Docker images. Releases 4.0.0 to 6.0.1 are affected for Redis, 4.2.0 to
   6.0.1 for Search. Update; where such a trace was logged or sent to an error
   tracker, change the password or the key.
-- Update the locked Predis development dependency from 3.8.1 to 3.8.2
-  to address GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. All other
-  locked package records and the existing runtime constraints are retained.
+- If you connect through Predis, update it to 3.9.0: earlier versions have the
+  advisories GHSA-76pm-m236-89rf, GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. The
+  library accepts any Predis 3 and is now tested with 3.9.0.
 
 ### Changed
 

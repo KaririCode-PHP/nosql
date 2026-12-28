@@ -636,7 +636,7 @@ OpenSearch 3.10.1, one node each, through service-client's HttpTransport
 | L-4 | No SUBSCRIBE/PSUBSCRIBE; PUBLISH only | a subscriber with its own connection is added |
 | L-5 | Master discovery happens when a connection opens | — (by design, ADR-009) |
 | L-6 | Events share no marker with kariricode/database | a shared marker exists in kariricode/contract |
-| L-7 | `PredisConnection` needs psr/http-message 2: every Predis 3 release (3.0.0 to 3.8.0) accepts psr/http-message 1, but its stream connection then fails to load with a fatal error when it opens | Predis narrows its constraint or loads with psr/http-message 1 |
+| L-7 | With a Predis before 3.8.1, `PredisConnection` needs psr/http-message 1.1 or later: those releases accept 1.0, but their stream connection then fails to load with a fatal error when it opens; later releases refuse 1.0 | the library stops accepting a Predis before 3.8.1 |
 | L-8 | Verified end to end on Redis 7.0.15 only: Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | a run against Redis 7.4 or later and Valkey |
 | L-9 | No change streams, client-side field level encryption or Queryable Encryption, and no client-side operation timeout (`timeoutMS`) | each gets its own decision |
 | L-10 | The Document family is verified on MongoDB 9.0.9 as a one-node replica set: sharded clusters, older servers and Atlas are not tested | runs against them |

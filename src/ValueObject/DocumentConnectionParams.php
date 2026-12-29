@@ -212,7 +212,8 @@ final readonly class DocumentConnectionParams
     /** The port a host names, 0 when it names none, null when the host is malformed. */
     private static function port(mixed $host): ?int
     {
-        if (!is_string($host) || preg_match(pattern: self::HOST, subject: $host, matches: $match) !== 1) {
+        // The backslash is needed: without it, the tracing JIT of PHP before 8.4.29 and 8.5.14 loses $match (php-src GH-25359).
+        if (!is_string($host) || \preg_match(pattern: self::HOST, subject: $host, matches: $match) !== 1) {
             return null;
         }
 

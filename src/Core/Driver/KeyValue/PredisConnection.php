@@ -39,7 +39,11 @@ use Predis\Response\ServerException;
  * EXEC, which Predis returns as an object in the list. The connection
  * opens on first use, authenticating and selecting the database as it
  * does; with a SentinelConfig it asks each Sentinel for the master
- * first. A persistent connection is shared per database and user.
+ * first. A persistent connection is shared per database and user: from
+ * Predis 3.1 on, two of them that one process holds at the same time, with
+ * the same parameters, use one socket, and with it one WATCH, so open one
+ * and share it. It asks for an echo when it opens, and closes and replaces a
+ * socket that a request left half-way.
  *
  * Preconditions: predis/predis 3.0 or later is installed.
  *
@@ -50,8 +54,18 @@ use Predis\Response\ServerException;
  *
  * Example:
  *
- *     $connection = new PredisConnection(new KeyValueConnectionParams(host: 'redis.internal', password: $secret));
- *     $redis = new RedisKeyValueClient($connection, prefix: 'shop:');
+ * ```php
+ * // illustrative: needs a running Redis server
+ * use KaririCode\NoSql\Core\Driver\KeyValue\PredisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ *
+ * $connection = new PredisConnection(new KeyValueConnectionParams(host: 'redis.internal'));
+ * $redis = new RedisKeyValueClient($connection, prefix: 'shop:');
+ * $redis->set('cart:42', 'open', ttl: 3600);
+ *
+ * assert($redis->get('cart:42') === 'open');
+ * ```
  *
  * References: ADR-003; ADR-009; ADR-012; Predis Client::executeCommand(),
  * RawCommand, connection parameters.
@@ -145,11 +159,34 @@ final class PredisConnection implements RedisConnection
         try {
             // Opening the socket also sends AUTH and SELECT.
             $client->connect();
+
+            if ($params->persistent && !self::inStep($client)) {
+                $client->disconnect(); // closes a persistent socket for good
+                $client->connect();
+            }
         } catch (PredisException $error) {
             throw ConnectionFailedException::toKeyValueStore(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
         }
 
         return $client;
+    }
+
+    /**
+     * Whether the socket answers what it is asked. A request that ended
+     * half-way (a fatal error, a time limit) can leave an open transaction
+     * on a persistent socket, which would take the commands of the next
+     * one, or an unread reply, which the next one would take for its own.
+     * Predis checks this itself since 3.9.0, not in the releases before.
+     */
+    private static function inStep(ClientInterface $client): bool
+    {
+        $token = bin2hex(random_bytes(8));
+
+        try {
+            return $client->executeCommand(new RawCommand('ECHO', [$token])) === $token;
+        } catch (PredisException) {
+            return false;
+        }
     }
 
     /** @return array<string, mixed> */

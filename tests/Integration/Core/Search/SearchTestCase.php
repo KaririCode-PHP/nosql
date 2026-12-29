@@ -320,6 +320,52 @@ abstract class SearchTestCase extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aScanWhoseShardGoesAwayBetweenTwoPagesFails(): void
+    {
+        $kept = $this->index();
+        $lost = $this->index();
+        $this->bulkOrders($kept);
+        $this->bulkOrders($lost);
+        $hits = 0;
+
+        try {
+            foreach ($this->search->scan([$kept, $lost], [], pageSize: 2) as $hit) {
+                self::assertNotSame('', $hit->id);
+
+                if (++$hits === 1) {
+                    $this->search->deleteIndex($lost);
+                }
+            }
+
+            self::fail("The scan gave {$hits} of 8 hits and ended.");
+        } catch (SearchRequestFailedException $error) {
+            self::assertSame([2, 200, 'search_context_missing_exception'], [$hits, $error->serverCode, $error->errorType]);
+        }
+
+        self::assertSame(0, $this->openScrolls());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCountOverAShardThatNoNodeHoldsFails(): void
+    {
+        $index = $this->index();
+        $this->bulkOrders($index);
+        $away = $this->fresh();
+        $this->indexes[] = $away;
+        $this->search->request('PUT', '/' . $away, ['wait_for_active_shards' => '0'], ['settings' => ['number_of_shards' => 1, 'number_of_replicas' => 0, 'index.routing.allocation.require._name' => 'nobody']]);
+
+        try {
+            $count = $this->search->count([$index, $away]);
+            self::fail("The count was {$count}, without the shard that is away.");
+        } catch (SearchRequestFailedException $error) {
+            self::assertSame(200, $error->serverCode);
+            self::assertStringContainsString('count failed: not every shard answered', $error->getMessage());
+        }
+    }
+
+    #[Test]
     public function countsAndDeletesByQuery(): void
     {
         $index = $this->index(['properties' => ['status' => ['type' => 'keyword']]]);
@@ -426,11 +472,13 @@ abstract class SearchTestCase extends TestCase
     {
         $index = $this->index();
 
-        try {
-            $this->search->deleteIndex(substr($index, 0, 12) . '*');
-            self::fail('A pattern reached deleteIndex.');
-        } catch (ArgumentException) {
-            self::assertTrue($this->search->indexExists($index));
+        foreach (['*', '%2a'] as $wildcard) {
+            try {
+                $this->search->deleteIndex(substr($index, 0, 12) . $wildcard);
+                self::fail('A pattern reached deleteIndex.');
+            } catch (ArgumentException) {
+                self::assertTrue($this->search->indexExists($index));
+            }
         }
     }
 

@@ -24,7 +24,33 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     throw UnexpectedKeyValueReplyException::forCommand('HMGET', ReplyShape::OneValuePerField, $reply);
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return 'not a list';
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * try {
+ *     $redis->hMGet('user:1', 'name');
+ * } catch (UnexpectedKeyValueReplyException $e) {
+ *     $refused = $e->expected;
+ * }
+ * assert(isset($refused));
+ * assert($refused !== null && $refused->label() !== '');
+ * ```
  *
  * References: ADR-012; ADR-014; ADR-020; ADR-022.
  *

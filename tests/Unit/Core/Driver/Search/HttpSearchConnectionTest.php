@@ -13,7 +13,10 @@ use KaririCode\NoSql\Tests\Support\ScriptedTransport;
 use KaririCode\NoSql\ValueObject\SearchConnectionParams;
 use KaririCode\NoSql\ValueObject\SearchRequest;
 use KaririCode\ServiceClient\Enum\Protocol;
-use KaririCode\ServiceClient\Exception\RequestException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
+use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\ServiceClient\Exception\TransportErrorException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -121,7 +124,7 @@ final class HttpSearchConnectionTest extends TestCase
     #[Group('fail-closed')]
     public function aReadNoHostAnswersIsUnreachable(): void
     {
-        $transport = new ScriptedTransport(ScriptedTransport::refused(), TransportException::timeout('search', 30.0));
+        $transport = new ScriptedTransport(ScriptedTransport::refused(), TimeoutException::timeout('search', 30.0));
         $connection = new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:1', 'http://127.0.0.1:2']), $transport);
 
         try {
@@ -161,9 +164,30 @@ final class HttpSearchConnectionTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
+    public function anAnswerCutShortSendsAReadToTheNextHostAndLeavesAWriteOpen(): void
+    {
+        $params = new SearchConnectionParams(hosts: ['http://127.0.0.1:1', 'http://127.0.0.1:2']);
+        $reads = new ScriptedTransport(TransportErrorException::bodyCutShort('search'), ScriptedTransport::answer(200, '{}'));
+        $writes = new ScriptedTransport(TransportErrorException::bodyCutShort('search'), ScriptedTransport::answer(200, '{}'));
+
+        self::assertSame(200, new HttpSearchConnection($params, $reads)->send(new SearchRequest('GET', '/o/_doc/1'))->status);
+        self::assertSame('http://127.0.0.1:2/o/_doc/1', $reads->url(1));
+
+        try {
+            new HttpSearchConnection($params, $writes)->send(new SearchRequest(method: 'PUT', path: '/o/_doc/1', body: '{}', operation: 'index'));
+            self::fail('A write whose answer was cut counted as done, or was sent again.');
+        } catch (ConnectionException $error) {
+            self::assertSame(NoSqlCode::ConnectionLost, $error->errorCode);
+        }
+
+        self::assertCount(1, $writes->requests);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function anAnswerPastTheSizeLimitIsAnAnswerAndGoesNowhereElse(): void
     {
-        $transport = new ScriptedTransport(TransportException::responseTooLarge('search', 1024), ScriptedTransport::answer(200, '{}'));
+        $transport = new ScriptedTransport(ResponseTooLargeException::responseTooLarge('search', 1024), ScriptedTransport::answer(200, '{}'));
         $connection = new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:1', 'http://127.0.0.1:2']), $transport);
 
         try {
@@ -181,7 +205,7 @@ final class HttpSearchConnectionTest extends TestCase
     #[Group('fail-closed')]
     public function aRequestTheTransportRefusesIsAnArgumentFailure(): void
     {
-        $transport = new ScriptedTransport(RequestException::invalidPath(), ScriptedTransport::answer(200, '{}'));
+        $transport = new ScriptedTransport(InvalidPathException::invalidPath(), ScriptedTransport::answer(200, '{}'));
         $connection = new HttpSearchConnection(new SearchConnectionParams(hosts: ['http://127.0.0.1:1', 'http://127.0.0.1:2']), $transport);
 
         try {
@@ -189,7 +213,7 @@ final class HttpSearchConnectionTest extends TestCase
             self::fail('The refusal of the transport was not reported.');
         } catch (ArgumentException $error) {
             self::assertSame('[NS_6306] get: the HTTP transport refused to send the request; the previous exception says why.', $error->getMessage());
-            self::assertInstanceOf(RequestException::class, $error->getPrevious());
+            self::assertInstanceOf(InvalidPathException::class, $error->getPrevious());
         }
 
         self::assertCount(1, $transport->requests);

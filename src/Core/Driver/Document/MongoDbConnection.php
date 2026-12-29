@@ -41,8 +41,17 @@ use MongoDB\Driver\Session;
  *
  * Example:
  *
- *     $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop', replicaSet: 'rs0'));
- *     $connection->connect(); // ConnectionException when no member answers in time
+ * ```php
+ * // illustrative: needs a running MongoDB replica set and ext-mongodb
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop', replicaSet: 'rs0'));
+ * $connection->connect();   // ConnectionException when no member answers in time
+ *
+ * assert($connection->isConnected() && $connection->databaseName() === 'shop');
+ * $connection->disconnect();
+ * ```
  *
  * References: ADR-017; ADR-018; MongoDB connection string specification.
  *

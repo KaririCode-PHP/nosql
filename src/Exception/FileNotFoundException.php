@@ -28,7 +28,15 @@ use Throwable;
  *
  * Example:
  *
- *     $bucket->download($id);   // FileNotFoundException NS_6227
+ * ```php
+ * use KaririCode\NoSql\Exception\FileNotFoundException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ *
+ * // what download() raises for an id the bucket does not hold
+ * $error = FileNotFoundException::inBucket('download', 'invoices', new RuntimeException('not found'));
+ *
+ * assert($error->bucket === 'invoices' && $error->errorCode === NoSqlCode::FileNotFound);
+ * ```
  *
  * References: ADR-010; GridFS; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

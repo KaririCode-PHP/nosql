@@ -27,8 +27,14 @@ use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
  *
  * Example:
  *
- *     $mongo->createIndex('users', ['email' => 1], new IndexOptions(unique: true));
- *     $mongo->createIndex('sessions', ['createdAt' => 1], new IndexOptions(expireAfterSeconds: 3600));
+ * ```php
+ * use KaririCode\NoSql\ValueObject\IndexOptions;
+ *
+ * $oneAccountPerEmail = new IndexOptions(unique: true);
+ * $dropIdleSessions = new IndexOptions(expireAfterSeconds: 3600);
+ *
+ * assert($oneAccountPerEmail->unique && $dropIdleSessions->expireAfterSeconds === 3600);
+ * ```
  *
  * References: ADR-017; MongoDB manual, "Indexes".
  *

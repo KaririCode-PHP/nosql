@@ -29,7 +29,7 @@ final class NamesAndJsonTest extends TestCase
     #[Group('fail-closed')]
     public function aNameTheServersRefuseOrReadAsAPatternFails(): void
     {
-        foreach (['', 'Orders', 'a*', 'a?', 'a,b', 'a b', "a\tb", 'a/b', 'a\\b', 'a"b', 'a<b', 'a>b', 'a|b', 'a#b', 'a:b', '-a', '_a', '+a', '.', '..', str_repeat('a', 256), str_repeat('é', 128), "\xFF"] as $name) {
+        foreach (['', 'Orders', 'a*', 'a?', 'a,b', 'a b', "a\tb", 'a/b', 'a\\b', 'a"b', 'a<b', 'a>b', 'a|b', 'a#b', 'a:b', 'a%', 'logs-%2a', '%5fall', 'a%2cb', '-a', '_a', '+a', '.', '..', str_repeat('a', 256), str_repeat('é', 128), "\xFF"] as $name) {
             try {
                 Names::index('deleteIndex', $name);
                 self::fail("{$name} was accepted.");
@@ -52,7 +52,7 @@ final class NamesAndJsonTest extends TestCase
     #[Group('fail-closed')]
     public function aTargetRefusesWhatIsNotAListOfNames(): void
     {
-        foreach ([[], ['a' => 'x'], ['a,b'], ['A'], [1], ['_all'], ['-x'], [str_repeat('a', 256)], [str_repeat('é', 128)]] as $target) {
+        foreach ([[], ['a' => 'x'], ['a,b'], ['A'], [1], ['_all'], ['%5fall'], ['logs-%2a'], ['a%2cb'], ['-x'], [str_repeat('a', 256)], [str_repeat('é', 128)]] as $target) {
             try {
                 Names::target('search', $target);
                 self::fail('The target was accepted.');

@@ -27,7 +27,13 @@ use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
  *
  * Example:
  *
- *     $mongo->find('orders', ['status' => 'open'], new FindOptions(sort: ['createdAt' => -1], limit: 20));
+ * ```php
+ * use KaririCode\NoSql\ValueObject\FindOptions;
+ *
+ * $newest = new FindOptions(sort: ['createdAt' => -1], limit: 20, skip: 40);   // the third page
+ *
+ * assert($newest->limit === 20 && $newest->skip === 40);
+ * ```
  *
  * References: ADR-017; MongoDB CRUD specification, "Find".
  *

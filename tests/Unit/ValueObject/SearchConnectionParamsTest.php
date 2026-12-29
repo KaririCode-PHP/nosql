@@ -6,6 +6,7 @@ namespace KaririCode\NoSql\Tests\Unit\ValueObject;
 
 use Closure;
 use KaririCode\NoSql\Exception\ConfigurationException;
+use KaririCode\NoSql\Tests\Support\Trace;
 use KaririCode\NoSql\ValueObject\SearchConnectionParams;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
@@ -101,6 +102,30 @@ final class SearchConnectionParamsTest extends TestCase
         self::assertSame('********', (new SearchConnectionParams(hosts: ['https://s.internal'], apiKey: 'abc'))->__debugInfo()['apiKey']);
         self::assertSame('', (new SearchConnectionParams())->__debugInfo()['password']);
         self::assertStringNotContainsString('s3cr3t', print_r($params, true));
+    }
+
+    /** @param Closure(): SearchConnectionParams $build */
+    #[Test]
+    #[DataProvider('refusedCredentials')]
+    #[Group('fail-closed')]
+    public function refusedCredentialsStayOutOfTheTrace(Closure $build): void
+    {
+        $failure = Trace::failureOf($build);
+        $calls = Trace::ofPackage($failure);
+
+        self::assertInstanceOf(ConfigurationException::class, $failure);
+        self::assertStringContainsString('SensitiveParameterValue', $calls, 'the trace holds the arguments');
+        self::assertStringNotContainsString('s3cret', $calls . $failure->getMessage());
+    }
+
+    /** @return iterable<string, array{Closure(): SearchConnectionParams}> */
+    public static function refusedCredentials(): iterable
+    {
+        yield 'a key with the new line of its file' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], apiKey: "s3cret\n")];
+        yield 'a password beside a wrong user' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], username: 'a:b', password: 's3cret')];
+        yield 'a password without a user' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], password: 's3cret')];
+        yield 'a key beside a user' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: ['https://s'], username: 'app', password: 's3cret', apiKey: 's3cret')];
+        yield 'a password in the URL' => [static fn(): SearchConnectionParams => new SearchConnectionParams(hosts: [sprintf('https://app:%s@s', 's3cret')])];
     }
 
     /** @param Closure(): SearchConnectionParams $build */

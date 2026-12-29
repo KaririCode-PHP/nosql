@@ -28,8 +28,20 @@ use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
  *
  * Example:
  *
- *     $next = $mongo->findOneAndUpdate('counters', ['_id' => 'orders'], ['$inc' => ['value' => 1]],
- *         new FindAndModifyOptions(returnDocument: ReturnDocument::After, upsert: true));
+ * ```php
+ * // illustrative: needs a running MongoDB server and ext-mongodb
+ * use KaririCode\NoSql\Core\Document\MongoDocumentClient;
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\Enum\ReturnDocument;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ * use KaririCode\NoSql\ValueObject\FindAndModifyOptions;
+ *
+ * $mongo = new MongoDocumentClient(new MongoDbConnection(new DocumentConnectionParams(database: 'shop')));
+ *
+ * $counter = $mongo->findOneAndUpdate('counters', ['_id' => 'orders'], ['$inc' => ['value' => 1]],
+ *     new FindAndModifyOptions(returnDocument: ReturnDocument::After, upsert: true));
+ * assert($counter !== null && $counter['value'] >= 1);
+ * ```
  *
  * References: ADR-017; MongoDB CRUD specification, "Find And Modify".
  *

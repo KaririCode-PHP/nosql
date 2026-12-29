@@ -47,6 +47,10 @@ final class RestSearchClientTest extends TestCase
 {
     private const array WRITTEN = ['_index' => 'orders', '_id' => '1042', '_version' => 1, 'result' => 'created', '_seq_no' => 0, '_primary_term' => 1];
 
+    private const array EVERY_SHARD = ['total' => 5, 'successful' => 5, 'skipped' => 2, 'failed' => 0];
+
+    private const array ONE_SHARD_FAILED = ['total' => 5, 'successful' => 4, 'skipped' => 1, 'failed' => 1, 'failures' => [['shard' => 2, 'index' => 'o', 'node' => 'n1', 'reason' => ['type' => 'search_context_missing_exception', 'reason' => 'No search context found for id [42]']]]];
+
     #[Test]
     public function indexWritesUnderTheIdOrANewOne(): void
     {
@@ -436,6 +440,42 @@ final class RestSearchClientTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aScanThatLosesAShardFailsInsteadOfEndingWithoutItsHits(): void
+    {
+        $connection = new ScriptedSearchConnection(self::page(self::EVERY_SHARD, '1', '2'), self::page(self::ONE_SHARD_FAILED, '3'), self::page(self::EVERY_SHARD), self::page(self::EVERY_SHARD));
+        $events = new RecordingDispatcher();
+        $read = [];
+
+        try {
+            foreach ((new RestSearchClient($connection, $events))->scan('o', [], 2) as $hit) {
+                $read[] = $hit->id;
+            }
+
+            self::fail('The scan gave ' . count($read) . ' hits and ended, without those of a shard.');
+        } catch (SearchRequestFailedException $error) {
+            self::assertSame('[NS_6300] scroll failed: not every shard answered (search_context_missing_exception), so its results would be partial.', $error->getMessage());
+            self::assertSame(['scroll', 200, 'search_context_missing_exception', 'No search context found for id [42]'], [$error->command, $error->serverCode, $error->errorType, $error->reply]);
+        }
+
+        self::assertSame(['1', '2'], $read);
+        self::assertSame(['DELETE', '/_search/scroll', ['scroll_id' => 's1']], [$connection->requests[2]->method, $connection->requests[2]->path, $connection->body(2)]);
+        self::assertSame([CommandExecuted::class, CommandFailed::class, CommandExecuted::class], array_map(static fn(object $event): string => $event::class, $events->events));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aFirstPageWithoutEveryShardIsRefusedToo(): void
+    {
+        $search = new RestSearchClient(new ScriptedSearchConnection(self::page(self::ONE_SHARD_FAILED, '1'), self::page(self::EVERY_SHARD), self::page(self::EVERY_SHARD)));
+
+        $this->expectException(SearchRequestFailedException::class);
+        $this->expectExceptionMessage('[NS_6300] scan failed: not every shard answered (search_context_missing_exception), so its results would be partial.');
+
+        iterator_to_array($search->scan('o'), false);
+    }
+
+    #[Test]
     public function aScanLeftEarlyStillClearsItsScroll(): void
     {
         $connection = new ScriptedSearchConnection(
@@ -524,6 +564,50 @@ final class RestSearchClientTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aCountWithoutEveryShardFailsInsteadOfCountingTheOthers(): void
+    {
+        $partial = [
+            ' (search_context_missing_exception)' => self::ONE_SHARD_FAILED,
+            // The cluster counts a shard that has no copy to ask as neither successful nor failed.
+            '' => ['total' => 5, 'successful' => 4, 'skipped' => 0, 'failed' => 0],
+        ];
+
+        foreach ($partial as $type => $shards) {
+            $search = new RestSearchClient(new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['count' => 80, '_shards' => $shards])));
+
+            try {
+                self::fail('The count was ' . $search->count('o') . ', without the documents of a shard.');
+            } catch (SearchRequestFailedException $error) {
+                self::assertSame("[NS_6300] count failed: not every shard answered{$type}, so its results would be partial.", $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aNumberOfShardsThatIsNoNumberIsUnexpected(): void
+    {
+        $search = new RestSearchClient(new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['count' => 80, '_shards' => ['failed' => '1'] + self::EVERY_SHARD])));
+
+        $this->expectException(UnexpectedReplyException::class);
+        $this->expectExceptionMessage('[NS_6307] The reply to count is not an integer at failed: it is a string of 1 bytes.');
+
+        $search->count('o');
+    }
+
+    #[Test]
+    public function aCountIsCompleteWhenEveryShardAnsweredOrHadNothingToSearch(): void
+    {
+        $search = new RestSearchClient(new ScriptedSearchConnection(
+            ScriptedSearchConnection::json(200, ['count' => 7, '_shards' => self::EVERY_SHARD]),
+            ScriptedSearchConnection::json(200, ['count' => 8, '_shards' => ['total' => 5, 'successful' => 3, 'skipped' => 2, 'failed' => 0]]),
+        ));
+
+        self::assertSame([7, 8], [$search->count('o'), $search->count('o')]);
+    }
+
+    #[Test]
     public function deleteByQueryAbortsOnConflictsAndReportsTheDeletions(): void
     {
         $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['took' => 4, 'timed_out' => false, 'deleted' => 3, 'failures' => []]));
@@ -593,12 +677,19 @@ final class RestSearchClientTest extends TestCase
         $connection = new ScriptedSearchConnection();
         $search = new RestSearchClient($connection);
 
-        foreach (['orders-*', 'a,b', '_all', 'Orders', '-x', '.', '..', 'a b', 'a/b', 'a:b', str_repeat('a', 256)] as $name) {
-            try {
-                $search->deleteIndex($name);
-                self::fail("deleteIndex accepted {$name}.");
-            } catch (ArgumentException $error) {
-                self::assertStringStartsWith('[NS_6306] deleteIndex: a name of an index', $error->getMessage());
+        foreach (['orders-*', 'logs-%2a', 'a,b', 'a%2cb', '_all', '%5fall', 'Orders', '-x', '.', '..', 'a b', 'a/b', 'a:b', str_repeat('a', 256)] as $name) {
+            foreach ([
+                'deleteIndex' => static function () use ($search, $name): void {
+                    $search->deleteIndex($name);
+                },
+                'deleteByQuery' => static fn(): int => $search->deleteByQuery($name, ['term' => ['status' => 'old']]),
+            ] as $operation => $delete) {
+                try {
+                    $delete();
+                    self::fail("{$operation} accepted {$name}.");
+                } catch (ArgumentException $error) {
+                    self::assertStringStartsWith("[NS_6306] {$operation}: a name of an index", $error->getMessage());
+                }
             }
         }
 
@@ -783,6 +874,18 @@ final class RestSearchClientTest extends TestCase
         self::assertLessThan(60_000.0, $events->events[1]->durationMs);
         self::assertSame('count', $events->events[1]->command);
         self::assertInstanceOf(IndexNotFoundException::class, $events->events[1]->exception);
+    }
+
+    /**
+     * One page of a scan, with the shards the answer names.
+     *
+     * @param array<string, mixed> $shards
+     */
+    private static function page(array $shards, string ...$ids): SearchResponse
+    {
+        $hits = array_map(static fn(string $id): array => ['_index' => 'o', '_id' => $id], $ids);
+
+        return ScriptedSearchConnection::json(200, ['_scroll_id' => 's1', 'took' => 1, 'timed_out' => false, '_shards' => $shards, 'hits' => ['hits' => $hits]]);
     }
 
     private static function pageSize(mixed $body): mixed

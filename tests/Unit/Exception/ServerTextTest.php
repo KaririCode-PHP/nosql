@@ -204,6 +204,7 @@ final class ServerTextTest extends TestCase
     {
         $failed = SearchRequestFailedException::serverError(command: 'search', status: 400, errorType: 'parsing_exception', reply: 'unknown query [secret]');
         $gateway = SearchRequestFailedException::serverError(command: 'search', status: 502, errorType: 'Bad Gateway', reply: '');
+        $partial = SearchRequestFailedException::partialAnswer(command: 'count', status: 200, errorType: 'Not_A_Type', reply: 'shard of [tenant-7] failed');
         $bulk = SearchBulkFailedException::forFailures(new SearchBulkResult(created: 2, failed: 1), [1 => 'version_conflict_engine_exception']);
         $rejected = RejectedException::forRequest(command: 'bulk', errorType: 'es_rejected_execution_exception', retryAfterSeconds: 0);
         $conflict = VersionConflictException::forRequest('create', '[1042]: version conflict');
@@ -213,6 +214,8 @@ final class ServerTextTest extends TestCase
         self::assertStringNotContainsString('secret', $failed->getMessage());
         self::assertSame('[NS_6300] search failed: the server answered 502.', $gateway->getMessage());
         self::assertSame('', $gateway->errorType);
+        self::assertSame(['count', 'shard of [tenant-7] failed', 200, ''], [$partial->command, $partial->reply, $partial->serverCode, $partial->errorType]);
+        self::assertSame('[NS_6300] count failed: not every shard answered, so its results would be partial.', $partial->getMessage());
         self::assertSame([2, [1 => 'version_conflict_engine_exception']], [$bulk->result?->created, $bulk->failures]);
         self::assertSame([1, 'es_rejected_execution_exception', 'bulk'], [$rejected->retryAfterSeconds, $rejected->errorType, $rejected->command]);
         self::assertSame(['create', '[1042]: version conflict'], [$conflict->command, $conflict->reply]);

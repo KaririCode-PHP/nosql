@@ -29,7 +29,14 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->insertOne('users', ['email' => 'a@example.com']);   // DuplicateKeyException NS_6221 the second time
+ * ```php
+ * use KaririCode\NoSql\Exception\DuplicateKeyException;
+ *
+ * // what insertOne() raises for a second user with the same unique e-mail
+ * $error = DuplicateKeyException::forCommand('insertOne', 'E11000 duplicate key', new RuntimeException('E11000'));
+ *
+ * assert($error->command === 'insertOne' && $error->reply === 'E11000 duplicate key');
+ * ```
  *
  * References: ADR-017; MongoDB error code 11000; KaririCode Specification
  * 4.8.1 §8.4; ADR-006, ADR-022.

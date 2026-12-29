@@ -29,19 +29,19 @@ use KaririCode\NoSql\ValueObject\StreamInfo;
 use KaririCode\NoSql\ValueObject\StreamReadOptions;
 use KaririCode\NoSql\ValueObject\StreamTrim;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Throwable;
 
 // ── KeyValue: RedisKeyValueClient ────────────────────────────────────
 // The key-value client: builds each command, sends it, decodes it.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Implements every key-value command over a RedisConnection, for any
- * store that speaks the Redis protocol (Redis, Valkey, KeyDB). It
- * builds each command in protocol order, puts its prefix in front of
+ * Keeps sessions, counters, rankings, queues and streams in a store that
+ * speaks the Redis protocol, with the same results on phpredis and
+ * Predis. It builds each command in protocol order, puts its prefix in front of
  * every key (and channel), sends it through the connection and decodes
- * the reply with Replies, so phpredis and Predis give the same results:
- * the 4.0.0 tarball wrapped each driver's own API, prefixed streams on
- * one driver and not the other, and cast error replies into 0 and false.
+ * the reply with Replies; an error reply throws and never becomes 0 or
+ * false.
  * Arguments are checked before anything is sent. Each command sent is
  * reported to the optional PSR-14 dispatcher as CommandExecuted or
  * CommandFailed, without keys or values.
@@ -52,12 +52,36 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * Thread-safety: stateless; the connection carries the state and serves
  * one command at a time.
  *
- * Side effects: network I/O through the connection; event dispatch.
+ * Side effects: network I/O through the connection; writes change the
+ * store; event dispatch.
  *
  * Example:
  *
- *     $redis = new RedisKeyValueClient(new PhpRedisConnection(new KeyValueConnectionParams()), prefix: 'shop:');
- *     $redis->set('cart:42', $json, ttl: 3600); // SET shop:cart:42 ... EX 3600
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server and keeps what it was sent
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public array $sent = [];
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         $this->sent = [$command, ...$arguments];
+ *
+ *         return true;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server, prefix: 'shop:');
+ * $redis->set('cart:42', '{"items":2}', ttl: 3600);
+ *
+ * assert($server->sent === ['SET', 'shop:cart:42', '{"items":2}', 'EX', '3600']);
+ * ```
  *
  * References: ADR-002; ADR-012; ADR-013; ADR-015; ADR-016; SPEC-001 §3.
  *
@@ -846,14 +870,18 @@ final readonly class RedisKeyValueClient implements KeyValueClient
             throw InvalidCommandArgumentException::emptyTransaction();
         }
 
-        $this->status(new Command('MULTI'));
+        $started = microtime(true);
+        $reply = $this->multi($started);
 
         try {
+            $this->events?->dispatch(new CommandExecuted('MULTI', self::since($started)));
+            Replies::status('MULTI', $reply);
+
             foreach ($commands as $command) {
                 Replies::queued(command: $command->name, reply: $this->send($command));
             }
-        } catch (NoSqlException $error) {
-            // A command the server refused to queue: leave MULTI before reporting it.
+        } catch (Throwable $error) {
+            // The server refused to queue a command, or a listener of the events threw: leave MULTI before reporting it.
             $this->discard();
 
             throw $error;
@@ -910,12 +938,30 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         return $replies === null ? throw TransactionAbortedException::watchedKeyChanged() : Replies::values('EXEC', $replies);
     }
 
+    /**
+     * MULTI, with the event of its failure only. The caller dispatches the
+     * event of its success where a listener that throws can no longer leave
+     * the transaction open: open, it would take the next commands.
+     *
+     * @return true|int|string|list<mixed>|null
+     */
+    private function multi(float $started): bool|int|string|array|null
+    {
+        try {
+            return $this->connection->execute('MULTI', []);
+        } catch (NoSqlException $error) {
+            $this->events?->dispatch(new CommandFailed(command: 'MULTI', durationMs: self::since($started), exception: $error));
+
+            throw $error;
+        }
+    }
+
     private function discard(): void
     {
         try {
             $this->send(new Command('DISCARD'));
-        } catch (NoSqlException) {
-            // The connection is gone, and the queued commands with it.
+        } catch (Throwable) {
+            // The connection is gone, and the queued commands with it; or a listener threw after DISCARD ran.
         }
     }
 

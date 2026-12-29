@@ -486,7 +486,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'NS 6200–6399'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.11.0', 'error-code-range' => 'NS 6200–6399'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -495,7 +495,7 @@ final class ArfaConformanceTest extends TestCase
         // interface the package consumes; the drivers are suggestions,
         // reached only by the connections that adapt to them (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^2.1.4', 'kariricode/service-client' => '^5.0', 'psr/event-dispatcher' => '^1.0'],
+            ['php' => '^8.4', 'kariricode/contract' => '^2.14.1', 'kariricode/exception' => '^3.0', 'kariricode/service-client' => '^6.0', 'psr/event-dispatcher' => '^1.0'],
             self::at($composer, 'require'),
         );
         self::assertSame(['ext-mongodb', 'ext-redis', 'mongodb/mongodb', 'predis/predis'], array_keys((array) self::at($composer, 'suggest')));

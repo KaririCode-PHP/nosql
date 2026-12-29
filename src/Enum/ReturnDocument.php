@@ -21,8 +21,14 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     $mongo->findOneAndUpdate('counters', ['_id' => 'orders'], ['$inc' => ['next' => 1]],
- *         new FindAndModifyOptions(returnDocument: ReturnDocument::After, upsert: true));
+ * ```php
+ * use KaririCode\NoSql\Enum\ReturnDocument;
+ * use KaririCode\NoSql\ValueObject\FindAndModifyOptions;
+ *
+ * $options = new FindAndModifyOptions(returnDocument: ReturnDocument::After, upsert: true);
+ *
+ * assert($options->returnDocument === ReturnDocument::After);   // the counter as incremented
+ * ```
  *
  * References: ADR-017; MongoDB CRUD specification, "Find And Modify".
  *

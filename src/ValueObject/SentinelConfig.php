@@ -27,10 +27,15 @@ use KaririCode\NoSql\Exception\InvalidOptionException;
  *
  * Example:
  *
- *     new KeyValueConnectionParams(
- *         password: $secret,
- *         sentinel: new SentinelConfig(['10.0.0.1:26379', '10.0.0.2:26379'], 'mymaster'),
- *     );
+ * ```php
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ * use KaririCode\NoSql\ValueObject\SentinelConfig;
+ *
+ * $sentinel = new SentinelConfig(['10.0.0.1:26379', '10.0.0.2:26379'], 'mymaster');
+ * $params = new KeyValueConnectionParams(sentinel: $sentinel);
+ *
+ * assert(count($sentinel->addresses) === 2 && $params->sentinel?->service === 'mymaster');
+ * ```
  *
  * References: ADR-009; Redis documentation, "High availability with Redis
  * Sentinel", "Sentinel clients guidelines".

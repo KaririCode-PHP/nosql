@@ -30,7 +30,37 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     $client->transaction($commands);   // TransactionAbortedException NS_6263 after WATCH saw a change
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\Command;
+ * use KaririCode\NoSql\Core\KeyValue\Key;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\Exception\TransactionAbortedException;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'EXEC' ? null : true;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * // EXEC answers nil when a watched key changed
+ * try {
+ *     $redis->transaction(new Command('INCR', [new Key('stock')]));
+ * } catch (TransactionAbortedException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::TransactionAborted);
+ * ```
  *
  * References: ADR-016; Redis WATCH; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

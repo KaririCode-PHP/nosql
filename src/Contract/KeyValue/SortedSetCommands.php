@@ -31,8 +31,29 @@ use KaririCode\NoSql\ValueObject\Limit;
  *
  * Example:
  *
- *     $redis->zAdd('ranking', ['ana' => 9500, 'bia' => 8700]);
- *     $top = $redis->zRevRangeWithScores('ranking', 0, 9); // ['ana' => 9500.0, ...]
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'ZADD' ? 2 : ['ana', '9500', 'bia', '8700'];
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $redis->zAdd('ranking', ['ana' => 9500, 'bia' => 8700]);
+ * $top = $redis->zRevRangeWithScores('ranking', 0, 9);
+ *
+ * assert($top === ['ana' => 9500.0, 'bia' => 8700.0]);
+ * ```
  *
  * References: ADR-002; Redis commands ZADD, ZREM, ZSCORE, ZINCRBY, ZCARD,
  * ZCOUNT, ZRANK, ZREVRANK, ZRANGE, ZREVRANGE, ZRANGEBYSCORE,

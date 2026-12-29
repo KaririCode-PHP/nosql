@@ -25,7 +25,12 @@ use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
  *
  * Example:
  *
- *     $page = $redis->zRangeByScore('ranking', '1000', '+inf', new Limit(offset: 20, count: 10));
+ * ```php
+ * use KaririCode\NoSql\ValueObject\Limit;
+ *
+ * $page = new Limit(offset: 20, count: 10);
+ * assert($page->offset === 20 && $page->count === 10);
+ * ```
  *
  * References: ADR-002; Redis commands ZRANGEBYSCORE, ZREVRANGEBYSCORE.
  *

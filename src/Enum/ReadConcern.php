@@ -25,7 +25,14 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     new DocumentConnectionParams(database: 'app', readConcern: ReadConcern::Majority);
+ * ```php
+ * use KaririCode\NoSql\Enum\ReadConcern;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * $params = new DocumentConnectionParams(database: 'shop', readConcern: ReadConcern::Majority);
+ *
+ * assert($params->readConcern?->value === 'majority');
+ * ```
  *
  * References: ADR-018; MongoDB manual, "Read Concern".
  *

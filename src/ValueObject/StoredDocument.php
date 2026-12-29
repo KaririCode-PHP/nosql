@@ -22,8 +22,31 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $doc = $search->get('orders', '1042');
- *     $doc?->source['status'];
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"_index":"orders","_id":"1042","found":true,"_source":{"status":"paid'
+ *             . '"},"_version":3,"_seq_no":7,"_primary_term":1}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $order = $search->get('orders', '1042');
+ *
+ * assert($order !== null && $order->source['status'] === 'paid' && $order->seqNo === 7);
+ * ```
  *
  * References: ADR-020; Elasticsearch, "Get API", "Optimistic concurrency control".
  *

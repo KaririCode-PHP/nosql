@@ -31,7 +31,37 @@ use Throwable;
  *
  * Example:
  *
- *     $client->transaction($commands);   // TransactionFailedException NS_6262
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\Command;
+ * use KaririCode\NoSql\Core\KeyValue\Key;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\KeyValueCommandFailedException;
+ * use KaririCode\NoSql\Exception\TransactionFailedException;
+ *
+ * // stands in for a server whose EXEC reports a queued command that failed
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'EXEC'
+ *             ? throw KeyValueCommandFailedException::errorReply('EXEC', 'WRONGTYPE not a counter')
+ *             : true;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ * try {
+ *     $redis->transaction(new Command('INCR', [new Key('name')]));
+ * } catch (TransactionFailedException $e) {
+ *     $refused = $e->queued;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 1);
+ * ```
  *
  * References: ADR-016; Redis transactions; KaririCode Specification 4.8.1
  * §8.4; ADR-006, ADR-022.

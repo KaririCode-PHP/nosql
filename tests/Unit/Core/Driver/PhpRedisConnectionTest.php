@@ -11,6 +11,7 @@ use KaririCode\NoSql\Exception\ConnectionException;
 use KaririCode\NoSql\Exception\ConnectionFailedException;
 use KaririCode\NoSql\Exception\NoSqlCode;
 use KaririCode\NoSql\Exception\UnexpectedKeyValueReplyException;
+use KaririCode\NoSql\Tests\Support\Trace;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -40,14 +41,21 @@ final class PhpRedisConnectionTest extends TestCase
         $redis = $this->redis();
         $redis->expects(self::once())->method('connect')->with('cache.internal', 6380, 1.5, null, 0, 4.0)->willReturn(true);
         $redis->expects(self::never())->method('pconnect');
+        $redis->expects(self::never())->method('rawcommand');
         $redis->expects(self::never())->method('auth');
         $redis->expects(self::never())->method('select');
-        $redis->expects(self::once())->method('setOption')->with(Redis::OPT_NULL_MULTIBULK_AS_NULL, true)->willReturn(true);
+        $options = [];
+        $redis->method('setOption')->willReturnCallback(static function (int $option, mixed $value) use (&$options): bool {
+            $options[$option] = $value;
+
+            return true;
+        });
 
         $connection = $this->connection(new KeyValueConnectionParams(host: 'cache.internal', port: 6380, timeout: 1.5, readTimeout: 4.0), $redis);
         $connection->connect();
 
         self::assertSame([], $this->queue, 'every double was used');
+        self::assertSame([Redis::OPT_MAX_RETRIES => 0, Redis::OPT_NULL_MULTIBULK_AS_NULL => true], $options);
     }
 
     #[Test]
@@ -72,24 +80,53 @@ final class PhpRedisConnectionTest extends TestCase
     }
 
     #[Test]
-    public function aPersistentConnectionIsSharedOnlyByTheSameDatabaseAndUser(): void
+    public function aPersistentConnectionIsResetBeforeItSignsIn(): void
     {
+        $steps = [];
+        $record = static function (string $step) use (&$steps): \Closure {
+            return static function () use ($step, &$steps): true {
+                $steps[] = $step;
+
+                return true;
+            };
+        };
         $redis = $this->redis();
         $redis->expects(self::never())->method('connect');
-        $redis->expects(self::once())->method('pconnect')->with('127.0.0.1', 6379, 2.0, 'kariricode-nosql:2:app', 0, 2.0)->willReturn(true);
-        $redis->method('auth')->willReturn(true);
-        $redis->method('select')->willReturn(true);
+        $redis->expects(self::once())->method('pconnect')->with('127.0.0.1', 6379, 2.0, 'kariricode-nosql:2:app', 0, 2.0)->willReturnCallback($record('pconnect'));
+        $redis->expects(self::once())->method('rawcommand')->with('RESET')->willReturnCallback($record('RESET'));
+        $redis->method('auth')->willReturnCallback($record('auth'));
+        $redis->method('select')->willReturnCallback($record('select'));
+        $redis->method('setOption')->willReturnCallback(static function (int $option) use (&$steps): bool {
+            $steps[] = $option === Redis::OPT_MAX_RETRIES ? 'no retries' : 'nil arrays';
+
+            return true;
+        });
 
         $this->connection(new KeyValueConnectionParams(database: 2, username: 'app', password: 'x', persistent: true), $redis)->connect();
+
+        self::assertSame(['pconnect', 'no retries', 'RESET', 'auth', 'select', 'nil arrays'], $steps, 'a socket that phpredis replaced on its own would not be reset');
     }
 
     #[Test]
-    public function aPersistentConnectionWithoutUserIsKeyedByItsDatabase(): void
+    #[Group('fail-closed')]
+    public function aPersistentConnectionToAServerThatRefusesResetFails(): void
     {
         $redis = $this->redis();
-        $redis->expects(self::once())->method('pconnect')->with('127.0.0.1', 6379, 2.0, 'kariricode-nosql:0:', 0, 2.0)->willReturn(true);
+        $redis->method('pconnect')->with('127.0.0.1', 6379, 2.0, 'kariricode-nosql:0:', 0, 2.0)->willReturn(true);
+        $redis->method('rawcommand')->willReturn(false);
+        $redis->method('getLastError')->willReturn("ERR unknown command 'RESET', with args beginning with: ");
+        $redis->expects(self::never())->method('auth');
+        $redis->expects(self::once())->method('close')->willReturn(true);
 
-        $this->connection(new KeyValueConnectionParams(persistent: true), $redis)->connect();
+        try {
+            $this->connection(new KeyValueConnectionParams(password: 's3cret', persistent: true), $redis)->connect();
+            self::fail('A socket that was not reset was used.');
+        } catch (ConnectionFailedException $error) {
+            $refusal = $error->getPrevious();
+            self::assertSame('[NS_6200] Could not connect to the key-value store at "127.0.0.1:6379" through phpredis.', $error->getMessage());
+            self::assertInstanceOf(CommandFailedException::class, $refusal);
+            self::assertSame(['RESET', "ERR unknown command 'RESET', with args beginning with: "], [$refusal->command, $refusal->reply]);
+        }
     }
 
     #[Test]
@@ -112,15 +149,33 @@ final class PhpRedisConnectionTest extends TestCase
         $redis = $this->redis();
         $redis->method('connect')->willReturn(true);
         $redis->method('auth')->willThrowException($refused);
-        $redis->expects(self::never())->method('setOption');
+        $redis->expects(self::never())->method('select');
 
         try {
-            $this->connection(new KeyValueConnectionParams(password: 'wrong'), $redis)->connect();
+            $this->connection(new KeyValueConnectionParams(database: 1, password: 'wrong'), $redis)->connect();
             self::fail('The connection opened.');
         } catch (ConnectionException $error) {
             self::assertSame(NoSqlCode::ConnectionFailed, $error->errorCode);
             self::assertSame($refused, $error->getPrevious());
             self::assertStringNotContainsString('wrong', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRefusedSignInKeepsThePasswordOutOfTheTrace(): void
+    {
+        foreach ([null, 'app'] as $username) {
+            $redis = $this->redis();
+            $redis->method('connect')->willReturn(true);
+            $redis->method('auth')->willReturnCallback(static fn(): never => throw new RedisException('WRONGPASS invalid username-password pair or user is disabled.'));
+
+            $failure = Trace::failureOf($this->connection(new KeyValueConnectionParams(username: $username, password: 's3cret'), $redis)->connect(...));
+            $calls = Trace::ofPackage($failure);
+
+            self::assertInstanceOf(ConnectionFailedException::class, $failure);
+            self::assertStringContainsString($username ?? 'NULL', $calls, 'the trace holds the arguments');
+            self::assertStringNotContainsString('s3cret', $calls);
         }
     }
 

@@ -24,7 +24,32 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     $search->index('orders', $order, '1042', new WriteOptions(refresh: Refresh::WaitFor));
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Enum\Refresh;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ * use KaririCode\NoSql\ValueObject\WriteOptions;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"_id":"1042","result":"created"}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $id = $search->index('orders', ['status' => 'open'], '1042', new WriteOptions(refresh: Refresh::WaitFor));
+ *
+ * assert($id === '1042' && Refresh::WaitFor->value === 'wait_for');
+ * ```
  *
  * References: ADR-020; Elasticsearch, "?refresh".
  *

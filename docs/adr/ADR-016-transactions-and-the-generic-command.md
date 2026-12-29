@@ -31,7 +31,9 @@ reproduced on the tarball's code against Redis 7.0.15.
 - `transaction(Command ...$commands)` sends MULTI, each command (each
   must answer QUEUED), then EXEC, and returns one reply per command.
 - A command the server refuses to queue makes the client send DISCARD
-  and rethrow; a command that fails inside EXEC throws
+  and rethrow, and so does a listener of the events that throws before
+  EXEC (since 6.1.0): an open transaction would take the next commands of
+  the connection. A command that fails inside EXEC throws
   TransactionException 6262, saying the others ran; a nil EXEC throws
   TransactionException 6263, so the caller can read again and retry.
 - `watch()` and `unwatch()` give optimistic locking; WATCH holds for the

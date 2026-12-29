@@ -27,7 +27,17 @@ use MongoDB\Driver\Session;
  *
  * Example:
  *
- *     $mongo = new MongoDocumentClient(new MongoDbConnection(new DocumentConnectionParams(database: 'shop')));
+ * ```php
+ * use KaririCode\NoSql\Contract\Document\DocumentConnection;
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ *
+ * // the connection opens on first use, so naming the database needs no server
+ * $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop'));
+ * $label = static fn (DocumentConnection $store): string => 'mongodb/' . $store->databaseName();
+ *
+ * assert($label($connection) === 'mongodb/shop');
+ * ```
  *
  * References: ADR-001; ADR-017; ADR-018.
  *

@@ -32,14 +32,17 @@ use stdClass;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The only SearchClient: each operation checks its names, builds the
+ * Indexes, reads and searches the documents of an Elasticsearch or
+ * OpenSearch cluster. Each operation checks its names, builds the
  * HTTP request of the API it mirrors, sends it through the connection,
  * reads the answer by type and reports one event (ADR-020). Both servers
  * answer these APIs the same way, so one client serves both; the
  * connection only carries requests (ADR-021). Searches send
  * `allow_partial_search_results=false`, so a failed shard fails the
  * search instead of dropping its hits, and a search that passed the
- * `timeout` of its body throws instead of returning part of them.
+ * `timeout` of its body throws instead of returning part of them. That
+ * parameter reaches neither the later pages of a scan nor a count: their
+ * answers are checked for the shards that took part.
  *
  * Preconditions: see SearchClient.
  *
@@ -50,12 +53,32 @@ use stdClass;
  *
  * Example:
  *
- *     $search = new RestSearchClient(new HttpSearchConnection($params, $http, $factory, $factory));
- *     $search->index('orders', ['number' => 1042, 'status' => 'open'], '1042');
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
  *
- *     foreach ($search->scan('orders', ['query' => ['term' => ['status' => 'open']]]) as $hit) {
- *         // $hit->source is an array
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(200, '{"_id":"1042","result":"created","found":true,"_index":"orders","_sour'
+ *             . 'ce":{"status":"open"},"_version":1,"_seq_no":0,"_primary_term":1}');
  *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * $search->index('orders', ['number' => 1042, 'status' => 'open'], '1042');
+ * $order = $search->get('orders', '1042');
+ *
+ * assert($order?->source === ['status' => 'open']);
+ * ```
  *
  * References: ADR-002; ADR-020; ADR-021; Elasticsearch REST APIs.
  *
@@ -261,7 +284,7 @@ final readonly class RestSearchClient implements SearchClient
             safe: true,
         );
 
-        return $this->operations->run('count', fn(): int => $this->exchange($request)->int('count'));
+        return $this->operations->run('count', fn(): int => self::complete('count', $this->exchange($request))->int('count'));
     }
 
     #[\Override]
@@ -438,7 +461,7 @@ final readonly class RestSearchClient implements SearchClient
      */
     private function pages(SearchRequest $first): Generator
     {
-        $reply = $this->operations->run('scan', fn(): Reply => $this->exchange($first));
+        $reply = $this->operations->run('scan', fn(): Reply => self::complete('scan', $this->exchange($first)));
         $scroll = $reply->string('_scroll_id');
 
         try {
@@ -448,7 +471,7 @@ final readonly class RestSearchClient implements SearchClient
                 }
 
                 $next = new SearchRequest(method: 'POST', path: '/_search/scroll', body: Json::object('scroll', ['scroll' => self::KEEP_ALIVE, 'scroll_id' => $scroll]), operation: 'scroll');
-                $reply = $this->operations->run('scroll', fn(): Reply => $this->exchange($next));
+                $reply = $this->operations->run('scroll', fn(): Reply => self::complete('scroll', $this->exchange($next)));
                 $scroll = $reply->string('_scroll_id');
             }
         } finally {
@@ -525,6 +548,27 @@ final readonly class RestSearchClient implements SearchClient
             seqNo: $reply->int('_seq_no'),
             primaryTerm: $reply->int('_primary_term'),
         );
+    }
+
+    /**
+     * The answer, when every shard took part in it. A later page of a
+     * scroll and a count come with a status of success although a shard
+     * failed, or had no copy to ask, which OpenSearch counts as neither
+     * successful nor failed. A number the answer does not give is 0.
+     */
+    private static function complete(string $command, Reply $reply): Reply
+    {
+        $shards = $reply->reply('_shards');
+        $number = static fn(string $field): int => isset($shards->body[$field]) ? $shards->int($field) : 0;
+
+        if ($number('failed') === 0 && $number('successful') + $number('skipped') >= $number('total')) {
+            return $reply;
+        }
+
+        $failures = $shards->replies('failures');
+        $cause = ['error' => $failures === [] ? [] : $failures[0]->map('reason')];
+
+        throw SearchRequestFailedException::partialAnswer(command: $command, status: $reply->status, errorType: Failures::type($cause), reply: Failures::reason($cause));
     }
 
     private static function written(string $command, Reply $reply): WriteResult

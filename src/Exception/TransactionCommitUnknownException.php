@@ -31,7 +31,15 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->transaction($work);   // TransactionCommitUnknownException NS_6225
+ * ```php
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\Exception\TransactionCommitUnknownException;
+ *
+ * // what transaction() raises when the commit is not confirmed after the retries
+ * $error = TransactionCommitUnknownException::afterRetries(new RuntimeException('no reply'));
+ *
+ * assert($error->errorCode === NoSqlCode::TransactionCommitUnknown);
+ * ```
  *
  * References: ADR-019; MongoDB UnknownTransactionCommitResult; KaririCode
  * Specification 4.8.1 §8.4; ADR-006, ADR-022.

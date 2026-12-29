@@ -53,10 +53,36 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $connection = new HttpSearchConnection(
- *         new SearchConnectionParams(hosts: ['https://search.internal:9200'], apiKey: $key),
- *         new HttpTransport(defaultTimeoutSeconds: 10.0),
- *     );
+ * ```php
+ * use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * // stands in for the network
+ * $transport = new class implements Transport {
+ *     public function send(ServiceRequest $request): ServiceResponse
+ *     {
+ *         return $request->method === 'GET'
+ *             ? new ServiceResponse(200, '{"cluster_name":"shop"}')
+ *             : new ServiceResponse(429, '', ['Retry-After' => '30']);
+ *     }
+ *
+ *     public function supports(Protocol $protocol): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ *
+ * $params = new SearchConnectionParams(hosts: ['https://search.internal:9200']);
+ * $connection = new HttpSearchConnection($params, $transport);
+ *
+ * assert($connection->send(new SearchRequest('GET', '/'))->body === '{"cluster_name":"shop"}');
+ * assert($connection->send(new SearchRequest('POST', '/_bulk'))->retryAfterSeconds === 30);
+ * ```
  *
  * References: ADR-020; ADR-021; kariricode/service-client, Transport and
  * HttpTransport; RFC 9110.

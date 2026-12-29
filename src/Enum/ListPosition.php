@@ -24,7 +24,29 @@ namespace KaririCode\NoSql\Enum;
  *
  * Example:
  *
- *     $redis->lInsert('steps', ListPosition::Before, 'deploy', 'test');
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Enum\ListPosition;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $arguments[1] === 'BEFORE' ? 3 : -1;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $length = $redis->lInsert('steps', ListPosition::Before, 'deploy', 'test');
+ *
+ * assert($length === 3);
+ * ```
  *
  * References: ADR-002; Redis command LINSERT.
  *

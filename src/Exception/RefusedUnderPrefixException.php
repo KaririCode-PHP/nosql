@@ -29,7 +29,33 @@ use KaririCode\Exception\ValidationException;
  *
  * Example:
  *
- *     $client->flushDb();   // RefusedUnderPrefixException NS_6265 under the prefix app:
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\Exception\RefusedUnderPrefixException;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return true;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server, prefix: 'app:');
+ *
+ * try {
+ *     $redis->flushDb();
+ * } catch (RefusedUnderPrefixException $e) {
+ *     $refused = $e->prefix;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'app:');
+ * ```
  *
  * References: ADR-015; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

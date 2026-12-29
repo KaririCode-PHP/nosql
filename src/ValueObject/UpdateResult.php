@@ -22,8 +22,13 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $result = $mongo->updateOne('users', ['_id' => $id], ['$set' => ['active' => true]]);
- *     $found = $result->matchedCount === 1;
+ * ```php
+ * use KaririCode\NoSql\ValueObject\UpdateResult;
+ *
+ * $result = new UpdateResult(matchedCount: 1, modifiedCount: 0);   // the user was active already
+ *
+ * assert($result->matchedCount === 1 && $result->modifiedCount === 0 && $result->upsertedId === null);
+ * ```
  *
  * References: ADR-017; MongoDB CRUD specification, "UpdateResult".
  *

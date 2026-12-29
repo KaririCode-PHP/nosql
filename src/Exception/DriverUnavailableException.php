@@ -30,7 +30,15 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new PhpRedisConnection($params);   // DriverUnavailableException NS_6371 without ext-redis
+ * ```php
+ * use KaririCode\NoSql\Exception\DriverUnavailableException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ *
+ * // what a connection raises on first use when ext-redis is not installed
+ * $error = DriverUnavailableException::phpRedis();
+ *
+ * assert($error->driver !== '' && $error->errorCode === NoSqlCode::DriverUnavailable);
+ * ```
  *
  * References: ADR-003; ADR-017; KaririCode Specification 4.8.1 §8.4;
  * ADR-006, ADR-022.

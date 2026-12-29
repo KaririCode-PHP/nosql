@@ -22,8 +22,13 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $result = $mongo->bulkWrite('users', $operations);
- *     $changed = $result->insertedCount + $result->modifiedCount + $result->deletedCount;
+ * ```php
+ * use KaririCode\NoSql\ValueObject\BulkWriteResult;
+ *
+ * $result = new BulkWriteResult(insertedCount: 2, matchedCount: 1, modifiedCount: 1, deletedCount: 1, upsertedCount: 0);
+ *
+ * assert($result->insertedCount + $result->modifiedCount + $result->deletedCount === 4);   // documents changed
+ * ```
  *
  * References: ADR-017; MongoDB CRUD specification, "BulkWriteResult".
  *

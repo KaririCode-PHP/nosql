@@ -40,7 +40,8 @@ use function MongoDB\with_transaction;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The only DocumentClient: each operation checks its names, calls the
+ * Stores, queries and aggregates the documents of one MongoDB database as
+ * PHP arrays. Each operation checks its names, calls the
  * official library on the connection's database, turns the reply into a
  * PHP array or a result value, and reports one event (ADR-017). A client
  * built with a session sends every operation in it; `transaction()`
@@ -56,12 +57,20 @@ use function MongoDB\with_transaction;
  *
  * Example:
  *
- *     $mongo = new MongoDocumentClient(new MongoDbConnection(new DocumentConnectionParams(database: 'shop')));
- *     $mongo->insertOne('orders', ['number' => 1042, 'status' => 'open']);
+ * ```php
+ * // illustrative: needs a running MongoDB server and ext-mongodb
+ * use KaririCode\NoSql\Core\Document\MongoDocumentClient;
+ * use KaririCode\NoSql\Core\Driver\Document\MongoDbConnection;
+ * use KaririCode\NoSql\ValueObject\DocumentConnectionParams;
+ * use KaririCode\NoSql\ValueObject\FindOptions;
  *
- *     foreach ($mongo->find('orders', ['status' => 'open'], new FindOptions(limit: 10)) as $order) {
- *         // $order is an array; $order['_id'] a MongoDB\BSON\ObjectId
- *     }
+ * $mongo = new MongoDocumentClient(new MongoDbConnection(new DocumentConnectionParams(database: 'shop')));
+ *
+ * $mongo->insertOne('orders', ['number' => 1042, 'status' => 'open']);
+ * foreach ($mongo->find('orders', ['status' => 'open'], new FindOptions(limit: 10)) as $order) {
+ *     assert($order['status'] === 'open');   // $order is an array, its _id an ObjectId
+ * }
+ * ```
  *
  * References: ADR-002; ADR-017; ADR-019; MongoDB CRUD specification.
  *

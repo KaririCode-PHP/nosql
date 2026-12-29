@@ -32,7 +32,36 @@ use Throwable;
  *
  * Example:
  *
- *     new PhpRedisConnection(new KeyValueConnectionParams('10.0.0.9'));   // ConnectionFailedException NS_6200
+ * ```php
+ * use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+ * use KaririCode\NoSql\Exception\ConnectionFailedException;
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * // stands in for the network
+ * $transport = new class implements Transport {
+ *     public function send(ServiceRequest $request): ServiceResponse
+ *     {
+ *         return new ServiceResponse(503, '');
+ *     }
+ *
+ *     public function supports(Protocol $protocol): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ * $connection = new HttpSearchConnection(new SearchConnectionParams(), $transport);
+ * try {
+ *     $connection->connect();
+ * } catch (ConnectionFailedException $e) {
+ *     $refused = $e->endpoint;
+ * }
+ * assert(isset($refused));
+ * assert(str_contains($refused, '127.0.0.1'));
+ * ```
  *
  * References: ADR-003; ADR-017; ADR-021; KaririCode Specification 4.8.1
  * §8.4; ADR-006, ADR-022.

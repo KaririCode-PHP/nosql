@@ -82,7 +82,10 @@ Where they part matters as much:
 - Partial results are failures. Searches send
   `allow_partial_search_results=false`, so a failed shard fails the
   search instead of dropping its hits, and an answer with `timed_out:
-  true` throws OperationTimedOutException 6303.
+  true` throws OperationTimedOutException 6303. The parameter reaches
+  neither the later pages of a scan nor a count; since 6.1.0 their
+  answers are checked for the shards that took part, and one that is
+  missing throws 6300.
 - `scan()` uses scroll (kept alive one minute, sorted by `_doc` unless
   the body sorts), reads each page as the loop asks, and clears the
   scroll in a `finally`, so a loop left early frees it too; a clear
@@ -91,10 +94,10 @@ Where they part matters as much:
 - Names are checked before anything is sent. An API that acts on one
   index, alias or template takes one exact name (lowercase, 1 to 255
   bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no
-  wildcard, comma, space, `#` or `:`), so a pattern never reaches
-  `deleteIndex()` on either server; reads (`search`, `scan`, `count`,
-  `refresh`) take names and patterns. Ids are 1 to 512 bytes of UTF-8,
-  not `.` or `..`, and are percent-encoded in the path.
+  wildcard, comma, space, `#`, `:` or, since 6.1.0, `%`), so a pattern
+  never reaches `deleteIndex()` on either server; reads (`search`,
+  `scan`, `count`, `refresh`) take names and patterns. Ids are 1 to 512
+  bytes of UTF-8, not `.` or `..`, and are percent-encoded in the path.
 - `bulk()` sends NDJSON and counts the answer's items by result; the
   actions that failed are reported by position in
   SearchBulkFailedException 6302, whose result counts what took effect.
@@ -111,6 +114,17 @@ Where they part matters as much:
   named after it (ADR-013); the pages after a scan's first are `scroll`
   and its end `clearScroll`. Bodies, ids and queries are never in an
   event or a message.
+
+## Amendment — within 6.x (2026-12-29)
+
+6.1.0 refuses two things that 6.0.1 accepted, as exceptions to Specification
+4.11.0 §32.3:
+
+- A name or a pattern with `%` is ArgumentException 6306, for security: the
+  request could reach other indexes than the one that the name seemed to be.
+  `request()` still reaches an index whose name holds one.
+- A scan or a count that lacks a shard is SearchRequestFailedException 6300.
+  6.0.1 gave the part that arrived as the whole.
 
 ## Consequences
 

@@ -27,7 +27,36 @@ use KaririCode\Exception\NotFoundException;
  *
  * Example:
  *
- *     $search->get('nope', '1');   // IndexNotFoundException NS_6305
+ * ```php
+ * use KaririCode\NoSql\Contract\Search\SearchConnection;
+ * use KaririCode\NoSql\Core\Search\RestSearchClient;
+ * use KaririCode\NoSql\Exception\IndexNotFoundException;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\NoSql\ValueObject\SearchResponse;
+ *
+ * // stands in for the cluster: it answers as Elasticsearch would
+ * $cluster = new class implements SearchConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function send(SearchRequest $request): SearchResponse
+ *     {
+ *         return new SearchResponse(404, '{"error":{"type":"index_not_found_exception","reason":"no such index"}'
+ *             . '}');
+ *     }
+ * };
+ * $search = new RestSearchClient($cluster);
+ *
+ * try {
+ *     $search->get('archive', '1');
+ * } catch (IndexNotFoundException $e) {
+ *     $refused = $e->command;
+ * }
+ * assert(isset($refused));
+ * assert($refused === 'get');
+ * ```
  *
  * References: ADR-020; KaririCode Specification 4.8.1 §8.4; ADR-006,
  * ADR-022.

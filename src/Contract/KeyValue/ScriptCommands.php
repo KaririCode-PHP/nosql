@@ -25,8 +25,28 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * Example:
  *
- *     $sha = $redis->scriptLoad('return redis.call("INCRBY", KEYS[1], ARGV[1])');
- *     $total = $redis->evalSha($sha, ['visits'], [5]);
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'SCRIPT' ? str_repeat('a', 40) : 5;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $sha = $redis->scriptLoad('return redis.call("INCRBY", KEYS[1], ARGV[1])');
+ *
+ * assert($redis->evalSha($sha, ['visits'], [5]) === 5);
+ * ```
  *
  * References: ADR-002; ADR-015; Redis commands EVAL, EVALSHA, SCRIPT
  * LOAD, SCRIPT EXISTS; CWE-94; OWASP ASVS 5.0 V1.3.2.

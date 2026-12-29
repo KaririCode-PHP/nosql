@@ -26,7 +26,39 @@ namespace KaririCode\NoSql\Exception;
  *
  * Example:
  *
- *     try { $client->get('k'); } catch (ConnectionException $e) { $breaker->recordFailure(); }
+ * ```php
+ * use KaririCode\NoSql\Core\Driver\Search\HttpSearchConnection;
+ * use KaririCode\NoSql\Exception\ConnectionException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ * use KaririCode\NoSql\ValueObject\SearchRequest;
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Exception\TimeoutException;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * // stands in for the network
+ * $transport = new class implements Transport {
+ *     public function send(ServiceRequest $request): ServiceResponse
+ *     {
+ *         throw TimeoutException::timeout('search', 2.0);
+ *     }
+ *
+ *     public function supports(Protocol $protocol): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ * $connection = new HttpSearchConnection(new SearchConnectionParams(), $transport);
+ * try {
+ *     $connection->send(new SearchRequest('GET', '/'));
+ * } catch (ConnectionException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::ConnectionFailed);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *

@@ -26,7 +26,19 @@ namespace KaririCode\NoSql\Exception;
  *
  * Example:
  *
- *     try { $connection = new PhpRedisConnection($params); } catch (ConfigurationException $e) { exit(78); }
+ * ```php
+ * use KaririCode\NoSql\Exception\ConfigurationException;
+ * use KaririCode\NoSql\Exception\NoSqlCode;
+ * use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
+ *
+ * try {
+ *     new KeyValueConnectionParams('cache', port: 0);
+ * } catch (ConfigurationException $e) {
+ *     $refused = $e->errorCode;
+ * }
+ * assert(isset($refused));
+ * assert($refused === NoSqlCode::InvalidOption);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-006, ADR-022.
  *

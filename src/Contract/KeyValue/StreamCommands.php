@@ -40,12 +40,37 @@ use KaririCode\NoSql\ValueObject\StreamTrim;
  *
  * Example:
  *
- *     $redis->xGroupCreate('orders', 'billing', '0', mkStream: true);
- *     $redis->xAdd('orders', ['id' => '42', 'total' => '99.90'], trim: new StreamTrim(100_000, approximate: true));
- *     $worker = new Consumer(group: 'billing', name: 'worker-1');
- *     foreach ($redis->xReadGroup($worker, ['orders' => '>'], new StreamReadOptions(count: 10)) as $stream => $entries) {
- *         $redis->xAck($stream, 'billing', ...array_keys($entries));
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\ValueObject\Consumer;
+ * use KaririCode\NoSql\ValueObject\StreamTrim;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return match ($command) {
+ *             'XADD' => '1700000000000-0',
+ *             'XREADGROUP' => [['orders', [['1700000000000-0', ['id', '42']]]]],
+ *             default => 1,
+ *         };
  *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $redis->xAdd('orders', ['id' => '42'], trim: new StreamTrim(100_000, approximate: true));
+ * $worker = new Consumer(group: 'billing', name: 'worker-1');
+ * foreach ($redis->xReadGroup($worker, ['orders' => '>']) as $stream => $entries) {
+ *     assert($redis->xAck($stream, 'billing', ...array_keys($entries)) === 1);
+ * }
+ * assert($entries['1700000000000-0'] === ['id' => '42']);
+ * ```
  *
  * References: ADR-002; ADR-008; Redis commands XADD, XLEN, XRANGE,
  * XREVRANGE, XREAD, XGROUP, XREADGROUP, XACK, XPENDING, XCLAIM, XTRIM,

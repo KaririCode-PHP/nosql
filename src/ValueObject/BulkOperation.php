@@ -25,11 +25,13 @@ namespace KaririCode\NoSql\ValueObject;
  *
  * Example:
  *
- *     $mongo->bulkWrite('users', [
- *         BulkOperation::insertOne(['email' => 'ana@example.com']),
- *         BulkOperation::updateOne(['email' => 'bia@example.com'], ['$set' => ['active' => false]]),
- *         BulkOperation::deleteMany(['active' => false]),
- *     ]);
+ * ```php
+ * use KaririCode\NoSql\ValueObject\BulkOperation;
+ *
+ * $operation = BulkOperation::insertOne(['number' => 1043, 'status' => 'open']);
+ * assert($operation->operation === 'insertOne');
+ * assert($operation->document === ['number' => 1043, 'status' => 'open']);
+ * ```
  *
  * References: ADR-017; MongoDB CRUD specification, "Bulk Write".
  *

@@ -29,7 +29,15 @@ use Throwable;
  *
  * Example:
  *
- *     $documents->insertOne('orders', $order, new WriteOptions(writeConcern: new WriteConcern('majority', 50)));   // WriteConcernException NS_6222
+ * ```php
+ * use KaririCode\NoSql\Exception\WriteConcernException;
+ *
+ * // what a write raises when the other members do not acknowledge it in time
+ * $cause = new RuntimeException('wtimeout');
+ * $error = WriteConcernException::forCommand('insertOne', 64, 'waiting for replication timed out', $cause);
+ *
+ * assert($error->serverCode === 64 && $error->command === 'insertOne');
+ * ```
  *
  * References: ADR-018; MongoDB write concern; KaririCode Specification
  * 4.8.1 §8.4; ADR-006, ADR-022.

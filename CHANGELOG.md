@@ -6,6 +6,136 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-29
+
+`composer update kariricode/nosql` alone can leave 6.0.1 in place and report no error, without the
+corrections below. This version needs `kariricode/exception` 3.0 and `kariricode/service-client` 6.0.
+A requirement of an earlier version holds it back, in your own `composer.json` or in another package,
+such as `kariricode/query-filter` 3.1.0. Update them together: `composer update "kariricode/*"`. Then
+look at the version with `composer show kariricode/nosql`. If it is still 6.0.1,
+`composer why kariricode/exception` shows which packages require 2.x. Until they accept 3.0, do what the
+items below say for the time before the update.
+
+### Security
+
+- A persistent connection through phpredis (`persistent: true`) no longer takes
+  over the database, the user or the watched keys of another connection. phpredis
+  shares its persistent sockets by host and port, so a connection to database 0,
+  or one without a password, could work in the database or as the user of the
+  connection before it, and read, change or flush the wrong data. Releases 4.0.0 to
+  6.0.1 are affected when one PHP process opens persistent connections to the same
+  server with more than one database or user; Predis is not affected. Update. The
+  connection now clears the socket with `RESET`, which needs Redis 6.2 or later, or
+  Valkey: on an older server it fails with `ConnectionFailedException` (NS_6200),
+  so turn `persistent` off there. Until you update, turn it off everywhere.
+- Through phpredis, a transaction no longer runs without its `watch()` after the
+  connection was lost. phpredis opened another connection by itself and told
+  nobody, so `transaction()` could overwrite a key that somebody else had changed,
+  or run its commands one by one. After a Sentinel failover, a long-running process
+  also stayed on the old master. Releases 4.0.0 to 6.0.1 are affected; Predis is
+  not. Update; until then, use `PredisConnection` where you call `watch()` or
+  `transaction()`. A lost connection now throws `ConnectionLostException` (NS_6201), as
+  it does through Predis, and the next command opens a new one. That includes a
+  connection that the server closed while it was idle, for example by its `timeout`
+  setting: in a worker that waits long between commands, call `ping()` before the
+  first one, or catch the exception and repeat what is safe to repeat.
+- A persistent connection through Predis, or through phpredis when its pools are off
+  (`redis.pconnect.pooling_enabled`, on by default), no longer works on a socket that
+  another request left half-way, for example at its time or memory limit. Before, the
+  next request could write into a transaction that never ran (`set()` returned without
+  an error and stored nothing) or, through Predis, get the reply to a command of the
+  earlier one. Releases 4.0.0 to 6.0.1 are affected with a Predis before 3.9.0, and
+  with phpredis without its pools. Update; until then, update Predis if you use it, or
+  turn `persistent` off. Through Predis, a `watch()` of the earlier request can still
+  stay behind with a Predis before 3.9.0 or a Redis before 6.2: the next
+  `transaction()` may then throw `TransactionAbortedException` (NS_6263) once, and runs
+  when you repeat it.
+- Two persistent connections that one process holds at the same time, with the same
+  server, database and user, still share one socket, and with it one `watch()`:
+  through Predis from 3.1 on, and through phpredis when its pools are off. The second
+  one can end the `watch()` of the first, whose `transaction()` then runs although the
+  key has changed; through phpredis this now happens also when the second one only
+  opens. Open one connection and share it, as the
+  [guide](docs/how-to/key-value.md#connections-sentinel-and-health) says.
+- The Search client refuses `%` in the names of indexes, aliases and templates,
+  and in the patterns of reads, with `ArgumentException` (NS_6306). Before, a name
+  that held one could stand for other indexes than the one it seemed to name, so
+  `deleteIndex()` and `deleteByQuery()` could delete more than was asked for.
+  Releases 4.2.0 to 6.0.1 are affected when part of a name comes from outside the
+  application. Update; until then, let only lower-case letters, digits, `-`, `_`
+  and `.` into such a name. An index of yours that has `%` in its name, or a name
+  in date math, is reached through `request()`, with the name in the path encoded by
+  `rawurlencode()`.
+- `scan()` and `count()` of the Search client no longer give part of the result
+  when a shard fails or has no copy that can answer. Before, a scan could end
+  without some of the hits and a count could be too low, and nothing said so.
+  Both now throw `SearchRequestFailedException` (NS_6300), as `search()` does.
+  Releases 4.2.0 to 6.0.1 are affected. Update. A scan throws from the loop, after
+  the hits of the earlier pages: when what you do with a hit is not safe to
+  repeat, collect the hits first.
+- Passwords and API keys stay out of stack traces when the store refuses a sign-in
+  through phpredis, and when `SearchConnectionParams` refuses the credentials or a
+  host that holds some. PHP writes arguments into a trace unless
+  `zend.exception_ignore_args` is on, and it is off without a `php.ini`, as in the
+  official Docker images. Releases 4.0.0 to 6.0.1 are affected for Redis, 4.2.0 to
+  6.0.1 for Search. Update; where such a trace was logged or sent to an error
+  tracker, change the password or the key.
+- If you connect through Predis, update it to 3.9.0: earlier versions have the
+  advisories GHSA-76pm-m236-89rf, GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j. The
+  library accepts any Predis 3 and is now tested with 3.9.0.
+
+### Fixed
+
+- `transaction()` of the Redis client no longer stays open when a listener of its
+  events throws before EXEC. Before, the next `set()` on that connection returned
+  without an error and stored nothing, commands that return a value failed with
+  `UnexpectedReplyException` (NS_6261), and every later `transaction()` failed too.
+  Now nothing of that transaction runs, the exception of the listener reaches your
+  code, and the connection can be used again. Releases 4.0.0 to 6.0.1 are affected,
+  through both drivers, when a listener of `CommandExecuted` can throw. Update;
+  until then, catch every exception inside your listeners.
+
+### Changed
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- **`kariricode/service-client` ^6.0 is required.** With 5.x, the Search client could take an
+  answer that stopped before its end, or whose headers or length were malformed, for a complete
+  one. A read now goes to the next host, and
+  fails with `ConnectionFailedException` (NS_6200) when none is left; a write ends in
+  `ConnectionLostException` (NS_6201), because the cluster may have run it. Only an application
+  that uses `kariricode/service-client` itself, for example to give `HttpSearchConnection` a
+  `Transport` of its own, may have to change: see that package's
+  [list of replacements](https://github.com/KaririCode-PHP/service-client/blob/main/docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+- For the development of this package only: it declares KaririCode Specification 4.11.0, its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md), and CI runs the gates with
+  KaririCode DevKit 1.15.0, whose signature, commit and SHA-256 it checks first.
+
+### Documentation
+
+- Every public type has an example in its docblock, and the README one that runs
+  without a server.
+- The guides for Redis, MongoDB, search and events, the list of the exceptions and
+  the upgrade from 5.x moved from the README to `docs/how-to/` and `docs/reference/`.
+- The README opens with what the library is for, its use cases and the features
+  of each family (Specification 4.11.0 §17.2, E-101). *Limits* now says that
+  Redis has no TLS or subscriptions here and that Valkey has not been run, and
+  *Errors* groups the codes by what to catch.
+- `docs/README.md`, `SECURITY.md` and SPEC-001 §8 say that the exception of
+  `CommandFailed` can carry keys and values in the server's text, as the README
+  does.
+
+## [6.0.1] - 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [6.0.0] - 2026-12-18
 
 Conformance with KaririCode Specification 4.8.1: each failure has its own

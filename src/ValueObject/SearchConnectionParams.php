@@ -35,11 +35,13 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $params = new SearchConnectionParams(
- *         hosts: ['https://search1.internal:9200', 'https://search2.internal:9200'],
- *         username: 'app',
- *         password: $secret,
- *     );
+ * ```php
+ * use KaririCode\NoSql\ValueObject\SearchConnectionParams;
+ *
+ * $params = new SearchConnectionParams(hosts: ['https://search.internal:9200']);
+ * assert($params->endpoint() === 'https://search.internal:9200');
+ * assert($params->authorization() === null);
+ * ```
  *
  * References: ADR-020; ADR-021; RFC 7617; Elasticsearch, "API keys";
  * kariricode/service-client, ServiceEndpoint.
@@ -60,6 +62,7 @@ final readonly class SearchConnectionParams
      * @throws ConfigurationException for a host out of the rules, both kinds of credential, or credentials over plain HTTP to another machine
      */
     public function __construct(
+        #[\SensitiveParameter]
         array $hosts = ['http://127.0.0.1:9200'],
         public ?string $username = null,
         #[\SensitiveParameter]
@@ -71,7 +74,14 @@ final readonly class SearchConnectionParams
             throw InvalidOptionException::noSearchHosts();
         }
 
-        $this->endpoints = array_map(self::endpointOf(...), $hosts);
+        $endpoints = [];
+
+        foreach ($hosts as $host) {
+            // Not array_map(): a trace shows its arguments, and a host that is refused can hold credentials.
+            $endpoints[] = self::endpointOf($host);
+        }
+
+        $this->endpoints = $endpoints;
         $this->hosts = array_map(static fn(ServiceEndpoint $endpoint): string => $endpoint->baseUri(), $this->endpoints);
         self::checkCredentials(username: $username, password: $password, apiKey: $apiKey);
 
@@ -107,8 +117,8 @@ final readonly class SearchConnectionParams
         ];
     }
 
-    /** A base URL, checked, as the endpoint the HTTP transport sends to. */
-    private static function endpointOf(mixed $url): ServiceEndpoint
+    /** A base URL, checked, as the endpoint the HTTP transport sends to; one that is refused can hold credentials. */
+    private static function endpointOf(#[\SensitiveParameter] mixed $url): ServiceEndpoint
     {
         if (!is_string($url) || preg_match('/\A[\x21-\x7E]{1,2048}\z/', $url) !== 1) {
             throw InvalidOptionException::searchHostUrl();
@@ -153,7 +163,7 @@ final readonly class SearchConnectionParams
             && (!isset($parts['port']) || ($parts['port'] >= 1 && $parts['port'] <= 65535));
     }
 
-    private static function checkCredentials(?string $username, string $password, string $apiKey): void
+    private static function checkCredentials(?string $username, #[\SensitiveParameter] string $password, #[\SensitiveParameter] string $apiKey): void
     {
         if ($username !== null && $apiKey !== '') {
             throw InvalidOptionException::apiKeyWithUsername();

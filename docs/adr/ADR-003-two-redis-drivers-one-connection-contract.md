@@ -35,15 +35,46 @@ phpredis turned error replies into false.
   which throws; `OPT_NULL_MULTIBULK_AS_NULL` makes nil arrays null. A
   RedisException on a healthy connection is an error reply; on a broken
   one the connection is lost and opened again on the next command.
+  phpredis's own retries are off (`OPT_MAX_RETRIES` 0, since 6.1.0): it
+  would replace a lost socket by itself, and nobody would learn that
+  WATCH and MULTI are gone.
 - `PredisConnection` uses `RawCommand`; a status response becomes true;
   ServerException and error responses inside EXEC throw
   CommandFailedException; any other Predis exception is a lost
   connection.
-- Connections open on first use; persistent sockets are keyed by
-  database and user, so two databases on one server never share one.
+- Connections open on first use. A persistent connection never works in
+  the database or as the user of another: Predis keys its persistent
+  sockets by both; phpredis pools them by host and port, whatever the id,
+  so PhpRedisConnection sends RESET (Redis 6.2 or later) before anything
+  else, which also ends a transaction and forgets the watched keys. A
+  server that refuses RESET fails the connection. Up to 6.0.1 this record
+  said that the id kept phpredis's sockets apart, which holds only where
+  its pools are off.
+- A request that ends half-way can leave an open transaction or an unread
+  reply on a persistent socket. RESET clears that for phpredis, which also
+  checks its pooled sockets itself. Predis before 3.9.0 takes the socket as
+  it is, so PredisConnection asks for an ECHO after the sign-in and replaces
+  a socket that answers something else (since 6.1.0). Predis 3.9.0 makes
+  this check itself; the one here serves the releases of Predis 3 before it.
 - ConnectionRegistry holds the application's named connections (it
   replaces NoSqlConnectionManager, which let any caller swap a
   connection at run time).
+
+## Amendment — within 6.x (2026-12-29)
+
+6.1.0 refuses two things that 6.0.1 accepted, as exceptions to Specification
+4.11.0 §32.3, because the results could be wrong and nothing said so:
+
+- A persistent phpredis connection to a server without RESET (before Redis
+  6.2) fails with ConnectionFailedException 6200. 6.0.1 connected, and could
+  work in the database or as the user of another connection. Where phpredis's
+  pools are off (`redis.pconnect.pooling_enabled=0`), two connections that one
+  process holds with the same server, database and user share one socket, as
+  before, and the RESET of the second now ends the WATCH of the first.
+- A phpredis connection that was lost, also one that the server closed while
+  it was idle, throws ConnectionLostException 6201 once, as Predis does. In
+  6.0.1 phpredis opened another one by itself, without the watched keys and
+  the open transaction.
 
 ## Consequences
 
@@ -65,6 +96,7 @@ phpredis turned error replies into false.
 
 ## References
 
-- phpredis `rawcommand()`, `getLastError()`, `OPT_NULL_MULTIBULK_AS_NULL`;
-  Predis `RawCommand`, `ServerException`; Redis protocol specification
-  (RESP2); ADR-012.
+- phpredis `rawcommand()`, `getLastError()`, `OPT_NULL_MULTIBULK_AS_NULL`,
+  `OPT_MAX_RETRIES`, `redis.pconnect.pooling_enabled`; Predis
+  `RawCommand`, `ServerException`; Redis protocol specification (RESP2),
+  `RESET`; ADR-012.

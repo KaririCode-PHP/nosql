@@ -24,7 +24,29 @@ use KaririCode\NoSql\Exception\InvalidCommandArgumentException;
  *
  * Example:
  *
- *     $stale = $redis->xPending('orders', 'billing', new PendingRange(count: 100, consumer: 'worker-1'));
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ * use KaririCode\NoSql\ValueObject\PendingRange;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $arguments === ['orders', 'billing', '-', '+', '100', 'worker-1'] ? [] : null;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $stale = $redis->xPending('orders', 'billing', new PendingRange(count: 100, consumer: 'worker-1'));
+ *
+ * assert($stale === []);
+ * ```
  *
  * References: ADR-008; Redis command XPENDING.
  *

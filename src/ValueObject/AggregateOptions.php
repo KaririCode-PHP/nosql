@@ -26,7 +26,13 @@ use KaririCode\NoSql\Exception\InvalidDocumentArgumentException;
  *
  * Example:
  *
- *     $mongo->aggregate('orders', $pipeline, new AggregateOptions(allowDiskUse: true, maxTimeMs: 5000));
+ * ```php
+ * use KaririCode\NoSql\ValueObject\AggregateOptions;
+ *
+ * $options = new AggregateOptions(allowDiskUse: true, maxTimeMs: 5000);   // a monthly revenue report
+ *
+ * assert($options->allowDiskUse === true && $options->maxTimeMs === 5000);
+ * ```
  *
  * References: ADR-007; ADR-017; MongoDB manual, "aggregate".
  *

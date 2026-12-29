@@ -14,6 +14,7 @@ use KaririCode\NoSql\Exception\UnexpectedReplyException;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use KaririCode\NoSql\ValueObject\SentinelConfig;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -78,6 +79,59 @@ final class PredisConnectionTest extends TestCase
 
         self::assertSame('kariricode-nosql:4:app', $this->parameters[0]['persistent']);
         self::assertSame('kariricode-nosql:0:', $this->parameters[1]['persistent']);
+    }
+
+    #[Test]
+    public function aPersistentSocketThatAnswersInStepIsKept(): void
+    {
+        $client = $this->client();
+        $client->expects(self::once())->method('connect');
+        $client->expects(self::never())->method('disconnect');
+        $client->expects(self::once())->method('executeCommand')
+            ->with(self::callback(static fn(CommandInterface $command): bool => $command->getId() === 'ECHO'))
+            ->willReturnCallback(static fn(CommandInterface $command): mixed => $command->getArgument(0));
+
+        $this->connection(new KeyValueConnectionParams(persistent: true), $client)->connect();
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('answersOutOfStep')]
+    public function aPersistentSocketOutOfStepIsReplaced(mixed $answer): void
+    {
+        $steps = [];
+        $client = $this->client();
+        $client->method('connect')->willReturnCallback(static function () use (&$steps): void {
+            $steps[] = 'connect';
+        });
+        $client->method('disconnect')->willReturnCallback(static function () use (&$steps): void {
+            $steps[] = 'disconnect';
+        });
+        $client->method('executeCommand')->willReturnCallback(static fn(): mixed => $answer instanceof \Exception ? throw $answer : $answer);
+
+        $this->connection(new KeyValueConnectionParams(persistent: true), $client)->connect();
+
+        self::assertSame(['connect', 'disconnect', 'connect'], $steps);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function answersOutOfStep(): iterable
+    {
+        yield 'a transaction left open' => [new Status('QUEUED')];
+        yield 'the reply to another command' => ['the session of somebody else'];
+        yield 'no value' => [null];
+        yield 'an error reply' => [new ServerException('NOPERM this user has no permissions to run the echo command')];
+        yield 'no answer in time' => [new PredisConnectionException(self::createStub(NodeConnectionInterface::class), 'Error while reading line from the server.')];
+    }
+
+    #[Test]
+    public function aSocketOfItsOwnIsNotChecked(): void
+    {
+        $client = $this->client();
+        $client->expects(self::once())->method('connect');
+        $client->expects(self::never())->method('executeCommand');
+
+        $this->connection(new KeyValueConnectionParams(), $client)->connect();
     }
 
     #[Test]

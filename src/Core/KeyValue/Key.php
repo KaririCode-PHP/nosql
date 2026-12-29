@@ -24,7 +24,14 @@ namespace KaririCode\NoSql\Core\KeyValue;
  *
  * Example:
  *
- *     new Command('SET', [new Key('greeting'), 'hello']); // SET app:greeting hello
+ * ```php
+ * use KaririCode\NoSql\Core\KeyValue\Command;
+ * use KaririCode\NoSql\Core\KeyValue\Key;
+ *
+ * $key = new Key('greeting');
+ * $command = new Command('GET', [$key]);
+ * assert($command->arguments === [$key] && $key->name === 'greeting');
+ * ```
  *
  * References: ADR-015; ADR-016.
  *

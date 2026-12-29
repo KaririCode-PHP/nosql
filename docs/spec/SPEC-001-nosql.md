@@ -1,9 +1,9 @@
-# SPEC-001: kariricode/nosql 6.0.0
+# SPEC-001: kariricode/nosql 6.1.0
 
 - **Status:** Stable for the Key-Value, Document and Search families
-- **Version:** 6.0.0
-- **Date:** 2026-12-18 (4.2.0 to 5.0.0: 2026-12-16 and 2026-12-17; 4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
-- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2 target
+- **Version:** 6.1.0
+- **Date:** 2026-12-29 (6.0.0: 2026-12-18; 4.2.0 to 5.0.0: 2026-12-16 and 2026-12-17; 4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
+- **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2
 - **Error codes:** NS 6200–6399 (kariricode/exception CODE-BLOCKS.md)
 
 ## 1. Purpose
@@ -309,8 +309,14 @@ decimal integer becomes an integer key, so sources are typed
 ### 5.4 Searches and Scans
 
 Searches send `allow_partial_search_results=false`: a shard that fails
-fails the search (6300) instead of dropping its hits. An answer with
-`timed_out: true`, after the `timeout` of the body, throws 6303.
+fails the search (6300) instead of dropping its hits. The cluster applies
+that to a search and to the first page of a scan, not to the later pages
+or to a count, which come with a status of success. `scan()` and
+`count()` therefore read how many shards took part, and throw 6300 when
+one failed or had no copy to ask, which OpenSearch counts as neither
+successful nor failed. An answer with `timed_out: true`, after the
+`timeout` of the body, throws 6303.
+
 `scan()` opens a scroll kept alive for one minute, sorted by `_doc`
 unless the body sorts, with pages of `pageSize` hits (1 to 10 000; the
 body takes no `size` or `from`), reads each page as the loop asks, and
@@ -324,7 +330,7 @@ lists failures.
 
 | Rule | Where |
 |---|---|
-| One index, alias or template name: lowercase, 1 to 255 bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no wildcard, comma, space or any of `\ / ? " < > \| # :` | every API that acts on one: documents, bulk actions, deleteByQuery, createIndex, deleteIndex, indexExists, putMapping, mapping, aliases, templates |
+| One index, alias or template name: lowercase, 1 to 255 bytes, not `.` or `..`, not starting with `-`, `_` or `+`, no wildcard, comma, space or any of `\ / ? " < > \| # : %` | every API that acts on one: documents, bulk actions, deleteByQuery, createIndex, deleteIndex, indexExists, putMapping, mapping, aliases, templates |
 | One name or a list of names, each by the rule above with `*` allowed | search, scan, count, refresh |
 | An id of 1 to 512 bytes of UTF-8, not `.` or `..`; percent-encoded in the path | documents, mget, bulk actions |
 | Documents, changes, bodies, mappings and templates: JSON objects (arrays with string keys); values `json_encode()` can encode | every API with a body |
@@ -344,6 +350,7 @@ lists failures.
 | 429 | RejectedException 6304, with the Retry-After seconds when the answer has them; nothing ran |
 | 408, 504, or a body with `timed_out: true` | SearchTimedOutException 6303 |
 | Any other error status | SearchRequestFailedException 6300: `$serverCode` holds the HTTP status, `$errorType` the error's type, `$reply` its reason |
+| A page of a scan or a count that not every shard answered | SearchRequestFailedException 6300: `$serverCode` holds the status of success, `$errorType` and `$reply` come from the first shard that failed, empty when the answer names none |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302: `$result` counts what took effect, `$failures` the error types by position |
 | An answer that is not a JSON object of the expected shape | UnexpectedSearchReplyException 6307, with its `ReplyShape` and the field |
 | No host answers | ConnectionFailedException 6200 for a read, ConnectionLostException 6201 for a write |
@@ -367,9 +374,9 @@ of time.
 | Send | `rawcommand()` | `executeCommand(new RawCommand(...))` |
 | nil | false → null; `OPT_NULL_MULTIBULK_AS_NULL` for arrays | null |
 | Error reply | false and `getLastError()`, or a RedisException on a healthy connection → KeyValueCommandFailedException | ServerException, or an error response inside EXEC → KeyValueCommandFailedException |
-| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command | any other Predis exception → 6201; reopened on the next command |
+| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command, never by phpredis itself (`OPT_MAX_RETRIES` 0) | any other Predis exception → 6201; reopened on the next command |
 | Credentials | `auth()` with a password or `[username, password]` | `username`, `password` parameters, sent on connect |
-| Persistent | `pconnect()` with id `kariricode-nosql:{database}:{username}` | `persistent` parameter with the same id |
+| Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id | `persistent` parameter with the id `kariricode-nosql:{database}:{username}`, then ECHO: a socket that answers something else is closed and replaced |
 | Sentinel | `SENTINEL get-master-addr-by-name` through `rawcommand()` on each Sentinel in turn | the same command through a Predis client per Sentinel |
 
 ConnectionRegistry holds named connections (names of letters, digits,
@@ -449,8 +456,9 @@ opens, and a failure while iterating is thrown without an event. A
 transaction reports its operations, not the commit. RestSearchClient
 reports one event per operation, named after it (`index`, `search`,
 `bulk`); a scan reports `scan` for its first page, `scroll` for each
-page after it and `clearScroll` at its end. No event carries a body, an
-id or a query.
+page after it and `clearScroll` at its end. No event has a field for a
+body, an id or a query, but the exception of CommandFailed holds the
+server's text (§7), which can repeat them.
 
 ## 9. ARFA 1.3
 
@@ -478,11 +486,11 @@ Pure: `ReturnDocument`, mapped to the library's constants.
 | Package | Relation |
 |---|---|
 | kariricode/contract ^2.14.1 | exception families |
-| kariricode/exception ^2.1.4 | code table, family bases |
+| kariricode/exception ^3.0 | code table, family bases |
 | psr/event-dispatcher ^1.0 | events |
 | ext-redis, predis/predis ^3.0 | suggested Key-Value drivers |
 | ext-mongodb ^2.5, mongodb/mongodb ^2.5 | suggested Document driver and library |
-| kariricode/service-client ^5.0 | the HTTP transport of HttpSearchConnection (`Transport`, `HttpTransport`, `ServiceEndpoint`) |
+| kariricode/service-client ^6.0 | the HTTP transport of HttpSearchConnection (`Transport`, `HttpTransport`, `ServiceEndpoint`) |
 | kariricode/queue, kariricode/cache, kariricode/tenancy | may use the Key-Value family (streams, strings, prefixes) |
 
 ## 11. Security
@@ -505,8 +513,9 @@ server and take code, never input; servers that need none of them run
 with server-side JavaScript off.
 
 Search bodies are JSON written by `json_encode()`, never query text
-joined from strings; names and ids are checked and percent-encoded in
-paths, so a value cannot change the API a request reaches (§5.5).
+joined from strings; names are checked, ids are checked and
+percent-encoded, so a value cannot change the API or the index a request
+reaches (§5.5).
 Inside the DSL, three things take more than values: `script` (Painless,
 in queries, updates and aggregations) is code, built from constants
 with values passed as `params`; `query_string` parses its text as
@@ -519,6 +528,16 @@ from the application, never from input (CWE-943, V1.2.4).
 The prefix scopes every key and channel, on both drivers (V8.4.1);
 DBSIZE and FLUSHDB are refused under a prefix. A Lua script can still
 name keys outside the prefix in its body.
+
+A persistent connection never works in the database or as the user of
+the connection that used the socket before (V8.4.1), nor in a transaction
+or with a reply that a request left there when it ended half-way: §6 says
+how each driver keeps them apart. Through Predis, the keys that request
+watched stay watched with a Predis before 3.9.0 or a Redis before 6.2, so
+the next transaction can throw 6263 once, and a user without permission
+for ECHO gets a new socket each time. Code outside this package that calls
+phpredis's `pconnect()` with the same host and port shares its pool and
+finds the socket as this package left it.
 
 A Document connection uses one database; collection names are checked
 (§4.6). `runCommand()` and aggregation stages such as `$lookup` and
@@ -534,13 +553,15 @@ application gives it.
 
 ### 11.3 Credentials
 
-Passwords are `#[\SensitiveParameter]`, masked in `__debugInfo()` and
-never in messages; the endpoint (host and port, or the MongoDB
-connection string, which holds no credential) is. The server's error
-text, which can repeat keys and arguments, is kept out of messages
-(§7). Search credentials travel in the Authorization header only, never
-in a URL (V14.2.1), and only over https unless every host is the
-loopback (§5.2).
+Passwords are `#[\SensitiveParameter]`, also where a connection passes
+them on, so PHP leaves them out of stack traces; they are masked in
+`__debugInfo()` and never in messages; the endpoint (host and port, or
+the MongoDB connection string, which holds no credential) is. The
+server's error text, which can repeat keys and arguments, is kept out of
+messages (§7). An exception of Predis holds its connection with the
+password, so a dump of an exception can show it. Search credentials
+travel in the Authorization header only, never in a URL (V14.2.1), and
+only over https unless every host is the loopback (§5.2).
 
 ### 11.4 Fail closed
 
@@ -550,9 +571,12 @@ loopback (§5.2).
 | Reply of another shape | UnexpectedReplyException, never cast |
 | Invalid argument | ArgumentException before sending |
 | Watched key changed | TransactionException 6263 |
+| Connection lost after WATCH or inside a transaction | ConnectionException 6201; the transaction does not run, unless EXEC was on its way |
 | Failure inside EXEC | TransactionException 6262 |
 | Group exists | `xGroupCreate()` false; any other failure thrown |
 | No Sentinel answers | ConnectionException 6202 |
+| A server that refuses to clear a pooled socket (RESET, before Redis 6.2) | ConnectionException 6200, never the state of another connection |
+| A persistent socket that a request left half-way | cleared (phpredis) or replaced (Predis) before the first command |
 | Unknown connection name | ConnectionNotFoundException 6372 |
 | Unacknowledged MongoDB write (`w: 0`) | ConfigurationException 6370 when the parameters are built |
 | Duplicate key | DuplicateKeyException 6221, never a count of 0 |
@@ -563,7 +587,7 @@ loopback (§5.2).
 | Missing GridFS file | FileNotFoundException 6227 |
 | Document of another shape | UnexpectedReplyException 6228, never cast |
 | Search error answer | the coded exception of §5.6, never false, 0 or an empty result |
-| A shard that fails during a search | the search fails (`allow_partial_search_results=false`) |
+| A shard that does not answer a search, a page of a scan or a count | CommandFailedException 6300, never part of the hits or of the count |
 | A search past its `timeout` | OperationTimedOutException 6303, never part of the hits |
 | A write to a document that changed since it was read | VersionConflictException 6301 |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302 with what took effect |
@@ -581,25 +605,28 @@ The suites' `fail-closed` group holds these cases.
 | Arguments as bulk strings; prefix escaped in SCAN | V1.2.4 |
 | Scripts from the application only (documented) | V1.3.2 |
 | Prefix on every key; whole-database commands refused | V8.4.1 |
-| No values or credentials in messages and dumps | V16.2.5 |
+| No values in messages; no credentials in messages, stack traces and dumps of the parameters | V16.2.5 |
 | Errors thrown, never turned into values | V16.5.3 |
 | BSON documents, never query text; operator injection documented | V1.2.4 |
 | TLS to MongoDB, certificate checks always on | V12.3.1 |
 | TLS to the Redis store | V12.3.1: not offered (§13) |
-| Search bodies by `json_encode()`; names and ids checked and encoded | V1.2.4 |
+| Search bodies by `json_encode()`; names checked, ids checked and encoded | V1.2.4 |
 | Search credentials in the Authorization header, never in a URL | V14.2.1 |
 | Search credentials over https unless the host is the loopback | V12.3.1 |
 
 ## 12. Quality Gates
 
-KaririCode Specification 4.8.1 §29.1 through kcode 1.9.0 (ADR-011); the
-record is `docs/quality/QD-V480-COMPLIANCE.md`. The lanes `nosql-keyvalue`
+KaririCode Specification 4.11.0 §29.1 through the DevKit release that
+`.github/workflows/ci.yml` names (ADR-011); the record of 6.1.0 is
+`docs/quality/QD-V4110-COMPLIANCE.md`. The lanes `nosql-keyvalue`
 and `nosql-search` keep the speed of the two clients within 1% of their
-baseline (§13.4, ADR-023). The Document suites run
-against MongoDB 9.0.9 as a one-node replica set with test commands on,
-and the mutation gate runs one mutant at a time (ADR-017). The Search
-suite runs against Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node
-each, through service-client's HttpTransport (ADR-020, ADR-021).
+baseline (§13.4, ADR-023). The Key-Value suite runs both drivers against
+the Redis server that `NOSQL_REDIS_HOST` names, and is skipped without
+it. The Document suites run against MongoDB 9.0.9 as a one-node replica
+set with test commands on, and the mutation gate runs one mutant at a
+time (ADR-017). The Search suite runs against Elasticsearch 9.6.0 and
+OpenSearch 3.10.1, one node each, through service-client's HttpTransport
+(ADR-020, ADR-021).
 
 ## 13. Known Limitations
 
@@ -611,8 +638,8 @@ each, through service-client's HttpTransport (ADR-020, ADR-021).
 | L-4 | No SUBSCRIBE/PSUBSCRIBE; PUBLISH only | a subscriber with its own connection is added |
 | L-5 | Master discovery happens when a connection opens | — (by design, ADR-009) |
 | L-6 | Events share no marker with kariricode/database | a shared marker exists in kariricode/contract |
-| L-7 | `PredisConnection` needs psr/http-message 2: every Predis 3 release (3.0.0 to 3.8.0) accepts psr/http-message 1, but its stream connection then fails to load with a fatal error when it opens | Predis narrows its constraint or loads with psr/http-message 1 |
-| L-8 | Verified end to end on Redis 7.0.15 only: Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | a run against Redis 7.4 or later and Valkey |
+| L-7 | With a Predis before 3.8.1, `PredisConnection` needs psr/http-message 1.1 or later: those releases accept 1.0, but their stream connection then fails to load with a fatal error when it opens; later releases refuse 1.0 | the library stops accepting a Predis before 3.8.1 |
+| L-8 | Verified end to end on Redis 7.0.15; connections and transactions also on Redis 7.4.10, by the suite of §12. Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | an end-to-end run against Redis 7.4 or later and Valkey |
 | L-9 | No change streams, client-side field level encryption or Queryable Encryption, and no client-side operation timeout (`timeoutMS`) | each gets its own decision |
 | L-10 | The Document family is verified on MongoDB 9.0.9 as a one-node replica set: sharded clusters, older servers and Atlas are not tested | runs against them |
 | L-11 | The Search family is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off: clusters of several nodes, older servers, TLS and the servers' security features are not exercised (the Authorization header is checked by the unit suites) | runs against them |
@@ -669,7 +696,7 @@ each, through service-client's HttpTransport (ADR-020, ADR-021).
 - Elasticsearch REST API reference: "Document APIs", "Bulk API", "Search
   API", "Scroll API", "Count API", "Delete by query API", "Index APIs",
   "Aliases", "Index templates", "Optimistic concurrency control";
-  OpenSearch API reference; kariricode/service-client 4.2; RFC 9110;
+  OpenSearch API reference; kariricode/service-client 6.0; RFC 9110;
   RFC 7617.
 - MongoDB Driver specifications: "CRUD", "Connection String", "URI
   Options", "Server Selection", "Retryable Writes", "Retryable Reads",

@@ -30,8 +30,35 @@ use KaririCode\NoSql\Exception\CommandFailedException;
  *
  * Example:
  *
- *     $connection->execute('SET', ['app:greeting', 'hello', 'EX', '60']); // true
- *     $connection->execute('GET', ['app:greeting']);                       // 'hello'
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // an in-memory connection, enough for a client that only sets and gets
+ * $memory = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     private array $keys = [];
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         if ($command === 'SET') {
+ *             $this->keys[$arguments[0]] = $arguments[1];
+ *
+ *             return true;
+ *         }
+ *
+ *         return $this->keys[$arguments[0]] ?? null;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($memory, prefix: 'app:');
+ * $redis->set('greeting', 'hello');
+ *
+ * assert($memory->execute('GET', ['app:greeting']) === 'hello');
+ * ```
  *
  * References: ADR-003; ADR-012; Redis protocol specification (RESP2).
  *

@@ -26,8 +26,28 @@ use KaririCode\NoSql\Enum\ListPosition;
  *
  * Example:
  *
- *     $redis->rPush('jobs', 'job-1', 'job-2');
- *     [$queue, $job] = $redis->blPop(['jobs'], 5.0) ?? [null, null];
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return $command === 'BLPOP' ? ['jobs', 'job-1'] : 2;
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * $redis->rPush('jobs', 'job-1', 'job-2');
+ *
+ * assert($redis->blPop(['jobs'], 5.0) === ['jobs', 'job-1']);
+ * ```
  *
  * References: ADR-002; Redis commands LPUSH, RPUSH, LPOP, RPOP, LRANGE,
  * LLEN, LINDEX, LINSERT, LREM, LSET, LTRIM, BLPOP, BRPOP.

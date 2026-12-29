@@ -25,8 +25,31 @@ namespace KaririCode\NoSql\Contract\KeyValue;
  *
  * Example:
  *
- *     $version = $redis->info('server')['redis_version'];
- *     [$seconds, $microseconds] = $redis->time();
+ * ```php
+ * use KaririCode\NoSql\Contract\KeyValue\RedisConnection;
+ * use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
+ *
+ * // stands in for a Redis server: it answers as Redis would
+ * $server = new class implements RedisConnection {
+ *     public function connect(): void {}
+ *     public function disconnect(): void {}
+ *     public function isConnected(): bool { return true; }
+ *     public function ping(): bool { return true; }
+ *
+ *     public function execute(string $command, array $arguments): array|string|int|bool|null
+ *     {
+ *         return match ($command) {
+ *             'INFO' => "# Server\r\nredis_version:7.4.1\r\n",
+ *             'TIME' => ['1800000000', '250000'],
+ *             default => true,
+ *         };
+ *     }
+ * };
+ * $redis = new RedisKeyValueClient($server);
+ *
+ * assert($redis->info('server')['redis_version'] === '7.4.1');
+ * assert($redis->time()[0] === 1_800_000_000);
+ * ```
  *
  * References: ADR-015; Redis commands PING, INFO, DBSIZE, FLUSHDB, TIME.
  *

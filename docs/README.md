@@ -100,7 +100,7 @@ named is skipped.
 composer install     # the runtime and Predis, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed tests
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 composer perf-cachegrind  # the instruction lanes of §13.4, under Valgrind
 ```
@@ -122,7 +122,7 @@ in [docs/adr](adr), the specification in [docs/spec](spec).
 - [SPEC-001: kariricode/nosql 6.1.0](spec/SPEC-001-nosql.md)
 - [Architecture decision records](adr) (23)
 - [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md): gate results of 6.1.0 against Specification 4.11.0
-- [QD-V4103-COMPLIANCE: 6.0.2 verification record](quality/QD-V4103-COMPLIANCE.md)
+- [QD-V4103-COMPLIANCE: the 6.0.2 candidate, never released](quality/QD-V4103-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/nosql](quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/nosql](quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/nosql 4.0.0](quality/QD-V433-COMPLIANCE.md)

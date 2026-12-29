@@ -67,7 +67,10 @@ phpredis turned error replies into false.
 
 - A persistent phpredis connection to a server without RESET (before Redis
   6.2) fails with ConnectionFailedException 6200. 6.0.1 connected, and could
-  work in the database or as the user of another connection.
+  work in the database or as the user of another connection. Where phpredis's
+  pools are off (`redis.pconnect.pooling_enabled=0`), two connections that one
+  process holds with the same server, database and user share one socket, as
+  before, and the RESET of the second now ends the WATCH of the first.
 - A phpredis connection that was lost, also one that the server closed while
   it was idle, throws ConnectionLostException 6201 once, as Predis does. In
   6.0.1 phpredis opened another one by itself, without the watched keys and

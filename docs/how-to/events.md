@@ -24,3 +24,8 @@ take the same dispatcher (`events:`) and report one event per
 operation, named after it (`insertOne`, `find`, `upload`, `search`,
 `bulk`; a scan's later pages are `scroll`), never with its filter,
 query, ids or documents.
+
+An exception that a listener throws reaches your code, as PSR-14 says,
+although the command has run. Inside `transaction()` of the Redis client,
+before EXEC, the client sends DISCARD first, so nothing of the transaction
+runs and the connection can be used again.

@@ -29,6 +29,7 @@ use KaririCode\NoSql\ValueObject\StreamInfo;
 use KaririCode\NoSql\ValueObject\StreamReadOptions;
 use KaririCode\NoSql\ValueObject\StreamTrim;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Throwable;
 
 // ── KeyValue: RedisKeyValueClient ────────────────────────────────────
 // The key-value client: builds each command, sends it, decodes it.
@@ -869,14 +870,18 @@ final readonly class RedisKeyValueClient implements KeyValueClient
             throw InvalidCommandArgumentException::emptyTransaction();
         }
 
-        $this->status(new Command('MULTI'));
+        $started = microtime(true);
+        $reply = $this->multi($started);
 
         try {
+            $this->events?->dispatch(new CommandExecuted('MULTI', self::since($started)));
+            Replies::status('MULTI', $reply);
+
             foreach ($commands as $command) {
                 Replies::queued(command: $command->name, reply: $this->send($command));
             }
-        } catch (NoSqlException $error) {
-            // A command the server refused to queue: leave MULTI before reporting it.
+        } catch (Throwable $error) {
+            // The server refused to queue a command, or a listener of the events threw: leave MULTI before reporting it.
             $this->discard();
 
             throw $error;
@@ -933,12 +938,30 @@ final readonly class RedisKeyValueClient implements KeyValueClient
         return $replies === null ? throw TransactionAbortedException::watchedKeyChanged() : Replies::values('EXEC', $replies);
     }
 
+    /**
+     * MULTI, with the event of its failure only. The caller dispatches the
+     * event of its success where a listener that throws can no longer leave
+     * the transaction open: open, it would take the next commands.
+     *
+     * @return true|int|string|list<mixed>|null
+     */
+    private function multi(float $started): bool|int|string|array|null
+    {
+        try {
+            return $this->connection->execute('MULTI', []);
+        } catch (NoSqlException $error) {
+            $this->events?->dispatch(new CommandFailed(command: 'MULTI', durationMs: self::since($started), exception: $error));
+
+            throw $error;
+        }
+    }
+
     private function discard(): void
     {
         try {
             $this->send(new Command('DISCARD'));
-        } catch (NoSqlException) {
-            // The connection is gone, and the queued commands with it.
+        } catch (Throwable) {
+            // The connection is gone, and the queued commands with it; or a listener threw after DISCARD ran.
         }
     }
 

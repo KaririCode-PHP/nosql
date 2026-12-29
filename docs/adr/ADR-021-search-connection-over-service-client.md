@@ -102,12 +102,12 @@ password to anyone on the path.
 ## Amendment — service-client 6 (2026-12-29)
 
 Since 6.1.0 the package requires kariricode/service-client ^6.0, whose
-transports report an answer that stops before its end instead of returning the
-part that arrived. The connection treats it as a host that does not answer: a
-request that only reads passes to the next host, and any other ends in
-ConnectionLostException 6201. 6.0.1 with service-client 5 could take the part
-for the whole; refusing it within 6.x is an exception to Specification 4.11.0
-§32.3, made to correct a wrong result.
+transports report an answer that stops before its end, or whose headers or
+length are malformed, instead of returning what arrived. The connection treats
+it as a host that does not answer: a request that only reads passes to the next
+host, and any other ends in ConnectionLostException 6201. 6.0.1 with
+service-client 5 could take the part for the whole; refusing it within 6.x is an
+exception to Specification 4.11.0 §32.3, made to correct a wrong result.
 
 ## Consequences
 

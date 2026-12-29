@@ -30,7 +30,7 @@ cd nosql
 composer install     # the runtime and Predis, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed tests
 composer perf-cachegrind  # the instruction lanes, under Valgrind
 ```
 
@@ -120,7 +120,7 @@ that exact name afterwards.
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
 | Complexity (§13) | `composer complexity` (`kcode complexity`) | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
-| Security | `composer security` (`kcode secret:scan`) | valid manifest and lock, no advisories in either lock, no secrets |
+| Security | `composer security` (`kcode secret:scan`, `kcode test --group=fail-closed`) | valid manifest and lock, no advisories in either lock, no secrets, the `fail-closed` tests OK |
 | SBOM | `composer sbom` (`kcode sbom`) | CycloneDX 1.5 written to `sbom.cdx.json` |
 | Instruction lanes (§13.4) | `composer perf-cachegrind` (`kcode perf:cachegrind`) | `nosql-keyvalue` and `nosql-search` within 1% of `tools/quality/devkit-instructions.json`, in the `opcache` and `jit` modes (ADR-023) |
 

@@ -288,7 +288,7 @@ without replacing the client when moving between the supported search engines.
 
 - No TLS to Redis, no Redis Cluster and no subscriptions, only `PUBLISH` ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations), [ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
 - Verified on Redis 7.0.15; connections and transactions also on Redis 7.4.10. Valkey has not been run, and the expiry of a hash field, which needs Redis 7.4 or Valkey 9.0, is checked by unit tests alone ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations)).
-- Persistent connections through phpredis need Redis 6.2 or later ([Connections, Sentinel and health](docs/how-to/key-value.md#connections-sentinel-and-health)).
+- Persistent connections through phpredis need Redis 6.2 or later. From Predis 3.1 on, and through phpredis with `redis.pconnect.pooling_enabled=0`, two persistent connections of one process with the same server, database and user share one socket, and with it one `watch()` ([Connections, Sentinel and health](docs/how-to/key-value.md#connections-sentinel-and-health)).
 - With Sentinel, the primary is discovered when a connection opens: after a failover, the next connection finds the new one ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
 - Redis does not roll back: when a command fails inside a transaction, the others have run, and the client throws ([ADR-016](docs/adr/ADR-016-transactions-and-the-generic-command.md)).
 - A key prefix separates names; it is not an access rule ([ADR-015](docs/adr/ADR-015-the-key-prefix-belongs-to-the-client.md)).
@@ -373,11 +373,11 @@ The 105 public types tagged `@api` are covered: within 6.x, a release does not r
 
 6.1.0 makes five exceptions, for security and to correct wrong results:
 
-- A persistent connection through phpredis needs Redis 6.2 or later, or Valkey; an older server fails with `ConnectionFailedException` ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
+- A persistent connection through phpredis needs Redis 6.2 or later, or Valkey; an older server fails with `ConnectionFailedException`. Where `redis.pconnect.pooling_enabled` is off, opening such a connection also ends the `watch()` of another one that the process holds with the same server, database and user ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
 - phpredis no longer replaces a lost connection by itself: the command that meets it throws `ConnectionLostException`, also when the server closed the connection while it was idle ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
 - The names of indexes, aliases and templates, and the patterns of reads, may not hold `%` ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
 - `scan()` and `count()` throw `SearchRequestFailedException` when a shard did not take part ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
-- An answer of the search cluster that stops before its end is a failure, not a shorter answer ([ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md)).
+- An answer of the search cluster that stops before its end, or whose headers or length are malformed, is a failure, not a shorter answer ([ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md)).
 
 Internal and experimental types are outside this promise. See the [upgrade guide](docs/how-to/upgrade.md).
 
@@ -394,7 +394,7 @@ extensions that the integration suites need.
 composer install          # the runtime and the drivers' libraries, from composer.lock
 kcode init                # the toolchain pinned in devkit.php, into .kcode/
 composer check            # style, PHPStan, Psalm, complexity, the suites, mutation
-composer security         # validate, audit of both locks, secret scan
+composer security         # validate, audit of both locks, secret scan, fail-closed tests
 composer sbom             # CycloneDX 1.5 to sbom.cdx.json
 composer perf-cachegrind  # the instruction lanes, under Valgrind
 ```

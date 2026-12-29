@@ -41,7 +41,10 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
  * database and the user, so a persistent connection sends RESET first:
  * the socket is then in database 0, as the default user, outside any
  * transaction and with no key watched. A server that refuses RESET fails
- * the connection.
+ * the connection. Where its pools are off
+ * (redis.pconnect.pooling_enabled=0), two connections that one process
+ * holds with the same parameters share one socket, and the RESET of the
+ * second ends the WATCH of the first: open one and share it.
  *
  * Preconditions: ext-redis 6.1 or later is loaded (the first release
  * that builds on PHP 8.4); for persistent connections, Redis 6.2 or

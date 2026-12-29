@@ -92,7 +92,7 @@ application ─► RestSearchClient ─► names, ids checked; JSON bodies ─�
 | A failure taken for a value | error replies throw `CommandFailedException`; replies of another shape throw `UnexpectedReplyException`; aborted and partly failed transactions throw; invalid arguments fail before sending | — | V16.5.3 |
 | A lost connection hiding a write | a broken connection throws 6201, saying the command may or may not have run; nothing is retried automatically | the caller decides whether the command can run again | V16.5.3 |
 | Credentials and values in logs and dumps | passwords are `#[\SensitiveParameter]`, also where the connection passes them on, so they stay out of stack traces, and masked in `__debugInfo()`; messages name endpoints, commands, sizes and the kind of an error reply, never the server's text, which can repeat keys and arguments; events name the command, never its keys or values | the driver's own exception, the previous one, holds its message, and with Predis also the connection with its password: log messages, never a dump of an exception; `CommandFailedException::$reply` holds the server's text; the `CommandFailed` event carries that exception | V16.2.5 |
-| A pooled socket reused for another database or user | Predis keys its persistent sockets by database and user; phpredis pools them by host and port, so the connection sends RESET before it uses one: database 0, the default user, no MULTI or WATCH left. A server that refuses RESET fails the connection (6200) | persistent connections through phpredis need Redis 6.2 or later; code of yours that calls `pconnect()` with the same host and port shares the pool and finds the socket as this package left it | V8.4.1 |
+| A pooled socket reused for another database or user | Predis keys its persistent sockets by database and user; phpredis pools them by host and port, so the connection sends RESET before it uses one: database 0, the default user, no MULTI or WATCH left. A server that refuses RESET fails the connection (6200) | persistent connections through phpredis need Redis 6.2 or later; code of yours that calls `pconnect()` with the same host and port shares the pool and finds the socket as this package left it; from Predis 3.1 on, and through phpredis with `redis.pconnect.pooling_enabled=0`, two persistent connections of one process with the same server, database and user share one socket, `watch()` included: open one and share it, or turn `persistent` off where keys are watched | V8.4.1 |
 | What a request that ended half-way left on a persistent socket | an open transaction or an unread reply never reaches the next request: RESET clears the socket for phpredis; `PredisConnection` asks for an ECHO when it opens and replaces a socket that answers something else | with a Predis before 3.9.0 or a Redis before 6.2, the keys that request watched stay watched through Predis, so the next transaction can throw 6263 once | V16.5.3 |
 | Traffic read on the network (Redis) | — | TLS (`rediss://`) is not offered: keep the store on a private network or behind a TLS tunnel | V12.3.1 |
 | An operator in a MongoDB filter | filters, updates and pipelines are BSON documents, never query text; collection, field, bucket, index and command names are checked before sending | an array from input that reaches a filter can carry an operator (`['$ne' => '']`): cast input to the type it should have | V1.2.4 |
@@ -106,7 +106,7 @@ application ─► RestSearchClient ─► names, ids checked; JSON bodies ─�
 | A pattern deleting indexes | every API that acts on one index, alias or template takes one exact name; `deleteIndex('logs-*')` is refused before sending (OpenSearch would delete every match) | `request()` sends whatever path the application gives it | — |
 | A search failure taken for a value | error answers throw coded exceptions; a search, each page of a scan and a count refuse partial results; `timed_out` throws 6303; a version conflict throws 6301; bulk failures come by position with what took effect (6302); a 429 throws 6304 with Retry-After | — | V16.5.3 |
 | A lost answer hiding a search write | a write that gets no answer throws 6201 and is never sent to another host | the caller decides whether the write can run again | V16.5.3 |
-| Search credentials in URLs, messages and logs | credentials go in the Authorization header only; hosts with credentials in them are refused; the hosts, the password and the key are `#[\SensitiveParameter]`, so they stay out of stack traces, and the last two are masked in dumps; messages name the hosts and the operation, never a path, which can hold ids | the transport's exception, the previous one, holds its own message | V14.2.1, V16.2.5 |
+| Search credentials in URLs, messages and logs | credentials go in the Authorization header only; hosts with credentials in them are refused; the hosts, the password and the key are `#[\SensitiveParameter]`, so they stay out of stack traces, and the last two are masked in dumps; messages name the hosts and the operation, never a path, which can hold ids | the transport's exception, the previous one, holds its own message, and the arguments in its trace hold the request with its Authorization header: log messages, never a dump of an exception | V14.2.1, V16.2.5 |
 | Traffic read on the network (Search) | service-client's HttpTransport verifies the peer and its name and never follows a redirect, so credentials never reach another origin; credentials over plain HTTP to any host but the loopback are refused | plain HTTP without credentials is allowed; the certificate authority is PHP's OpenSSL setting (`openssl.cafile`, `openssl.capath`) | V12.3.1 |
 | A request held by a cluster that does not answer | the transport's time limit, 30 seconds by default, and its size limit for an answer, 16 MiB by default | — | — |
 | Shared state between requests | the client and the registry are immutable; the only mutable state is each driver's open client and the search connection's host in use, checked by the conformance suite | `watch()` holds for the connection: watch, read and transaction run in sequence | V15.4 |
@@ -159,7 +159,8 @@ The declared level is 2. The controls above map to these tests:
   nodes only.
 - `composer security` validates the manifest and the lock, audits the
   lock and the toolchain lock (`.kcode/composer.lock`) for advisories,
-  and scans the tree for secrets (`kcode secret:scan`).
+  scans the tree for secrets (`kcode secret:scan`) and runs the
+  `fail-closed` tests.
 - `composer sbom` writes a CycloneDX 1.5 document (`kcode sbom`); CI
   keeps it as a build artifact.
 - The toolchain is pinned in `devkit.php`; CI installs the DevKit release
@@ -172,7 +173,10 @@ The declared level is 2. The controls above map to these tests:
 
 - Give each tenant or module its own prefix, and its own ACL user where
   the store supports it (`username`), with key patterns that match the
-  prefix.
+  prefix. Give the connection the password of that user too: with an empty
+  one it does not sign in, and works as the default user of the server. When
+  every client has a user of its own, turn the default user off (`ACL SETUSER
+  default off`): a connection without a valid user and password then fails.
 - Load scripts once (`scriptLoad()`) from constants and run them by SHA1;
   never build a script from input.
 - Keep the store on a private network or behind a TLS tunnel until TLS

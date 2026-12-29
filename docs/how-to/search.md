@@ -138,7 +138,7 @@ $connections->healthCheck();                                 // ['search' => tru
 | Setting | Behaviour |
 |---|---|
 | Hosts | base URLs, `http://127.0.0.1:9200` by default; GET, HEAD, searches, counts and mget pass to the next host when one does not answer; writes go to one host |
-| Credentials | `username` and `password` (Basic) or `apiKey` (`ApiKey`), only in the Authorization header, never in a URL; https unless every host is the loopback |
+| Credentials | `username` and `password` (Basic) or `apiKey` (`ApiKey`), only in the Authorization header, never in a URL; https unless every host is the loopback. Log the message of an exception, not a dump of it: the arguments in the trace of its cause hold the request with that header |
 | Time limit, size of an answer | the transport's: 30 seconds and 16 MiB with the default HttpTransport |
 | TLS | the peer and its name are always verified, against the certificates PHP's OpenSSL trusts (`openssl.cafile`, `openssl.capath` or the system's store); a cluster with a private authority needs it there |
 

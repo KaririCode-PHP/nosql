@@ -74,7 +74,14 @@ final readonly class SearchConnectionParams
             throw InvalidOptionException::noSearchHosts();
         }
 
-        $this->endpoints = array_map(self::endpointOf(...), $hosts);
+        $endpoints = [];
+
+        foreach ($hosts as $host) {
+            // Not array_map(): a trace shows its arguments, and a host that is refused can hold credentials.
+            $endpoints[] = self::endpointOf($host);
+        }
+
+        $this->endpoints = $endpoints;
         $this->hosts = array_map(static fn(ServiceEndpoint $endpoint): string => $endpoint->baseUri(), $this->endpoints);
         self::checkCredentials(username: $username, password: $password, apiKey: $apiKey);
 

@@ -30,7 +30,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use RuntimeException;
+use Throwable;
 
 #[CoversClass(RedisKeyValueClient::class)]
 #[CoversClass(CommandExecuted::class)]
@@ -556,6 +558,62 @@ final class RedisKeyValueClientTest extends TestCase
     }
 
     #[Test]
+    public function aMultiAnsweredWithoutAStatusIsReportedAndLeft(): void
+    {
+        $connection = new RecordingConnection(1, true);
+
+        try {
+            (new RedisKeyValueClient($connection))->transaction(new Command('PING'));
+            self::fail('The reply was accepted.');
+        } catch (UnexpectedReplyException) {
+            self::assertSame(['MULTI', 'DISCARD'], $connection->lines());
+        }
+    }
+
+    /** @param list<string> $sent */
+    #[Test]
+    #[DataProvider('listenersThatThrow')]
+    #[Group('fail-closed')]
+    public function aListenerThatThrowsNeverLeavesTheTransactionOpen(int $event, bool $ofThisPackage, array $sent): void
+    {
+        $away = new RuntimeException('The metrics server is away.');
+        $failure = $ofThisPackage ? ConnectionLostException::whileRunning(driver: 'Predis', command: 'INCR', previous: $away) : $away;
+        $connection = new RecordingConnection(true, true, true, true);
+        $listener = new class ($event, $failure) implements EventDispatcherInterface {
+            private int $seen = 0;
+
+            public function __construct(private readonly int $first, private readonly Throwable $failure) {}
+
+            /** Throws at this event and at every later one, the event of DISCARD among them. */
+            #[\Override]
+            public function dispatch(object $event): object
+            {
+                return ++$this->seen < $this->first ? $event : throw $this->failure;
+            }
+        };
+
+        try {
+            (new RedisKeyValueClient($connection, events: $listener))->transaction(new Command('SET', [new Key('a'), 'x']), new Command('INCR', [new Key('b')]));
+            self::fail('The exception of the listener was hidden.');
+        } catch (Throwable $error) {
+            self::assertSame($failure, $error);
+        }
+
+        // Left open, the transaction would take the next commands: set() would return and store nothing.
+        self::assertSame($sent, $connection->lines());
+    }
+
+    /** @return iterable<string, array{int, bool, list<string>}> the event at which the listener throws, whether it throws a failure of this package, and what is sent */
+    public static function listenersThatThrow(): iterable
+    {
+        foreach (['its own exception' => false, 'a failure of this package' => true] as $kind => $ofThisPackage) {
+            yield "at MULTI, {$kind}" => [1, $ofThisPackage, ['MULTI', 'DISCARD']];
+            yield "at the first command, {$kind}" => [2, $ofThisPackage, ['MULTI', 'SET a x', 'DISCARD']];
+            yield "at the last command, {$kind}" => [3, $ofThisPackage, ['MULTI', 'SET a x', 'INCR b', 'DISCARD']];
+        }
+    }
+
+    #[Test]
     public function anExecReplyThatIsNotAListIsReported(): void
     {
         $this->expectExceptionObject(UnexpectedKeyValueReplyException::forCommand(command: 'EXEC', expected: ReplyShape::List, reply: 'OK'));
@@ -592,6 +650,36 @@ final class RedisKeyValueClientTest extends TestCase
         self::assertGreaterThanOrEqual(0.0, $events->events[1]->durationMs);
         self::assertLessThan(1000.0, $events->events[1]->durationMs);
         self::assertStringNotContainsString('secret', serialize($events->events));
+    }
+
+    #[Test]
+    public function aMultiThatFailsIsReportedOnce(): void
+    {
+        $events = new RecordingDispatcher();
+        $failure = KeyValueCommandFailedException::errorReply('MULTI', 'ERR MULTI calls can not be nested');
+
+        try {
+            (new RedisKeyValueClient(new RecordingConnection($failure), events: $events))->transaction(new Command('PING'));
+            self::fail('The failure was hidden.');
+        } catch (CommandFailedException) {
+            self::assertCount(1, $events->events);
+            self::assertInstanceOf(CommandFailed::class, $events->events[0]);
+            self::assertSame(['MULTI', $failure], [$events->events[0]->command, $events->events[0]->exception]);
+            self::assertGreaterThanOrEqual(0.0, $events->events[0]->durationMs);
+        }
+    }
+
+    #[Test]
+    public function aTransactionReportsMultiEachCommandAndExec(): void
+    {
+        $events = new RecordingDispatcher();
+
+        (new RedisKeyValueClient(new RecordingConnection(true, true, [true]), events: $events))->transaction(new Command('SET', [new Key('a'), 'x']));
+
+        self::assertContainsOnlyInstancesOf(CommandExecuted::class, $events->events);
+        self::assertSame(['MULTI', 'SET', 'EXEC'], array_column($events->events, 'command'));
+        self::assertGreaterThanOrEqual(0.0, $events->events[0]->durationMs);
+        self::assertLessThan(1000.0, $events->events[0]->durationMs);
     }
 
     #[Test]

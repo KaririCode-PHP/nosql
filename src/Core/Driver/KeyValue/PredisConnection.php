@@ -39,9 +39,11 @@ use Predis\Response\ServerException;
  * EXEC, which Predis returns as an object in the list. The connection
  * opens on first use, authenticating and selecting the database as it
  * does; with a SentinelConfig it asks each Sentinel for the master
- * first. A persistent connection is shared per database and user. It
- * asks for an echo when it opens, and closes and replaces a socket that
- * a request left half-way.
+ * first. A persistent connection is shared per database and user: from
+ * Predis 3.1 on, two of them that one process holds at the same time, with
+ * the same parameters, use one socket, and with it one WATCH, so open one
+ * and share it. It asks for an echo when it opens, and closes and replaces a
+ * socket that a request left half-way.
  *
  * Preconditions: predis/predis 3.0 or later is installed.
  *

@@ -147,7 +147,7 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
 
 $params = new KeyValueConnectionParams(
     database: 2,
-    username: 'app',            // Redis 6 ACL user
+    username: 'app',            // Redis 6 ACL user; used only with a password
     password: $secret,
     timeout: 2.0,
     readTimeout: 10.0,          // longer than the longest blocking wait
@@ -186,3 +186,11 @@ the socket, through Predis it replaces it. Only a `watch()` can stay behind,
 through a Predis before 3.9.0 or on a Redis before 6.2: the next
 `transaction()` may then throw `TransactionAbortedException` (6263) once, and
 runs when you repeat it.
+
+With `persistent: true`, open one connection for each server, database and user,
+and share it between your clients. Two such connections that one process holds at
+the same time share one socket: through Predis from 3.1 on, and through phpredis
+when `redis.pconnect.pooling_enabled` is off (it is on by default). The second
+can end the `watch()` of the first, whose `transaction()` then runs although the
+key has changed. Where you need two, turn `persistent` off for the one that
+watches keys.

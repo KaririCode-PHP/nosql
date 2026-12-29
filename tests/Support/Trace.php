@@ -32,7 +32,7 @@ final class Trace
         Assert::fail('The operation threw nothing.');
     }
 
-    /** The calls of the package in the traces of the failure and its causes, with whole strings and the elements of arrays, as error trackers show them. */
+    /** The calls of the package, and those of PHP's functions in it, in the traces of the failure and its causes, with whole strings and the elements of arrays, as error trackers show them. */
     public static function ofPackage(Throwable $failure): string
     {
         $calls = '';
@@ -41,7 +41,9 @@ final class Trace
             foreach ($cause->getTrace() as $frame) {
                 $class = $frame['class'] ?? '';
 
-                if (str_starts_with($class, 'KaririCode\NoSql\\') && !str_starts_with($class, 'KaririCode\NoSql\Tests\\')) {
+                $function = $class === '' && str_starts_with($frame['file'] ?? '', dirname(__DIR__, 2) . '/src/');
+
+                if ($function || (str_starts_with($class, 'KaririCode\NoSql\\') && !str_starts_with($class, 'KaririCode\NoSql\Tests\\'))) {
                     $calls .= $class . '::' . $frame['function'] . '(' . implode(', ', array_map(self::describe(...), $frame['args'] ?? [])) . ")\n";
                 }
             }

@@ -6,6 +6,17 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The package declares KaririCode Specification 4.11.1. Its erratum concerns `kariricode/contract`
+  only, so no rule changes here.
+
+### Fixed
+
+- After 127 host names in one process, `DocumentConnectionParams` could keep the process busy
+  without an end, when PHP runs with `opcache.jit=tracing` and is older than 8.4.29 or 8.5.14. The
+  JIT is off by default. PHP lost what the pattern had found (php-src GH-25359).
+
 ## [6.1.0] - 2026-12-29
 
 `composer update kariricode/nosql` alone can leave 6.0.1 in place and report no error, without the

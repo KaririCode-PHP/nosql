@@ -1,7 +1,7 @@
 # Contributing to KaririCode NoSQL
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification 4.11.0**. A pull request is mergeable only
+and the **KaririCode Specification 4.11.1**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -137,7 +137,7 @@ in the [QD-V480 record](docs/quality/QD-V480-COMPLIANCE.md). The `fail-closed` g
 3. No `toArray()`/`fromArray()`/`jsonSerialize()`, no getters without logic
    (public readonly properties instead), no Manager/Helper/Util names, no
    duck typing (`method_exists()` and its kin), no `object` parameters.
-4. No shared mutable state (Specification 4.11.0 §12): the only mutable
+4. No shared mutable state (Specification 4.11.1 §12): the only mutable
    state is each driver's open client and the search connection's host
    in use, and the conformance suite lists it.
 5. A command is built in protocol order as a `Command`; keys are `Key`
@@ -164,14 +164,14 @@ in the [QD-V480 record](docs/quality/QD-V480-COMPLIANCE.md). The `fail-closed` g
    from outside the ecosystem is required: the Search family's HTTP is
    kariricode/service-client's.
 9. Patterns anchor with `\A` and `\z`; comparisons are strict.
-10. Calls with three or more arguments name them (Specification 4.11.0
+10. Calls with three or more arguments name them (Specification 4.11.1
     §30); methods take at most four parameters, with option values where
     Redis or MongoDB take options together.
 
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Specification 4.11.0 §17).
+  side effects, an example and references (Specification 4.11.1 §17).
 - No tautological docs ("Gets the…", "Represents a…") and no
   `{@inheritDoc}`.
 

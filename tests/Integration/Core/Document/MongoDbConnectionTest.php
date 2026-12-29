@@ -133,7 +133,8 @@ final class MongoDbConnectionTest extends MongoDbTestCase
     #[Group('fail-closed')]
     public function aConnectionStringTheDriverRefusesIsAConfigurationError(): void
     {
-        $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop', hosts: ['example.com'], srv: true));
+        // Every version of the driver refuses a name with an empty first part, without asking a name server.
+        $connection = new MongoDbConnection(new DocumentConnectionParams(database: 'shop', hosts: ['.cluster.example.com'], srv: true));
 
         try {
             $connection->database();
@@ -143,7 +144,7 @@ final class MongoDbConnectionTest extends MongoDbTestCase
             self::assertSame('[NS_6370] The option "hosts" must form a connection string the driver accepts; the previous exception says why.', $error->getMessage());
             $driver = $error->getPrevious();
             self::assertNotNull($driver);
-            self::assertStringEndsWith('expected a hostname with at least three components.', $driver->getMessage());
+            self::assertStringStartsWith('Failed to parse MongoDB URI', $driver->getMessage());
         }
 
         self::assertFalse($connection->isConnected());

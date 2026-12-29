@@ -356,7 +356,7 @@ named constructors and the data it carries.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.11.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of 6.1.0, the last release, is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4111-COMPLIANCE](docs/quality/QD-V4111-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|

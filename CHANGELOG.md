@@ -6,6 +6,8 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [6.1.1] - 2026-12-29
+
 ### Changed
 
 - The package declares KaririCode Specification 4.11.1. Its erratum concerns `kariricode/contract`

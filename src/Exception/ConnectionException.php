@@ -34,7 +34,7 @@ namespace KaririCode\NoSql\Exception;
  * use KaririCode\NoSql\ValueObject\SearchRequest;
  * use KaririCode\ServiceClient\Contract\Transport;
  * use KaririCode\ServiceClient\Enum\Protocol;
- * use KaririCode\ServiceClient\Exception\TransportException;
+ * use KaririCode\ServiceClient\Exception\TimeoutException;
  * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
@@ -42,7 +42,7 @@ namespace KaririCode\NoSql\Exception;
  * $transport = new class implements Transport {
  *     public function send(ServiceRequest $request): ServiceResponse
  *     {
- *         throw TransportException::timeout('search', 2.0);
+ *         throw TimeoutException::timeout('search', 2.0);
  *     }
  *
  *     public function supports(Protocol $protocol): bool

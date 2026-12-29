@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 Typed PHP clients for Redis, Valkey, MongoDB, Elasticsearch and OpenSearch.
 
@@ -116,8 +116,8 @@ a rate limiter, look at [`kariricode/queue`](https://github.com/KaririCode-PHP/q
 
 - PHP ^8.4
 - [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.14.1
-- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.1.4
-- [kariricode/service-client](https://github.com/KaririCode-PHP/service-client) ^5.0
+- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^3.0
+- [kariricode/service-client](https://github.com/KaririCode-PHP/service-client) ^6.0
 - [psr/event-dispatcher](https://packagist.org/packages/psr/event-dispatcher)
   ^1.0
 
@@ -356,11 +356,11 @@ named constructors and the data it carries.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | NS 6200–6399 |
@@ -369,7 +369,15 @@ The ASVS 5.0 requirements the package touches are mapped in [SECURITY.md](SECURI
 
 ## Compatibility
 
-The 105 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 105 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+
+6.1.0 makes five exceptions, for security and to correct wrong results:
+
+- A persistent connection through phpredis needs Redis 6.2 or later, or Valkey; an older server fails with `ConnectionFailedException` ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
+- phpredis no longer replaces a lost connection by itself: the command that meets it throws `ConnectionLostException`, also when the server closed the connection while it was idle ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
+- The names of indexes, aliases and templates, and the patterns of reads, may not hold `%` ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
+- `scan()` and `count()` throw `SearchRequestFailedException` when a shard did not take part ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
+- An answer of the search cluster that stops before its end is a failure, not a shorter answer ([ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md)).
 
 Internal and experimental types are outside this promise. See the [upgrade guide](docs/how-to/upgrade.md).
 

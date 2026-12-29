@@ -6,7 +6,7 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [6.0.2] - Unreleased
+## [6.1.0] - 2026-12-29
 
 ### Security
 
@@ -68,9 +68,23 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- CI checks the code with KaririCode DevKit 1.14.0 and its limit on cognitive
-  complexity (Specification 4.10.1, E-099), and verifies the signature, the
-  commit and the digest of that DevKit before it runs it.
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- **`kariricode/service-client` ^6.0 is required.** With 5.x, the Search client could take an
+  answer that stopped before its end for a complete one. A read now goes to the next host, and
+  fails with `ConnectionFailedException` (NS_6200) when none is left; a write ends in
+  `ConnectionLostException` (NS_6201), because the cluster may have run it. Only an application
+  that uses `kariricode/service-client` itself, for example to give `HttpSearchConnection` a
+  `Transport` of its own, may have to change: see that package's
+  [list of replacements](https://github.com/KaririCode-PHP/service-client/blob/main/docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+- `composer update "kariricode/*"` updates these packages together.
+- For the development of this package only: it declares KaririCode Specification 4.11.0, its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md), and CI runs the gates with
+  KaririCode DevKit 1.15.0, whose signature, commit and SHA-256 it checks first.
 
 ### Documentation
 

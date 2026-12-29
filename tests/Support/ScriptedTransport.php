@@ -6,6 +6,7 @@ namespace KaririCode\NoSql\Tests\Support;
 
 use KaririCode\ServiceClient\Contract\Transport;
 use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -38,7 +39,7 @@ final class ScriptedTransport implements Transport
 
     public static function refused(): TransportException
     {
-        return TransportException::connectionFailed('search', 'Connection refused');
+        return ConnectionFailedException::streamNotOpened('search');
     }
 
     #[\Override]

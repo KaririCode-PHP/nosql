@@ -115,6 +115,17 @@ Where they part matters as much:
   and its end `clearScroll`. Bodies, ids and queries are never in an
   event or a message.
 
+## Amendment — within 6.x (2026-12-29)
+
+6.1.0 refuses two things that 6.0.1 accepted, as exceptions to Specification
+4.11.0 §32.3:
+
+- A name or a pattern with `%` is ArgumentException 6306, for security: the
+  request could reach other indexes than the one that the name seemed to be.
+  `request()` still reaches an index whose name holds one.
+- A scan or a count that lacks a shard is SearchRequestFailedException 6300.
+  6.0.1 gave the part that arrived as the whole.
+
 ## Consequences
 
 ### Positive

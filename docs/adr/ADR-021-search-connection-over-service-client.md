@@ -38,7 +38,7 @@ password to anyone on the path.
 
 ### Prior Art
 
-- kariricode/service-client 4.2: the `Transport` contract, which takes a
+- kariricode/service-client 4.2 (6.0 since 6.1.0): the `Transport` contract, which takes a
   `ServiceRequest` carrying the endpoint metadata (`_endpoint`, `_host`,
   `_port`, `_tls`) and returns a `ServiceResponse`, 4xx and 5xx
   included; `HttpTransport`; `ServiceEndpoint`; its ADR-008, the
@@ -98,6 +98,16 @@ password to anyone on the path.
 - A request the transport refuses to send (a header, a method or a path
   it cannot carry) is ArgumentException 6306, with service-client's
   exception as the previous one.
+
+## Amendment — service-client 6 (2026-12-29)
+
+Since 6.1.0 the package requires kariricode/service-client ^6.0, whose
+transports report an answer that stops before its end instead of returning the
+part that arrived. The connection treats it as a host that does not answer: a
+request that only reads passes to the next host, and any other ends in
+ConnectionLostException 6201. 6.0.1 with service-client 5 could take the part
+for the whole; refusing it within 6.x is an exception to Specification 4.11.0
+§32.3, made to correct a wrong result.
 
 ## Consequences
 

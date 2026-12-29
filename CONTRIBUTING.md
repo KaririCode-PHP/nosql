@@ -1,7 +1,7 @@
 # Contributing to KaririCode NoSQL
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification 4.8.1**. A pull request is mergeable only
+and the **KaririCode Specification 4.11.0**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -125,7 +125,7 @@ that exact name afterwards.
 | Instruction lanes (§13.4) | `composer perf-cachegrind` (`kcode perf:cachegrind`) | `nosql-keyvalue` and `nosql-search` within 1% of `tools/quality/devkit-instructions.json`, in the `opcache` and `jit` modes (ADR-023) |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V480 record. The `fail-closed` group
+in the [QD-V480 record](docs/quality/QD-V480-COMPLIANCE.md). The `fail-closed` group
 (`kcode test --group=fail-closed`) holds the cases of SPEC-001 §11.4.
 
 ## Code Standards
@@ -137,7 +137,7 @@ in the QD-V480 record. The `fail-closed` group
 3. No `toArray()`/`fromArray()`/`jsonSerialize()`, no getters without logic
    (public readonly properties instead), no Manager/Helper/Util names, no
    duck typing (`method_exists()` and its kin), no `object` parameters.
-4. No shared mutable state (Specification 4.8.1 §12): the only mutable
+4. No shared mutable state (Specification 4.11.0 §12): the only mutable
    state is each driver's open client and the search connection's host
    in use, and the conformance suite lists it.
 5. A command is built in protocol order as a `Command`; keys are `Key`
@@ -164,14 +164,14 @@ in the QD-V480 record. The `fail-closed` group
    from outside the ecosystem is required: the Search family's HTTP is
    kariricode/service-client's.
 9. Patterns anchor with `\A` and `\z`; comparisons are strict.
-10. Calls with three or more arguments name them (Specification 4.8.1
+10. Calls with three or more arguments name them (Specification 4.11.0
     §30); methods take at most four parameters, with option values where
     Redis or MongoDB take options together.
 
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Specification 4.8.1 §17).
+  side effects, an example and references (Specification 4.11.0 §17).
 - No tautological docs ("Gets the…", "Represents a…") and no
   `{@inheritDoc}`.
 
@@ -194,7 +194,7 @@ in the QD-V480 record. The `fail-closed` group
   over a scripted connection and HttpSearchConnection over a scripted
   service-client Transport.
 - Changes to a driver or to a command are also run against a local Redis
-  through both drivers before release (QD-V433 §2).
+  through both drivers before release.
 - Build exceptions inside a test, not in a data provider, so coverage and
   mutation testing attribute them to it.
 

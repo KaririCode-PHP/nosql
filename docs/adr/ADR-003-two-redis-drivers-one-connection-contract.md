@@ -60,6 +60,19 @@ phpredis turned error replies into false.
   replaces NoSqlConnectionManager, which let any caller swap a
   connection at run time).
 
+## Amendment — within 6.x (2026-12-29)
+
+6.1.0 refuses two things that 6.0.1 accepted, as exceptions to Specification
+4.11.0 §32.3, because the results could be wrong and nothing said so:
+
+- A persistent phpredis connection to a server without RESET (before Redis
+  6.2) fails with ConnectionFailedException 6200. 6.0.1 connected, and could
+  work in the database or as the user of another connection.
+- A phpredis connection that was lost, also one that the server closed while
+  it was idle, throws ConnectionLostException 6201 once, as Predis does. In
+  6.0.1 phpredis opened another one by itself, without the watched keys and
+  the open transaction.
+
 ## Consequences
 
 ### Positive

@@ -6,7 +6,7 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [6.1.1] - 2026-12-29
+## [6.1.1] - 2026-12-30
 
 ### Changed
 

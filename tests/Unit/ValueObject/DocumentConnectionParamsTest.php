@@ -320,4 +320,37 @@ final class DocumentConnectionParamsTest extends TestCase
         self::assertSame(1, (new WriteConcern(w: 1))->w);
         self::assertSame(str_repeat('t', 64), (new WriteConcern(w: str_repeat('t', 64)))->w);
     }
+
+    /**
+     * After 127 calls PHP compiles the method, when `opcache.jit` is `tracing`. Before 8.4.29 and 8.5.14 the port of a host was lost from
+     * then on (php-src GH-25359). The JIT cannot be switched on in a running process, so the calls have one of their own.
+     * and the process ran without an end.
+     */
+    #[Test]
+    public function aWorkerWithTheTracingJitReadsEveryHost(): void
+    {
+        $script = <<<'PHP'
+            require $argv[1];
+            for ($i = 0; $i < 300; ++$i) {
+                $uri = (new KaririCode\NoSql\ValueObject\DocumentConnectionParams(database: 'shop', hosts: ["db{$i}.example:27018"]))->uri();
+                if ($uri !== "mongodb://db{$i}.example:27018/") {
+                    exit($uri);
+                }
+            }
+            echo 'every host is read';
+            PHP;
+        $command = [PHP_BINARY];
+        foreach (['opcache.enable_cli=1', 'opcache.jit=tracing', 'opcache.jit_buffer_size=16M', 'opcache.file_update_protection=0', 'pcov.enabled=0', 'xdebug.mode=off', 'max_execution_time=20'] as $option) {
+            array_push($command, '-d', $option);
+        }
+        array_push($command, '-r', $script, dirname(__DIR__, 3) . '/vendor/autoload.php');
+
+        $process = proc_open($command, [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        self::assertSame('every host is read', $output);
+    }
 }

@@ -1,9 +1,9 @@
-# SPEC-001: kariricode/nosql 6.1.0
+# SPEC-001: kariricode/nosql 6.1.1
 
 - **Status:** Stable for the Key-Value, Document and Search families
-- **Version:** 6.1.0
-- **Date:** 2026-12-29 (6.0.0: 2026-12-18; 4.2.0 to 5.0.0: 2026-12-16 and 2026-12-17; 4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
-- **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2
+- **Version:** 6.1.1
+- **Date:** 2026-12-29 (6.1.0: 2026-12-29; 6.0.0: 2026-12-18; 4.2.0 to 5.0.0: 2026-12-16 and 2026-12-17; 4.1.0: 2026-12-16; 4.0.0: 2026-12-06; the 4.0.0 tarball: 2026-03-08, never released)
+- **Standards:** KaririCode Specification 4.11.1; ARFA 1.3 level 1; OWASP ASVS 5.0 level 2
 - **Error codes:** NS 6200–6399 (kariricode/exception CODE-BLOCKS.md)
 
 ## 1. Purpose
@@ -616,9 +616,9 @@ The suites' `fail-closed` group holds these cases.
 
 ## 12. Quality Gates
 
-KaririCode Specification 4.11.0 §29.1 through the DevKit release that
-`.github/workflows/ci.yml` names (ADR-011); the record of 6.1.0 is
-`docs/quality/QD-V4110-COMPLIANCE.md`. The lanes `nosql-keyvalue`
+KaririCode Specification 4.11.1 §29.1 through the DevKit release that
+`.github/workflows/ci.yml` names (ADR-011); the record of 6.1.1 is
+`docs/quality/QD-V4111-COMPLIANCE.md`. The lanes `nosql-keyvalue`
 and `nosql-search` keep the speed of the two clients within 1% of their
 baseline (§13.4, ADR-023). The Key-Value suite runs both drivers against
 the Redis server that `NOSQL_REDIS_HOST` names, and is skipped without

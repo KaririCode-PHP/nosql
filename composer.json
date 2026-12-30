@@ -110,7 +110,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.11.0",
+            "spec": "4.11.1",
             "error-code-range": "NS 6200–6399"
         },
         "branch-alias": {

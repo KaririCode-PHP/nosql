@@ -119,8 +119,9 @@ in [docs/adr](adr), the specification in [docs/spec](spec).
 
 ## Documentation
 
-- [SPEC-001: kariricode/nosql 6.1.0](spec/SPEC-001-nosql.md)
+- [SPEC-001: kariricode/nosql 6.1.1](spec/SPEC-001-nosql.md)
 - [Architecture decision records](adr) (23)
+- [QD-V4111-COMPLIANCE](quality/QD-V4111-COMPLIANCE.md): gate results of 6.1.1 against Specification 4.11.1
 - [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md): gate results of 6.1.0 against Specification 4.11.0
 - [QD-V4103-COMPLIANCE: the 6.0.2 candidate, never released](quality/QD-V4103-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/nosql](quality/QD-V480-COMPLIANCE.md)

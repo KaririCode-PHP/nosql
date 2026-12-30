@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification 4.11.0 §12, §20–§24 and §32.
+Specification 4.11.1 §12, §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -167,7 +167,7 @@ The declared level is 2. The controls above map to these tests:
   that `.github/workflows/ci.yml` names, after checking its signed tag,
   source commit, SHA-256 and attestation, pins every action by its full
   commit SHA and runs the dependency review on pull requests.
-- Release tags are created by the maintainer (Specification 4.11.0 §32).
+- Release tags are created by the maintainer (Specification 4.11.1 §32).
 
 ## Hardening checklist for applications
 

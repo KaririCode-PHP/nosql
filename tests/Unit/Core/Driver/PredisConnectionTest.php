@@ -74,7 +74,7 @@ final class PredisConnectionTest extends TestCase
     #[Test]
     public function aPersistentConnectionIsSharedOnlyByTheSameDatabaseAndUser(): void
     {
-        $this->connection(new KeyValueConnectionParams(database: 4, username: 'app', persistent: true), $this->client())->connect();
+        $this->connection(new KeyValueConnectionParams(database: 4, username: 'app', password: 'x', persistent: true), $this->client())->connect();
         $this->connection(new KeyValueConnectionParams(persistent: true), $this->client())->connect();
 
         self::assertSame('kariricode-nosql:4:app', $this->parameters[0]['persistent']);
@@ -424,5 +424,60 @@ final class PredisConnectionTest extends TestCase
         }
 
         return $client;
+    }
+
+    /** Predis 3.0.0 and 3.0.1 throw it on the first use of a socket that is gone; it reached the application, also from ping(). */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aPlainRuntimeExceptionOfPredisIsALostConnectionToo(): void
+    {
+        $gone = new \RuntimeException('Unable to read from stream', 1);
+        $first = $this->client(connected: true);
+        $first->method('executeCommand')->willThrowException($gone);
+        $second = $this->client(connected: true);
+        $second->method('executeCommand')->willThrowException($gone);
+        $third = $this->client(connected: true);
+        $third->method('executeCommand')->willReturn('v');
+        $connection = $this->connection(new KeyValueConnectionParams(), $first, $second, $third);
+
+        try {
+            $connection->execute('GET', ['a']);
+            self::fail('The exception of Predis was not translated.');
+        } catch (ConnectionException $error) {
+            self::assertSame([NoSqlCode::ConnectionLost, $gone], [$error->errorCode, $error->getPrevious()]);
+        }
+
+        self::assertFalse($connection->ping());
+        self::assertSame('v', $connection->execute('GET', ['a']));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aSocketThatIsGoneWhileItOpensIsAFailedConnection(): void
+    {
+        $gone = new \RuntimeException('Unable to write to stream', 1);
+        $stale = $this->client();
+        $stale->method('executeCommand')->willThrowException($gone); // the ECHO
+        $stale->expects(self::exactly(2))->method('connect')->willReturnOnConsecutiveCalls(null, self::throwException($gone));
+
+        try {
+            $this->connection(new KeyValueConnectionParams(persistent: true), $stale)->connect();
+            self::fail('The exception of Predis was not translated.');
+        } catch (ConnectionException $error) {
+            self::assertSame([NoSqlCode::ConnectionFailed, $gone], [$error->errorCode, $error->getPrevious()]);
+        }
+    }
+
+    #[Test]
+    public function aSentinelWhoseSocketIsGoneIsSkipped(): void
+    {
+        $gone = $this->client();
+        $gone->method('executeCommand')->willThrowException(new \RuntimeException('Unable to read from stream', 1));
+        $answers = $this->client();
+        $answers->method('executeCommand')->willReturn(['10.0.0.9', '6390']);
+
+        $this->connection(new KeyValueConnectionParams(sentinel: new SentinelConfig(['s1:1', 's2:2'], 'mymaster')), $gone, $answers, $this->client())->connect();
+
+        self::assertSame(['s1', 's2', '10.0.0.9'], array_column($this->parameters, 'host'));
     }
 }

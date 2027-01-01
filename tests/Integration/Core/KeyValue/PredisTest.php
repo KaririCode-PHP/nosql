@@ -27,10 +27,19 @@ final class PredisTest extends RedisTestCase
         return new PredisConnection($params);
     }
 
+    #[\Override]
+    protected static function needsPersistentSockets(): void
+    {
+        if (version_compare(Client::VERSION, '3.1.0', '<')) {
+            self::markTestSkipped('Predis 3.0 closes a persistent socket with its client.');
+        }
+    }
+
     #[Test]
     #[Group('fail-closed')]
     public function aReplyThatAKilledRequestLeftUnreadNeverReachesTheNextOne(): void
     {
+        self::needsPersistentSockets();
         $id = new Command('CLIENT', ['ID']);
         $this->observer()->set('session', 'mine');
         $killed = null;

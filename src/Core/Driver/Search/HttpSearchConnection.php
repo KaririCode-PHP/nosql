@@ -20,9 +20,12 @@ use KaririCode\NoSql\ValueObject\SearchResponse;
 use KaririCode\ServiceClient\Contract\Transport;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\CircuitOpenException;
+use KaririCode\ServiceClient\Exception\ResponseException;
 use KaririCode\ServiceClient\Exception\ScCode;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\Exception\TransportException;
+use KaririCode\ServiceClient\Exception\UpstreamErrorException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -139,7 +142,7 @@ final class HttpSearchConnection implements SearchConnection
     }
 
     /**
-     * @throws ConnectionException      when no host answered a read (6200) or the write got no answer (6201)
+     * @throws ConnectionException      when no host answered a read or the transport sent nothing (6200), or the write got no answer (6201)
      * @throws ArgumentException        when the transport refused to send the request (6306)
      * @throws UnexpectedReplyException when the answer is not one the client can read (6307)
      */
@@ -168,11 +171,12 @@ final class HttpSearchConnection implements SearchConnection
 
     /**
      * @throws ServiceClientException   when the host does not answer (a TransportException) or the transport refuses the request
+     * @throws ConnectionException      when a circuit breaker of the transport kept the request back
      * @throws UnexpectedReplyException when the answer has no HTTP status or no body of text
      */
     private function exchange(SearchRequest $request): SearchResponse
     {
-        $response = $this->transport->send($this->outgoing($request));
+        $response = $this->answer($request);
         $this->connected = true;
         $retryAfter = $response->header('Retry-After') ?? '';
 
@@ -181,6 +185,22 @@ final class HttpSearchConnection implements SearchConnection
             body: is_string($response->body) ? $response->body : throw UnexpectedSearchReplyException::forRequest(command: $request->operation, expected: ReplyShape::TextBody, reply: $response->body),
             retryAfterSeconds: preg_match('/\A\d{1,9}\z/', $retryAfter) === 1 ? (int) $retryAfter : null,
         );
+    }
+
+    /** What the transport gives back. One that the application built with interceptors or a circuit breaker can also say it with an exception. */
+    private function answer(SearchRequest $request): ServiceResponse
+    {
+        try {
+            return $this->transport->send($this->outgoing($request));
+        } catch (UpstreamErrorException $error) {
+            return $error->response;
+        } catch (CircuitOpenException $error) {
+            $this->connected = false;
+
+            throw ConnectionFailedException::searchNotSent($request->operation, $error);
+        } catch (ResponseException $error) {
+            throw UnexpectedSearchReplyException::forRequest(command: $request->operation, expected: ReplyShape::JsonObject, reply: null, previous: $error);
+        }
     }
 
     /** The request as service-client takes it: the endpoint in use and the headers. */

@@ -24,6 +24,7 @@ use Predis\PredisException;
 use Predis\Response\ErrorInterface;
 use Predis\Response\ResponseInterface;
 use Predis\Response\ServerException;
+use RuntimeException;
 
 // ── Driver: PredisConnection ─────────────────────────────────────────
 // A RedisConnection over predis/predis, through raw commands.
@@ -122,16 +123,17 @@ final class PredisConnection implements RedisConnection
         $client = $this->client();
 
         try {
-            $reply = self::normalise($command, $client->executeCommand(new RawCommand($command, $arguments)));
+            return self::normalise($command, $client->executeCommand(new RawCommand($command, $arguments)));
         } catch (ServerException $error) {
             throw KeyValueCommandFailedException::errorReply($command, $error->getMessage());
-        } catch (PredisException $error) {
+        } catch (NoSqlException $error) {
+            throw $error; // what normalise() says of an answer that came
+        } catch (PredisException|RuntimeException $error) {
+            // A plain RuntimeException is how Predis 3.0.0 and 3.0.1 report a socket that is gone.
             $this->client = null;
 
             throw ConnectionLostException::whileRunning(driver: self::DRIVER, command: $command, previous: $error);
         }
-
-        return $reply;
     }
 
     // ── Opening ──────────────────────────────────────────────────────────
@@ -164,7 +166,7 @@ final class PredisConnection implements RedisConnection
                 $client->disconnect(); // closes a persistent socket for good
                 $client->connect();
             }
-        } catch (PredisException $error) {
+        } catch (PredisException|RuntimeException $error) {
             throw ConnectionFailedException::toKeyValueStore(driver: self::DRIVER, endpoint: $params->endpoint(), previous: $error);
         }
 
@@ -184,7 +186,7 @@ final class PredisConnection implements RedisConnection
 
         try {
             return $client->executeCommand(new RawCommand('ECHO', [$token])) === $token;
-        } catch (PredisException) {
+        } catch (PredisException|RuntimeException) {
             return false;
         }
     }
@@ -202,7 +204,7 @@ final class PredisConnection implements RedisConnection
             'timeout' => $params->timeout,
             'read_write_timeout' => $params->readTimeout,
             // A string makes Predis keep one persistent socket per id.
-            'persistent' => $params->persistent ? 'kariricode-nosql:' . $params->database . ':' . ($params->username ?? '') : false,
+            'persistent' => $params->persistent ? $params->persistentId() : false,
         ];
     }
 
@@ -221,7 +223,9 @@ final class PredisConnection implements RedisConnection
         foreach ($sentinel->addresses as [$host, $port]) {
             try {
                 $address = $this->askSentinel(sentinel: $sentinel, host: $host, port: $port);
-            } catch (PredisException $error) {
+            } catch (NoSqlException $error) {
+                throw $error; // an answer, but not that of a Sentinel
+            } catch (PredisException|RuntimeException $error) {
                 $failure = $error;
 
                 continue;

@@ -147,12 +147,13 @@ use KaririCode\NoSql\ValueObject\SentinelConfig;
 
 $params = new KeyValueConnectionParams(
     database: 2,
-    username: 'app',            // Redis 6 ACL user; used only with a password
+    username: 'app',            // Redis 6 ACL user; needs a password
     password: $secret,
     timeout: 2.0,
     readTimeout: 10.0,          // longer than the longest blocking wait
     persistent: true,           // keeps the socket for the next request; phpredis needs Redis 6.2 or later
     sentinel: new SentinelConfig(['10.0.0.1:26379', '10.0.0.2:26379'], 'mymaster'),
+    name: 'cache',              // one for each persistent connection of the process
 );
 
 $connections = new ConnectionRegistry([
@@ -187,10 +188,14 @@ through a Predis before 3.9.0 or on a Redis before 6.2: the next
 `transaction()` may then throw `TransactionAbortedException` (6263) once, and
 runs when you repeat it.
 
-With `persistent: true`, open one connection for each server, database and user,
-and share it between your clients. Two such connections that one process holds at
-the same time share one socket: through Predis from 3.1 on, and through phpredis
-when `redis.pconnect.pooling_enabled` is off (it is on by default). The second
-can end the `watch()` of the first, whose `transaction()` then runs although the
-key has changed. Where you need two, turn `persistent` off for the one that
-watches keys.
+With `persistent: true`, give each connection that the process holds a `name` of its
+own. The name is part of what the drivers keep the socket by, so each connection has
+one socket and finds it again in the next request. Two connections with the same
+server, database, user and name can share a socket: through Predis from 3.1 on, and
+through phpredis when `redis.pconnect.pooling_enabled` is off (it is on by default).
+The second can then end the `watch()` of the first, whose `transaction()` runs although
+the key has changed. Clients that only differ in their prefix can share one connection.
+
+A `username` needs a `password`. Without one neither driver would sign in, and the
+commands would run as the default user of the server. For a user that Redis holds with
+`nopass`, give any text: the server accepts it.

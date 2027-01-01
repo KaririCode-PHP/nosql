@@ -320,7 +320,9 @@ successful nor failed. An answer with `timed_out: true`, after the
 `scan()` opens a scroll kept alive for one minute, sorted by `_doc`
 unless the body sorts, with pages of `pageSize` hits (1 to 10 000; the
 body takes no `size` or `from`), reads each page as the loop asks, and
-clears the scroll when the loop ends, early or not. A clear that fails
+clears the scroll when the loop ends, early or not. A first page with no hits
+and no scroll ends it too: OpenSearch answers so where a pattern matches no
+index. A clear that fails
 is reported by its event only: the hits are read, and the server drops
 the scroll when its minute ends. `deleteByQuery()` refuses an empty
 query, aborts on a version conflict, and throws 6300 when the answer
@@ -350,10 +352,11 @@ lists failures.
 | 429 | RejectedException 6304, with the Retry-After seconds when the answer has them; nothing ran |
 | 408, 504, or a body with `timed_out: true` | SearchTimedOutException 6303 |
 | Any other error status | SearchRequestFailedException 6300: `$serverCode` holds the HTTP status, `$errorType` the error's type, `$reply` its reason |
-| A page of a scan or a count that not every shard answered | SearchRequestFailedException 6300: `$serverCode` holds the status of success, `$errorType` and `$reply` come from the first shard that failed, empty when the answer names none |
+| A page of a scan or a count that not every shard answered, or a refresh that a shard failed | SearchRequestFailedException 6300: `$serverCode` holds the status of success, `$errorType` and `$reply` come from the first shard that failed, empty when the answer names none |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302: `$result` counts what took effect, `$failures` the error types by position |
 | An answer that is not a JSON object of the expected shape | UnexpectedSearchReplyException 6307, with its `ReplyShape` and the field |
 | No host answers | ConnectionFailedException 6200 for a read, ConnectionLostException 6201 for a write |
+| A circuit breaker of the application's transport is open | ConnectionFailedException 6200; nothing was sent |
 
 Outcomes the APIs define are results, not failures: a missing document
 (`get()` null, `exists()` false, `delete()` false, `update()`
@@ -374,9 +377,9 @@ of time.
 | Send | `rawcommand()` | `executeCommand(new RawCommand(...))` |
 | nil | false → null; `OPT_NULL_MULTIBULK_AS_NULL` for arrays | null |
 | Error reply | false and `getLastError()`, or a RedisException on a healthy connection → KeyValueCommandFailedException | ServerException, or an error response inside EXEC → KeyValueCommandFailedException |
-| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command, never by phpredis itself (`OPT_MAX_RETRIES` 0) | any other Predis exception → 6201; reopened on the next command |
-| Credentials | `auth()` with a password or `[username, password]` | `username`, `password` parameters, sent on connect |
-| Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id | `persistent` parameter with the id `kariricode-nosql:{database}:{username}`, then ECHO: a socket that answers something else is closed and replaced |
+| Broken connection | RedisException on a closed socket → ConnectionLostException 6201; reopened on the next command, never by phpredis itself (`OPT_MAX_RETRIES` 0) | any other Predis exception, or a plain RuntimeException of Predis 3.0.0 and 3.0.1 → 6201; reopened on the next command |
+| Credentials | `auth()` with a password or `[username, password]`; a username without a password is refused when the parameters are built (6370) | `username`, `password` parameters, sent on connect |
+| Persistent | `pconnect()`, then RESET (Redis 6.2 or later): phpredis pools sockets by host and port, whatever the id, unless its pools are off | `persistent` parameter with the id `kariricode-nosql:{database}:{username}`, or `{database}/{name}:{username}` for a connection with a name, then ECHO: a socket that answers something else is closed and replaced |
 | Sentinel | `SENTINEL get-master-addr-by-name` through `rawcommand()` on each Sentinel in turn | the same command through a Predis client per Sentinel |
 
 ConnectionRegistry holds named connections (names of letters, digits,
@@ -537,7 +540,9 @@ watched stay watched with a Predis before 3.9.0 or a Redis before 6.2, so
 the next transaction can throw 6263 once, and a user without permission
 for ECHO gets a new socket each time. Code outside this package that calls
 phpredis's `pconnect()` with the same host and port shares its pool and
-finds the socket as this package left it.
+finds the socket as this package left it. Two persistent connections that
+one process holds need a `name` each, or they can share a socket, and one
+can end the `watch()` of the other.
 
 A Document connection uses one database; collection names are checked
 (§4.6). `runCommand()` and aggregation stages such as `$lookup` and
@@ -574,6 +579,7 @@ only over https unless every host is the loopback (§5.2).
 | Connection lost after WATCH or inside a transaction | ConnectionException 6201; the transaction does not run, unless EXEC was on its way |
 | Failure inside EXEC | TransactionException 6262 |
 | Group exists | `xGroupCreate()` false; any other failure thrown |
+| A `username` without a password | ConfigurationException 6370 when the parameters are built, never the default user |
 | No Sentinel answers | ConnectionException 6202 |
 | A server that refuses to clear a pooled socket (RESET, before Redis 6.2) | ConnectionException 6200, never the state of another connection |
 | A persistent socket that a request left half-way | cleared (phpredis) or replaced (Predis) before the first command |
@@ -587,7 +593,7 @@ only over https unless every host is the loopback (§5.2).
 | Missing GridFS file | FileNotFoundException 6227 |
 | Document of another shape | UnexpectedReplyException 6228, never cast |
 | Search error answer | the coded exception of §5.6, never false, 0 or an empty result |
-| A shard that does not answer a search, a page of a scan or a count | CommandFailedException 6300, never part of the hits or of the count |
+| A shard that does not answer a search, a page of a scan or a count, or that fails a refresh | CommandFailedException 6300, never part of the hits or of the count |
 | A search past its `timeout` | OperationTimedOutException 6303, never part of the hits |
 | A write to a document that changed since it was read | VersionConflictException 6301 |
 | Actions of a bulk request that failed | SearchBulkFailedException 6302 with what took effect |
@@ -622,7 +628,7 @@ KaririCode Specification 4.11.1 §29.1 through the DevKit release that
 and `nosql-search` keep the speed of the two clients within 1% of their
 baseline (§13.4, ADR-023). The Key-Value suite runs both drivers against
 the Redis server that `NOSQL_REDIS_HOST` names, and is skipped without
-it. The Document suites run against MongoDB 9.0.9 as a one-node replica
+it; CI runs it on Redis 7.4, the image pinned by digest. The Document suites run against MongoDB 9.0.9 as a one-node replica
 set with test commands on, and the mutation gate runs one mutant at a
 time (ADR-017). The Search suite runs against Elasticsearch 9.6.0 and
 OpenSearch 3.10.1, one node each, through service-client's HttpTransport
@@ -639,7 +645,7 @@ OpenSearch 3.10.1, one node each, through service-client's HttpTransport
 | L-5 | Master discovery happens when a connection opens | — (by design, ADR-009) |
 | L-6 | Events share no marker with kariricode/database | a shared marker exists in kariricode/contract |
 | L-7 | With a Predis before 3.8.1, `PredisConnection` needs psr/http-message 1.1 or later: those releases accept 1.0, but their stream connection then fails to load with a fatal error when it opens; later releases refuse 1.0 | the library stops accepting a Predis before 3.8.1 |
-| L-8 | Verified end to end on Redis 7.0.15; connections and transactions also on Redis 7.4.10, by the suite of §12. Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | an end-to-end run against Redis 7.4 or later and Valkey |
+| L-8 | Verified end to end on Redis 7.0.15; connections and transactions on Redis 7.4, by the suite of §12. Valkey is not tested, and HEXPIRE and HTTL (Redis 7.4, Valkey 9.0) are checked by the unit suites | an end-to-end run against Redis 7.4 or later and Valkey |
 | L-9 | No change streams, client-side field level encryption or Queryable Encryption, and no client-side operation timeout (`timeoutMS`) | each gets its own decision |
 | L-10 | The Document family is verified on MongoDB 9.0.9 as a one-node replica set: sharded clusters, older servers and Atlas are not tested | runs against them |
 | L-11 | The Search family is verified on Elasticsearch 9.6.0 and OpenSearch 3.10.1, one node each with security off: clusters of several nodes, older servers, TLS and the servers' security features are not exercised (the Authorization header is checked by the unit suites) | runs against them |

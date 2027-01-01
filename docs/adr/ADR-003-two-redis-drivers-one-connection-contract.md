@@ -76,6 +76,27 @@ phpredis turned error replies into false.
   6.0.1 phpredis opened another one by itself, without the watched keys and
   the open transaction.
 
+## Amendment — 6.2.0 (2027-01-01): a name for each connection, and no user without a password
+
+- `KeyValueConnectionParams::$name` is part of what both drivers keep a persistent
+  socket by (`persistentId()`: `kariricode-nosql:{database}/{name}:{username}`). Two
+  connections that one process holds with the same server, database and user have a
+  socket each when their names differ, and each finds its own in the next request.
+  Without a name the identifier is the one of before, and two such connections can
+  still share a socket. Counting the live connections would need static state, which
+  the specification forbids.
+- A `username` without a `password` is refused when the parameters are built
+  (InvalidOptionException 6370), also for the Sentinels. Both drivers skipped the
+  sign-in and worked as the default user of the server, without an error. Sending an
+  empty password was the other way: Predis cannot do it with its own parameters, and
+  a missing secret would be found only when the connection opens. A user that Redis
+  holds with `nopass` accepts any password, so it needs nothing else here. This is an
+  exception to Specification 4.11.0 §32.3, for security.
+- A plain `\RuntimeException` of Predis is a lost connection (6201), or a failed one
+  while it opens (6200): Predis 3.0.0 and 3.0.1 throw it on the first use of a socket
+  that is gone.
+- CI runs the suites of both drivers against Redis 7.4.
+
 ## Consequences
 
 ### Positive

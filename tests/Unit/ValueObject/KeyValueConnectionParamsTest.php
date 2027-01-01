@@ -26,9 +26,9 @@ final class KeyValueConnectionParamsTest extends TestCase
     {
         $params = new KeyValueConnectionParams();
 
-        self::assertSame(['127.0.0.1', 6379, 0, null, '', 2.0, 2.0, false, null], [
+        self::assertSame(['127.0.0.1', 6379, 0, null, '', 2.0, 2.0, false, null, ''], [
             $params->host, $params->port, $params->database, $params->username, $params->password,
-            $params->timeout, $params->readTimeout, $params->persistent, $params->sentinel,
+            $params->timeout, $params->readTimeout, $params->persistent, $params->sentinel, $params->name,
         ]);
         self::assertSame('127.0.0.1:6379', $params->endpoint());
     }
@@ -36,8 +36,8 @@ final class KeyValueConnectionParamsTest extends TestCase
     #[Test]
     public function theLimitsOfEachOptionAreAccepted(): void
     {
-        $low = new KeyValueConnectionParams(host: 'h', port: 1, database: 0, username: 'u', timeout: 0.001, readTimeout: 0.001);
-        $high = new KeyValueConnectionParams(host: str_repeat('h', 255), port: 65535, database: 1_000_000);
+        $low = new KeyValueConnectionParams(host: 'h', port: 1, database: 0, username: 'u', password: 'p', timeout: 0.001, readTimeout: 0.001);
+        $high = new KeyValueConnectionParams(host: str_repeat('h', 255), port: 65535, database: 1_000_000, name: str_repeat('n', 64));
 
         self::assertSame([1, 65535, 1_000_000], [$low->port, $high->port, $high->database]);
         self::assertSame('u', $low->username);
@@ -72,6 +72,10 @@ final class KeyValueConnectionParamsTest extends TestCase
         yield 'a negative database' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(database: -1), 'The option "database" must not be negative.'];
         yield 'an empty username' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(username: ''), 'The option "username" must not be empty or hold spaces or control characters.'];
         yield 'a username with a space' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(username: 'app user'), 'The option "username" must not be empty or hold spaces or control characters.'];
+        yield 'a username without a password' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(username: 'app'), 'The option "username" needs a password: without one the connection would work as the default user. A user that Redis holds as nopass takes any.'];
+        yield 'a name with a colon' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(name: 'a:b'), 'The option "name" must be at most 64 letters, digits, ".", "_" or "-".'];
+        yield 'a name with a newline' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(name: "a\n"), 'The option "name" must be at most 64 letters, digits, ".", "_" or "-".'];
+        yield 'a name of 65 characters' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(name: str_repeat('n', 65)), 'The option "name" must be at most 64 letters, digits, ".", "_" or "-".'];
         yield 'no timeout' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(timeout: 0.0), 'The option "timeout" must be a number of seconds above zero.'];
         yield 'an infinite timeout' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(timeout: INF), 'The option "timeout" must be a number of seconds above zero.'];
         yield 'a negative read timeout' => [static fn(): KeyValueConnectionParams => new KeyValueConnectionParams(readTimeout: -1.0), 'The option "readTimeout" must be a number of seconds above zero.'];
@@ -89,14 +93,15 @@ final class KeyValueConnectionParamsTest extends TestCase
             readTimeout: 9.0,
             persistent: true,
             sentinel: new SentinelConfig(['s1:26379'], 'mymaster'),
+            name: 'cache',
         );
 
         $master = $params->atAddress('10.0.0.9', 6390);
 
         self::assertSame('sentinel:mymaster', $params->endpoint());
         self::assertSame('10.0.0.9:6390', $master->endpoint());
-        self::assertSame([3, 'app', 's3cret', 1.0, 9.0, true, null], [
-            $master->database, $master->username, $master->password, $master->timeout, $master->readTimeout, $master->persistent, $master->sentinel,
+        self::assertSame([3, 'app', 's3cret', 1.0, 9.0, true, null, 'cache'], [
+            $master->database, $master->username, $master->password, $master->timeout, $master->readTimeout, $master->persistent, $master->sentinel, $master->name,
         ]);
     }
 
@@ -113,7 +118,7 @@ final class KeyValueConnectionParamsTest extends TestCase
         self::assertStringContainsString('********', $dump);
         self::assertSame('', (new KeyValueConnectionParams())->__debugInfo()['password']);
         self::assertSame(
-            ['host', 'port', 'database', 'username', 'password', 'timeout', 'readTimeout', 'persistent', 'sentinel'],
+            ['host', 'port', 'database', 'username', 'password', 'timeout', 'readTimeout', 'persistent', 'sentinel', 'name'],
             array_keys($params->__debugInfo()),
         );
         self::assertSame(['sentinels' => ['s1:26379'], 'service' => 'mymaster', 'username' => 'u', 'password' => '********'], $params->sentinel?->__debugInfo());
@@ -174,6 +179,7 @@ final class KeyValueConnectionParamsTest extends TestCase
         yield 'an empty service' => [['s1:26379'], '', null, 'The option "sentinel.service" must hold only letters, digits, ".", "_" or "-".'];
         yield 'a service with a space' => [['s1:26379'], 'my master', null, 'The option "sentinel.service" must hold only letters, digits, ".", "_" or "-".'];
         yield 'an empty username' => [['s1:26379'], 'mymaster', '', 'The option "sentinel.username" must not be empty or hold spaces or control characters.'];
+        yield 'a username without a password' => [['s1:26379'], 'mymaster', 'app', 'The option "sentinel.username" needs a password: without one the connection would work as the default user. A user that Redis holds as nopass takes any.'];
     }
 
     #[Test]
@@ -183,5 +189,21 @@ final class KeyValueConnectionParamsTest extends TestCase
 
         /** @phpstan-ignore argument.type (the run-time check is the point) */
         new SentinelConfig(['a' => 's1:26379'], 'mymaster');
+    }
+
+    /** @return iterable<string, array{KeyValueConnectionParams, string}> */
+    public static function persistentIds(): iterable
+    {
+        yield 'the defaults' => [new KeyValueConnectionParams(), 'kariricode-nosql:0:'];
+        yield 'a database and a user' => [new KeyValueConnectionParams(database: 4, username: 'app', password: 'x'), 'kariricode-nosql:4:app'];
+        yield 'a name' => [new KeyValueConnectionParams(database: 4, username: 'app', password: 'x', name: 'queue'), 'kariricode-nosql:4/queue:app'];
+        yield 'a user whose name reads like one' => [new KeyValueConnectionParams(database: 4, username: '/queue:app', password: 'x'), 'kariricode-nosql:4:/queue:app'];
+    }
+
+    #[Test]
+    #[DataProvider('persistentIds')]
+    public function aPersistentSocketBelongsToADatabaseAUserAndAName(KeyValueConnectionParams $params, string $id): void
+    {
+        self::assertSame($id, $params->persistentId());
     }
 }

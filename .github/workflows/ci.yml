@@ -8,7 +8,8 @@
 # test commands on for its fail points (ADR-017). The Search suite runs
 # against Elasticsearch and OpenSearch, the official archives pinned by
 # version and SHA-512, one node each on 127.0.0.1 with security off, which
-# is only for this throwaway test node (ADR-020).
+# is only for this throwaway test node (ADR-020). The Key-Value suite runs
+# both drivers against a Redis service, its image pinned by digest (ADR-003).
 name: CI
 
 on:
@@ -36,6 +37,7 @@ env:
   MONGODB_SHA256: 4014a778b3d8a9cbfa10d442309e81fc595abd924ddeb65e55a7e7b0db4ede59
   NOSQL_MONGODB_HOSTS: 127.0.0.1:27017
   NOSQL_MONGODB_REPLICA_SET: rs0
+  NOSQL_REDIS_HOST: 127.0.0.1:6379
   ELASTICSEARCH_VERSION: 9.6.0
   ELASTICSEARCH_SHA512: 7a8f2dc3e808ec3846da9cec21a5ddcba8cbac570d5180e35efe1dc990eef2399be25edebb21362524ad40b0cf8fdc7a956dffe95c99901dd15f4df1a54e255e
   OPENSEARCH_VERSION: 3.10.1
@@ -48,6 +50,12 @@ jobs:
     name: Gates (PHP 8.4)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    services:
+      redis:
+        image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499 # 7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
     steps:
@@ -173,6 +181,12 @@ jobs:
     name: Tests (PHP 8.5, lowest dependencies)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499 # 7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

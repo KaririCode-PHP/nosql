@@ -126,6 +126,16 @@ Where they part matters as much:
 - A scan or a count that lacks a shard is SearchRequestFailedException 6300.
   6.0.1 gave the part that arrived as the whole.
 
+## Amendment — 6.2.0 (2027-01-01): a refresh, and a scan of nothing
+
+- `refresh()` throws 6300 when a shard failed, as a count does. Only the shards that
+  failed count: a replica that no node holds is part of the total and of nothing else,
+  and a cluster of one node always has some. Until now the call returned without an
+  error, an exception to Specification 4.11.0 §32.3 made to correct a wrong result.
+- A first page without hits and without a `_scroll_id` is the end of a scan: OpenSearch
+  opens no scroll where a pattern matches no index, and the scan threw 6307. A page with
+  hits still has to name its scroll.
+
 ## Consequences
 
 ### Positive

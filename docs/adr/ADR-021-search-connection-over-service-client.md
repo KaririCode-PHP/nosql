@@ -109,6 +109,22 @@ host, and any other ends in ConnectionLostException 6201. 6.0.1 with
 service-client 5 could take the part for the whole; refusing it within 6.x is an
 exception to Specification 4.11.0 §32.3, made to correct a wrong result.
 
+## Amendment — 6.2.0 (2027-01-01): what a transport of the application can say
+
+A transport that the application builds with the interceptors or the circuit breakers of
+service-client has three failures that the default one never has. All were
+ArgumentException 6306, as if the request were wrong:
+
+- `CircuitOpenException`: the request was not sent, so a read and a write both end in
+  ConnectionFailedException 6200. No other host is asked, because one circuit stands for
+  the service, not for a host.
+- `UpstreamErrorException` holds the answer of the cluster, a 5xx: the connection returns
+  that answer, and the client reads its error as any other.
+- `ResponseException`: the transport could not decode the answer, UnexpectedReplyException
+  6307.
+
+Another code for the same failure is an exception to Specification 4.11.0 §32.3.
+
 ## Consequences
 
 ### Positive

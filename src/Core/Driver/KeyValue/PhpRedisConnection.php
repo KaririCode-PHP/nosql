@@ -187,7 +187,7 @@ final class PhpRedisConnection implements RedisConnection
     private function dial(\Redis $redis, KeyValueConnectionParams $params): bool
     {
         $open = $params->persistent
-            ? $redis->pconnect(host: $params->host, port: $params->port, timeout: $params->timeout, persistent_id: self::persistentId($params), retry_interval: 0, read_timeout: $params->readTimeout)
+            ? $redis->pconnect(host: $params->host, port: $params->port, timeout: $params->timeout, persistent_id: $params->persistentId(), retry_interval: 0, read_timeout: $params->readTimeout)
             : $redis->connect(host: $params->host, port: $params->port, timeout: $params->timeout, persistent_id: null, retry_interval: 0, read_timeout: $params->readTimeout);
 
         if (!$open) {
@@ -225,12 +225,6 @@ final class PhpRedisConnection implements RedisConnection
     private static function select(\Redis $redis, int $database): bool
     {
         return $database === 0 || $redis->select($database);
-    }
-
-    /** What phpredis keys its persistent sockets by where its pools are off (redis.pconnect.pooling_enabled=0). */
-    private static function persistentId(KeyValueConnectionParams $params): string
-    {
-        return 'kariricode-nosql:' . $params->database . ':' . ($params->username ?? '');
     }
 
     private function newRedis(): \Redis

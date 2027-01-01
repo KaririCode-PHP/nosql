@@ -900,4 +900,50 @@ final class RestSearchClientTest extends TestCase
 
         return $connection->requests[0];
     }
+
+    /** OpenSearch opens no scroll there; the scan threw UnexpectedReplyException, on Elasticsearch it gave no hits. */
+    #[Test]
+    public function aScanOfAPatternThatMatchesNoIndexGivesNoHits(): void
+    {
+        $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['took' => 0, 'timed_out' => false, '_shards' => ['total' => 0, 'successful' => 0, 'skipped' => 0, 'failed' => 0], 'hits' => ['total' => ['value' => 0, 'relation' => 'eq'], 'max_score' => 0.0, 'hits' => []]]));
+
+        self::assertSame([], iterator_to_array((new RestSearchClient($connection))->scan('orders-2099-*'), false));
+        self::assertCount(1, $connection->requests, 'and there is no scroll to clear');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aPageWithHitsAndNoScrollIsUnexpected(): void
+    {
+        $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['took' => 1, 'timed_out' => false, 'hits' => ['hits' => [['_index' => 'o', '_id' => '1']]]]));
+
+        $this->expectException(UnexpectedReplyException::class);
+
+        iterator_to_array((new RestSearchClient($connection))->scan('o'), false);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRefreshThatAShardFailedIsReported(): void
+    {
+        $failed = ['total' => 2, 'successful' => 1, 'failed' => 1, 'failures' => [['shard' => 0, 'index' => 'o', 'status' => 'SERVICE_UNAVAILABLE', 'reason' => ['type' => 'unavailable_shards_exception', 'reason' => '[o][0] primary shard is not active']]]];
+
+        try {
+            (new RestSearchClient(new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['_shards' => $failed]))))->refresh('o');
+            self::fail('The refresh ended as if every shard had taken part.');
+        } catch (SearchRequestFailedException $error) {
+            self::assertSame(['refresh', 200, 'unavailable_shards_exception', '[o][0] primary shard is not active'], [$error->command, $error->serverCode, $error->errorType, $error->reply]);
+        }
+    }
+
+    /** One node holds no replica: the copy counts in the total and nowhere else. */
+    #[Test]
+    public function aReplicaThatNoNodeHoldsIsNoFailureOfARefresh(): void
+    {
+        $connection = new ScriptedSearchConnection(ScriptedSearchConnection::json(200, ['_shards' => ['total' => 2, 'successful' => 1, 'failed' => 0]]));
+
+        (new RestSearchClient($connection))->refresh('o');
+
+        self::assertSame('/o/_refresh', $connection->requests[0]->path);
+    }
 }

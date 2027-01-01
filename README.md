@@ -287,8 +287,8 @@ without replacing the client when moving between the supported search engines.
 **Key-value**
 
 - No TLS to Redis, no Redis Cluster and no subscriptions, only `PUBLISH` ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations), [ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
-- Verified on Redis 7.0.15; connections and transactions also on Redis 7.4.10. Valkey has not been run, and the expiry of a hash field, which needs Redis 7.4 or Valkey 9.0, is checked by unit tests alone ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations)).
-- Persistent connections through phpredis need Redis 6.2 or later. From Predis 3.1 on, and through phpredis with `redis.pconnect.pooling_enabled=0`, two persistent connections of one process with the same server, database and user share one socket, and with it one `watch()` ([Connections, Sentinel and health](docs/how-to/key-value.md#connections-sentinel-and-health)).
+- Verified on Redis 7.0.15; CI runs connections and transactions through both drivers on Redis 7.4. Valkey has not been run, and the expiry of a hash field, which needs Redis 7.4 or Valkey 9.0, is checked by unit tests alone ([SPEC-001 §13](docs/spec/SPEC-001-nosql.md#13-known-limitations)).
+- Persistent connections through phpredis need Redis 6.2 or later. Two persistent connections that one process holds with the same server, database and user need a `name` each; without one they can share a socket, and with it one `watch()` ([Connections, Sentinel and health](docs/how-to/key-value.md#connections-sentinel-and-health)).
 - With Sentinel, the primary is discovered when a connection opens: after a failover, the next connection finds the new one ([ADR-009](docs/adr/ADR-009-sentinel-kept-cluster-withdrawn.md)).
 - Redis does not roll back: when a command fails inside a transaction, the others have run, and the client throws ([ADR-016](docs/adr/ADR-016-transactions-and-the-generic-command.md)).
 - A key prefix separates names; it is not an access rule ([ADR-015](docs/adr/ADR-015-the-key-prefix-belongs-to-the-client.md)).
@@ -378,6 +378,12 @@ The 105 public types tagged `@api` are covered: within 6.x, a release does not r
 - The names of indexes, aliases and templates, and the patterns of reads, may not hold `%` ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
 - `scan()` and `count()` throw `SearchRequestFailedException` when a shard did not take part ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
 - An answer of the search cluster that stops before its end, or whose headers or length are malformed, is a failure, not a shorter answer ([ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md)).
+
+6.2.0 makes three exceptions more, for the same reasons:
+
+- A `username` without a password is refused when the parameters of a key-value connection or of its Sentinels are built: the connection used to work as the default user of the server ([ADR-003](docs/adr/ADR-003-two-redis-drivers-one-connection-contract.md)).
+- `refresh()` throws `SearchRequestFailedException` when a shard failed ([ADR-020](docs/adr/ADR-020-search-family-over-the-shared-rest-apis.md)).
+- With a transport of your own, an open circuit is `ConnectionFailedException` (6200), a server error that a circuit breaker reports is the answer it holds, and an answer that the transport cannot decode is `UnexpectedReplyException` (6307). All three were `ArgumentException` (6306) ([ADR-021](docs/adr/ADR-021-search-connection-over-service-client.md)).
 
 Internal and experimental types are outside this promise. See the [upgrade guide](docs/how-to/upgrade.md).
 

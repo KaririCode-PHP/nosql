@@ -71,6 +71,10 @@ final readonly class SentinelConfig
             throw InvalidOptionException::sentinelUsername();
         }
 
+        if ($username !== null && $password === '') {
+            throw InvalidOptionException::usernameWithoutPassword('sentinel.username');
+        }
+
         $this->addresses = array_map(self::address(...), $sentinels);
     }
 

@@ -339,7 +339,7 @@ final readonly class RestSearchClient implements SearchClient
     {
         $request = new SearchRequest(method: 'POST', path: '/' . Names::target('refresh', $target) . '/_refresh', operation: 'refresh');
 
-        $this->operations->run('refresh', fn(): Reply => $this->exchange($request));
+        $this->operations->run('refresh', fn(): Reply => self::unfailed('refresh', $this->exchange($request)));
     }
 
     #[\Override]
@@ -462,10 +462,16 @@ final readonly class RestSearchClient implements SearchClient
     private function pages(SearchRequest $first): Generator
     {
         $reply = $this->operations->run('scan', fn(): Reply => self::complete('scan', $this->exchange($first)));
+        $hits = self::result('scan', $reply)->hits;
+
+        if ($hits === [] && !isset($reply->body['_scroll_id'])) {
+            return; // OpenSearch opens no scroll where a pattern matches no index
+        }
+
         $scroll = $reply->string('_scroll_id');
 
         try {
-            while (($hits = self::result('scan', $reply)->hits) !== []) {
+            while ($hits !== []) {
                 foreach ($hits as $hit) {
                     yield $hit;
                 }
@@ -473,6 +479,7 @@ final readonly class RestSearchClient implements SearchClient
                 $next = new SearchRequest(method: 'POST', path: '/_search/scroll', body: Json::object('scroll', ['scroll' => self::KEEP_ALIVE, 'scroll_id' => $scroll]), operation: 'scroll');
                 $reply = $this->operations->run('scroll', fn(): Reply => self::complete('scroll', $this->exchange($next)));
                 $scroll = $reply->string('_scroll_id');
+                $hits = self::result('scan', $reply)->hits;
             }
         } finally {
             $this->clear($scroll);
@@ -558,14 +565,27 @@ final readonly class RestSearchClient implements SearchClient
      */
     private static function complete(string $command, Reply $reply): Reply
     {
-        $shards = $reply->reply('_shards');
-        $number = static fn(string $field): int => isset($shards->body[$field]) ? $shards->int($field) : 0;
+        $shards = self::unfailed($command, $reply)->reply('_shards');
 
-        if ($number('failed') === 0 && $number('successful') + $number('skipped') >= $number('total')) {
-            return $reply;
-        }
+        return self::shards($shards, 'successful') + self::shards($shards, 'skipped') >= self::shards($shards, 'total')
+            ? $reply
+            : self::partial($command, $reply);
+    }
 
-        $failures = $shards->replies('failures');
+    /** The reply, unless a shard failed. A copy that no node holds is no failure: a refresh counts it in the total alone. */
+    private static function unfailed(string $command, Reply $reply): Reply
+    {
+        return self::shards($reply->reply('_shards'), 'failed') === 0 ? $reply : self::partial($command, $reply);
+    }
+
+    private static function shards(Reply $shards, string $field): int
+    {
+        return isset($shards->body[$field]) ? $shards->int($field) : 0;
+    }
+
+    private static function partial(string $command, Reply $reply): never
+    {
+        $failures = $reply->reply('_shards')->replies('failures');
         $cause = ['error' => $failures === [] ? [] : $failures[0]->map('reason')];
 
         throw SearchRequestFailedException::partialAnswer(command: $command, status: $reply->status, errorType: Failures::type($cause), reply: Failures::reason($cause));

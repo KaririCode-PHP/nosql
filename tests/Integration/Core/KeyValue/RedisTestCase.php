@@ -12,6 +12,7 @@ use KaririCode\NoSql\Core\KeyValue\RedisKeyValueClient;
 use KaririCode\NoSql\Event\CommandExecuted;
 use KaririCode\NoSql\Exception\ConnectionFailedException;
 use KaririCode\NoSql\Exception\ConnectionLostException;
+use KaririCode\NoSql\Exception\TransactionAbortedException;
 use KaririCode\NoSql\Tests\Support\Trace;
 use KaririCode\NoSql\ValueObject\KeyValueConnectionParams;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,6 +39,9 @@ abstract class RedisTestCase extends TestCase
 
     /** A connection of the driver under test. */
     abstract protected static function connection(KeyValueConnectionParams $params): RedisConnection;
+
+    /** Skips the test when the installed release of the driver closes its persistent sockets. */
+    protected static function needsPersistentSockets(): void {}
 
     #[\Override]
     protected function setUp(): void
@@ -122,12 +126,36 @@ abstract class RedisTestCase extends TestCase
     #[Test]
     public function aPersistentConnectionKeepsItsSocket(): void
     {
+        static::needsPersistentSockets();
         $id = new Command('CLIENT', ['ID']);
         $first = $this->client(self::params(persistent: true))->execute($id);
 
         self::assertIsInt($first);
         self::assertSame($first, $this->client(self::params(persistent: true))->execute($id));
         self::assertNotSame($first, $this->client(self::params())->execute($id), 'a connection that is not persistent has a socket of its own');
+    }
+
+    /** Held at the same time, they used one socket: the second could end the watch() of the first, whose transaction then ran. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function persistentConnectionsOfTwoNamesNeverShareASocketAndEachKeepsItsOwn(): void
+    {
+        static::needsPersistentSockets();
+        self::withoutPools(function (): void {
+            $id = new Command('CLIENT', ['ID']);
+            $open = fn(string $name): RedisKeyValueClient => $this->client(self::params(persistent: true, name: $name));
+            $stock = $open('stock');
+            $sockets = ['stock' => $stock->execute($id), 'queue' => $open('queue')->execute($id)];
+            $this->observer()->set('stock', '1');
+            $stock->watch('stock');
+            $this->observer()->set('stock', '0');
+            $open('queue')->set('order', 'paid');
+
+            self::assertInstanceOf(TransactionAbortedException::class, Trace::failureOf(static fn(): array => $stock->transaction(new Command('SET', [new Key('stock'), '-1']))));
+            self::assertSame('0', $this->observer()->get('stock'));
+            self::assertNotSame($sockets['stock'], $sockets['queue']);
+            self::assertSame($sockets, ['stock' => $open('stock')->execute($id), 'queue' => $open('queue')->execute($id)]);
+        });
     }
 
     // ── Lost connections ─────────────────────────────────────────────────
@@ -228,11 +256,24 @@ abstract class RedisTestCase extends TestCase
         return new RedisKeyValueClient(new PredisConnection(self::params(database: $database)), prefix: $this->name . ':');
     }
 
-    protected static function params(int $database = 0, bool $persistent = false, ?string $username = null, #[\SensitiveParameter] string $password = ''): KeyValueConnectionParams
+    protected static function params(int $database = 0, bool $persistent = false, ?string $username = null, #[\SensitiveParameter] string $password = '', string $name = ''): KeyValueConnectionParams
     {
         [$host, $port] = self::address() ?? self::fail('NOSQL_REDIS_HOST names no Redis server.');
 
-        return new KeyValueConnectionParams(host: $host, port: $port, database: $database, username: $username, password: $password, persistent: $persistent);
+        return new KeyValueConnectionParams(host: $host, port: $port, database: $database, username: $username, password: $password, persistent: $persistent, name: $name);
+    }
+
+    /** The pools of phpredis never lend a socket that is in use, so names only matter where they are off. */
+    private static function withoutPools(\Closure $body): void
+    {
+        $pooled = (string) ini_set('redis.pconnect.pooling_enabled', '0');
+
+        try {
+            $body();
+            gc_collect_cycles(); // a socket that closes after the next line would go to the pool
+        } finally {
+            ini_set('redis.pconnect.pooling_enabled', $pooled);
+        }
     }
 
     /** @return array{string, int}|null */

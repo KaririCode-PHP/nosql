@@ -91,6 +91,23 @@ final class InvalidOptionException extends ConfigurationBase implements Configur
         return $failure;
     }
 
+    /** Redis would take the commands as its default user. */
+    public static function usernameWithoutPassword(string $option): self
+    {
+        $failure = new self('The option ' . self::quote($option) . ' needs a password: without one the connection would work as the default user. A user that Redis holds as nopass takes any.');
+        $failure->option = $option;
+
+        return $failure;
+    }
+
+    public static function connectionName(): self
+    {
+        $failure = new self('The option "name" must be at most 64 letters, digits, ".", "_" or "-".');
+        $failure->option = 'name';
+
+        return $failure;
+    }
+
     public static function unacknowledgedWrite(): self
     {
         $failure = new self('The option "w" must be at least 1: an unacknowledged write hides its failures.');

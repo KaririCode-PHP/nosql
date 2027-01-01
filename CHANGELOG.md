@@ -6,6 +6,41 @@ package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `KeyValueConnectionParams::$name`, for persistent connections: two that one process
+  holds at the same time with the same server, database and user have a socket each when
+  their names differ. Without names they can share one, and the second can end the
+  `watch()` of the first (ADR-003).
+
+### Changed
+
+- A `username` without a password is refused when the parameters of a key-value
+  connection or of its Sentinels are built (`InvalidOptionException`, NS_6370). Both
+  drivers skipped the sign-in and worked as the default user of the server. For a user
+  that Redis holds with `nopass`, give any password. 6.x accepted the pair: this is an
+  exception to its promise, for security (ADR-003).
+- `refresh()` throws `SearchRequestFailedException` (NS_6300) when a shard failed. It
+  returned without an error (ADR-020).
+- With a transport of the application, `CircuitOpenException` of
+  kariricode/service-client becomes `ConnectionFailedException` (NS_6200),
+  `UpstreamErrorException` the answer that it holds, and `ResponseException`
+  `UnexpectedSearchReplyException` (NS_6307). All three became
+  `InvalidSearchArgumentException` (NS_6306), as if the request were wrong (ADR-021).
+
+### Fixed
+
+- Predis 3.0.0 and 3.0.1 report a socket that is gone with a plain `RuntimeException`,
+  which reached the application, also from `ping()`. It is `ConnectionLostException`
+  (NS_6201) now.
+- `scan()` of a pattern that matches no index gives no hits on OpenSearch, as on
+  Elasticsearch, instead of `UnexpectedSearchReplyException`.
+
+### Internal
+
+- CI runs the integration suite of the key-value drivers against Redis 7.4. It was
+  skipped there.
+
 ## [6.1.1] - 2026-12-30
 
 ### Changed

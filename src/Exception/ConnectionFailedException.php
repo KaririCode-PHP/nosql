@@ -110,6 +110,15 @@ final class ConnectionFailedException extends RuntimeException implements Connec
         return $failure;
     }
 
+    /** A circuit breaker of the transport kept the request back, so nothing ran. */
+    public static function searchNotSent(string $command, Throwable $previous): self
+    {
+        $failure = new self($command . ' was not sent to the search cluster: a circuit breaker of the transport is open.', $previous);
+        $failure->command = $command;
+
+        return $failure;
+    }
+
     /** The cluster answered 401. */
     public static function credentialsRefused(string $command): self
     {

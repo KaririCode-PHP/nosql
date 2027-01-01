@@ -38,7 +38,7 @@ composer perf-cachegrind  # the instruction lanes, under Valgrind
 
 The integration suite runs the same tests through phpredis and through
 Predis against the server that `NOSQL_REDIS_HOST` names, and is skipped
-without it. By hand, with a server that holds nothing else and listens
+without it. CI runs Redis 7.4, the image pinned by digest. By hand, with a server that holds nothing else and listens
 only on the loopback:
 
 ```bash

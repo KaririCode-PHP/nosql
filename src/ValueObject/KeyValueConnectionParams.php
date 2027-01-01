@@ -15,18 +15,21 @@ use KaririCode\NoSql\Exception\InvalidOptionException;
  * Address, database, credentials and timeouts of one connection to a
  * Redis-protocol store, for PhpRedisConnection and PredisConnection
  * alike. With a SentinelConfig the address is discovered and `host` and
- * `port` are not used. `username` is the ACL user of Redis 6 and later, used
- * only together with a `password`: without one the connection does not sign
- * in, and works as the default user of the server.
+ * `port` are not used. `username` is the ACL user of Redis 6 and later, and
+ * needs a `password`: without one the connection would not sign in, and work
+ * as the default user of the server.
  * `persistent` keeps the socket for the next request; through phpredis it
- * needs Redis 6.2 or later, the first release with RESET.
+ * needs Redis 6.2 or later, the first release with RESET. Persistent
+ * connections that one process holds at the same time each need a `name` of
+ * their own, which changes nothing for the others.
  * The key prefix is not here: it belongs to the client, so clients with
  * different prefixes can share one connection (ADR-015). The password
  * stays out of debug dumps (`__debugInfo()`) and of stack traces.
  *
  * Preconditions: a host without spaces or control characters; a port
  * from 1 to 65535; a database index of 0 or more; timeouts above zero;
- * a username, when given, that is not empty.
+ * a username, when given, that is not empty and comes with a password; a
+ * name of at most 64 letters, digits, ".", "_" or "-".
  *
  * Thread-safety: immutable.
  *
@@ -63,6 +66,7 @@ final readonly class KeyValueConnectionParams
         public float $readTimeout = 2.0,
         public bool $persistent = false,
         public ?SentinelConfig $sentinel = null,
+        public string $name = '',
     ) {
         if (preg_match('/\A[^\s\x00-\x1F\x7F]{1,255}\z/', $host) !== 1) {
             throw InvalidOptionException::keyValueHost();
@@ -78,6 +82,14 @@ final readonly class KeyValueConnectionParams
 
         if ($username !== null && preg_match('/\A[^\s\x00-\x1F\x7F]+\z/', $username) !== 1) {
             throw InvalidOptionException::keyValueUsername();
+        }
+
+        if ($username !== null && $password === '') {
+            throw InvalidOptionException::usernameWithoutPassword('username');
+        }
+
+        if (preg_match('/\A[A-Za-z0-9._-]{0,64}\z/', $name) !== 1) {
+            throw InvalidOptionException::connectionName();
         }
 
         self::positive('timeout', $timeout);
@@ -102,7 +114,18 @@ final readonly class KeyValueConnectionParams
             timeout: $this->timeout,
             readTimeout: $this->readTimeout,
             persistent: $this->persistent,
+            name: $this->name,
         );
+    }
+
+    /**
+     * What both drivers keep a persistent socket by. Two connections that the
+     * process holds at the same time need two names: with one identifier they
+     * can share a socket, and one could end the watch() of the other.
+     */
+    public function persistentId(): string
+    {
+        return 'kariricode-nosql:' . $this->database . ($this->name === '' ? '' : '/' . $this->name) . ':' . ($this->username ?? '');
     }
 
     /** @return array<string, mixed> */
@@ -118,6 +141,7 @@ final readonly class KeyValueConnectionParams
             'readTimeout' => $this->readTimeout,
             'persistent' => $this->persistent,
             'sentinel' => $this->sentinel,
+            'name' => $this->name,
         ];
     }
 
